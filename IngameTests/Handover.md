@@ -21,15 +21,23 @@ Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow
   new-format save in the same session can make an old save look convertible (shared variants): don't classify saves
   by one session's log alone.
 - **Results:** Placemaker fast set (`npm run test:input -- specs/input/placemaker.spec.ts`): 9 pass, PLACEMAKER-007
-  skips while Placemaker is loaded. FlexIt and COPY specs skip (no save). Slow run of `specs/slow/placemaker`,
-  `zoning` (ZONING-003/004) and `legacy` was started 22:50 and finishes unattended; its report is the newest
-  `.testruns/<stamp>/report.md` (not reviewed yet).
+  skips while Placemaker is loaded. FlexIt and COPY specs skip (no save). The first slow run of the new slow specs
+  was **aborted** at 23:10 in the second legacy block (no report: Vitest writes results only at the end). Its
+  clean-up was done by hand: data files restored from the block's backup, `UnsquareTest-Old11` restored from the
+  stash, the run's autosave moved to `.testruns/autosaves`. **Start there:**
+
+  ```powershell
+  npm run test:slow -- specs/slow/placemaker.spec.ts specs/slow/zoning.spec.ts specs/slow/legacy.spec.ts -t "PLACEMAKER|ZONING-00[34]|LEGACY|SAVE-005|CACHE-003|SPLIT-016"
+  ```
+
+  About an hour (the third legacy block restarts the game about ten times). Don't abort it inside a legacy block:
+  the block's backup (`ModsData\Unsquare-backups\<stamp>-legacy-…`) then has to be restored by hand.
 - **Requirement changes:** Placemaker and old-save popup rows got the `input` flag (they click the real dialogs);
   LEGACY moved to `specs/slow/legacy.spec.ts`; LEGACY-015 writes a Version-1 manifest itself (no pre-release
   manifest exists anymore); SPLIT-016 uses the 1.0 save (the 1.1 copy postdates split cages). FLEXIT-004 runs in two
   phases (with FlexIt: import and save; then remove FlexIt from the playset and run again). SAVE-006 stays manual.
 
-**Next:** review the slow run's report and fix failing specs (tests, not mod bugs: those go to `Issues/`); run the
+**Next:** run the slow specs above, review the report and fix failing specs (tests, not mod bugs: those go to `Issues/`); run the
 FlexIt specs once `UnsquareTest-FlexIt` exists; `/ingame-review` for the new packs (PLACEMAKER-001/003/006,
 LEGACY-009, FLEXIT-*); a full fast run; then the PR into `develop`. Afterwards part 3 (charters).
 
