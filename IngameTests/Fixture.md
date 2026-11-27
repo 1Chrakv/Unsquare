@@ -45,6 +45,30 @@ Not in the fixture yet (the tests skip that part and say so):
   helipad sits on its roof): SPLIT-011, SPLIT-015.
 - A building whose side faces a **park** lot directly next door: the park half of ALIGN-011.
 
+## Other saves (`saves` in fixture.json)
+
+Specs flagged `needs-mod:<mod>` or `needs-save:<kind>` in Requirements.md run on these; a test skips when its save or
+mod is missing. Tests only load the player's own saves; saves they may change are **test copies**
+(`npm run save:copy -- "<save>" UnsquareTest-<name>`: new asset ids, original untouched, pristine copy stashed in
+`.testruns/saves`). The game finds a new copy only after a restart.
+
+| Kind | Save | What it holds | Used by |
+|---|---|---|---|
+| `Placemaker` | `Testfield 21 with placemaker` (load only) | Two Placemaker rows of undecided houses (3 and 4 joined), no Unsquare buildings | PLACEMAKER-* |
+| `FlexIt` | `UnsquareTest-FlexIt` (to build, see below) | FlexIt buildings of every mode | FLEXIT-002 to 005 |
+| `1.1` | `UnsquareTest-Old11`, copy of `Testfield 23 placemaker converted to unsquare` (1.1.0, 2026-11-15) | 152 buildings on 146 variants in the old save format | LEGACY-*, SAVE-005, CACHE-003 |
+| `1.0` | `UnsquareTest-Old10`, copy of `Testfield 16 zoned buildings` (2026-10-30, before split cages) | 124 deformed buildings, zoned growables | ZONING-004, SPLIT-016 |
+| `copies` | none yet | Eyedropper copies of variants placed before the copy repair (none of the old saves logs a repair) | COPY-002 |
+
+Plop the Growables (ZONING-003) runs on the fixture. The manifest is retired on this machine, so an old save loads
+"archived" (`… deformed buildings of an old save are missing: their N variants are only in the archive`); the legacy
+specs set up the manifest state they need themselves and restore Unsquare's data files afterwards.
+
+**`UnsquareTest-FlexIt`:** a small city made with FlexIt (the Paradox Mods version, not a local build: FlexIt keeps its
+variants in `ModsData\BuildingSkew\variants.json` and rebuilds only those). Place with FlexIt, each on its own lot at a
+road: one taper, one square end, one skew-only building, one corner fit at about 10° and one at about 30° (at a turned
+street), and one arch. Save it unconverted; the tests import in memory and save only as `UnsquareTest-Run-…`.
+
 ## Recording the buildings
 
 With the city loaded, a Debug build deployed and the bridge enabled (`npm run bridge:enable` before starting
