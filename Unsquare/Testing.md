@@ -40,12 +40,18 @@ The suite drives the game through the automation bridge, a REST endpoint inside 
    ```
 
    - `npm run test:slow`: tests that restart the game, move files or simulate days.
-   - `npm run test:input`: tests with real mouse and keyboard input; don't use the PC while they run.
+   - `npm run test:input`: tests with real mouse and keyboard input (the game may be in the background; the
+     player's mouse and keyboard don't reach it meanwhile).
    - `npm test -- -t UNDO-`: one requirement group.
    - `npm run fixture:check`: what the fixture city is missing.
    - `npm run coverage:req`: which requirements have tests, and that every old checklist row is mapped.
 4. Results are in `.testruns\<timestamp>\report.md` (requirement ID → pass, fail or skip, with log excerpts).
-   Tests flagged `needs-mod` or `needs-save` are skipped when their mod or save is missing.
+   Tests flagged `needs-mod` or `needs-save` are skipped when their mod or save is missing (the saves are listed in
+   `IngameTests/Fixture.md`; `npm run coverage:req` names what each one waits for).
+   - Tests "without" a mod (FLEXIT-001, PLACEMAKER-007) skip while it is loaded. FLEXIT-004 runs in two phases: with
+     FlexIt it imports and saves `UnsquareTest-Run-FlexIt`; remove FlexIt from the playset and run it again.
+   - SAVE-006 (`needs-build`) stays manual: raise `<Version>` locally without committing, build, load a save with
+     deformed buildings, check the shapes, then revert the version.
 
 ## Claude's part
 

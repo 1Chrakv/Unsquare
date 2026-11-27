@@ -20,6 +20,7 @@ contain (`Unsquare/Automation/`), and read `Unsquare.Mod.log`.
 | `npm test -- -t UNDO-` | One requirement group (any Vitest filter) |
 | `npm run coverage:req` | Which requirements have tests; checks every old checklist row is mapped |
 | `npm run fixture:check` | What the fixture city lacks |
+| `npm run save:copy -- "<save>" UnsquareTest-<name>` | A test copy of one of the player's saves (new asset ids; see Fixture.md) |
 | `npm run game:start` / `game:quit` | Start or quit the game |
 | `npm run mcp` | The `unsquare-game` MCP server by hand (Claude Code starts it from `.mcp.json`) |
 
@@ -39,6 +40,10 @@ running. Builds (`dotnet build Unsquare.sln`) need the game closed: `npm run gam
 - `useCity()` loads the fixture and cleans up after every test (no target, nothing deformed, empty history,
   default modes). Tests must not save over the fixture (`bridge.save` only accepts `UnsquareTest-…` names other than it).
 - Get buildings with `building(context, "<fixture name>")`: the test is skipped when the fixture lacks it.
+- Other mods and old saves: `requireMod(context, "Placemaker")`, `openSave(context, "1.1")` (skips without the save
+  in `fixture.json`) and `useOtherSave()` (clean-up that leaves the save's own deformations alone). Tests that change
+  the legacy manifest run inside `withModData` (`src/legacy.ts`) or a block that backs up and restores the data files.
+- Runs return the game to the main menu at the end, so the city stops autosaving; `UNSQUARE_KEEP_CITY=1` skips that.
 - Wait with `bridge.settled()` (bake done, applied shape = requested), never with sleeps.
 - Check the log with `LogWatch.fromNow()` before the step and `waitFor(/…/)` after it.
 - Cage data is in building space: x width, y up, z towards the street. Corner index = x + 2y + 4z

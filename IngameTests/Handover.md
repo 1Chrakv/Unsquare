@@ -1,5 +1,40 @@
 # Handover: in-game test automation, phase 4
 
+## Phase 4 status (branch `feature/ingame-phase4`, 2026-11-27)
+
+Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow after their PR into `develop`.
+
+- **New tooling:** bridge `GET mods` (the playset's code mods by assembly; FlexIt is `BuildingSkew`), `POST
+  settings/press` (options buttons past their confirmation: ImportFlexIt, RetireLegacyManifest,
+  RestoreLegacyShapes), building JSON `placemaker: { rowSize }` and the `placemaker` filter; `requireMod`,
+  `requireSave`, `openSave`, `useOtherSave`; `src/ui.ts` `dialog`, `textButton`, `clickText`, `waitForUi`;
+  `src/saves.ts` + `npm run save:copy` (test copies with new asset ids: a plain file copy repeats the ids and the
+  game skips it; it indexes new saves only at start); `src/legacy.ts` (`withModData`, `loadWithLegacyShapes`);
+  runs return the game to the main menu so the city stops autosaving (`UNSQUARE_KEEP_CITY=1` skips that).
+- **Saves** (Fixture.md, `saves` in fixture.json): Placemaker `Testfield 21 with placemaker` (load only),
+  `UnsquareTest-Old11` and `UnsquareTest-Old10` (copies, stashed in `.testruns/saves`), FlexIt
+  `UnsquareTest-FlexIt` **still to be built by the user** (FlexIt v0.9.4 only knows Broughton's variants; the
+  Testfield FlexIt saves came from a local decompiled build and load without FlexIt shapes). No `copies` save exists:
+  COPY-002 skips.
+- **The manifest is retired on this machine**, so old saves load "archived". The legacy specs set up their state
+  themselves (restore shapes or retire) and put the data files back with the game closed. An earlier load of a
+  new-format save in the same session can make an old save look convertible (shared variants): don't classify saves
+  by one session's log alone.
+- **Results:** Placemaker fast set (`npm run test:input -- specs/input/placemaker.spec.ts`): 9 pass, PLACEMAKER-007
+  skips while Placemaker is loaded. FlexIt and COPY specs skip (no save). Slow run of `specs/slow/placemaker`,
+  `zoning` (ZONING-003/004) and `legacy` was started 22:50 and finishes unattended; its report is the newest
+  `.testruns/<stamp>/report.md` (not reviewed yet).
+- **Requirement changes:** Placemaker and old-save popup rows got the `input` flag (they click the real dialogs);
+  LEGACY moved to `specs/slow/legacy.spec.ts`; LEGACY-015 writes a Version-1 manifest itself (no pre-release
+  manifest exists anymore); SPLIT-016 uses the 1.0 save (the 1.1 copy postdates split cages). FLEXIT-004 runs in two
+  phases (with FlexIt: import and save; then remove FlexIt from the playset and run again). SAVE-006 stays manual.
+
+**Next:** review the slow run's report and fix failing specs (tests, not mod bugs: those go to `Issues/`); run the
+FlexIt specs once `UnsquareTest-FlexIt` exists; `/ingame-review` for the new packs (PLACEMAKER-001/003/006,
+LEGACY-009, FLEXIT-*); a full fast run; then the PR into `develop`. Afterwards part 3 (charters).
+
+## Phases 0–3
+
 Phases 0–3 of the plan are done: requirements with IDs (`Unsquare/Requirements.md`), the Debug-only REST bridge
 (`Unsquare/Automation/`), this TypeScript suite with specs for everything that needs no other mod or old save
 (state, real mouse and keyboard input, the tool window, review packs), the `unsquare-game` MCP server and the skills

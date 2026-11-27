@@ -47,7 +47,7 @@ for (const requirement of testable.filter((r) => tested.has(r.id))) {
   const need = neededMod(requirement) ? `mod ${neededMod(requirement)}` : neededSave(requirement) ? `save ${neededSave(requirement)}` : undefined;
   if (need) conditional.set(need, [...(conditional.get(need) ?? []), requirement.id]);
 }
-for (const [need, ids] of conditional) console.log(`Skipped without ${need} (${ids.length}): ${ids.join(" ")}`);
+for (const [need, ids] of conditional) console.log(`Needs ${need}, skipped without (${ids.length}): ${ids.join(" ")}`);
 
 if (strict && Object.values(missing).some((ids) => ids.length > 0)) failed = true;
 process.exit(failed ? 1 : 0);
