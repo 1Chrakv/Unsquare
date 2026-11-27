@@ -2,6 +2,7 @@
 using System;
 using System.Globalization;
 using System.Reflection;
+using Game.Settings;
 using Newtonsoft.Json.Linq;
 using Unsquare.Core.Automation;
 using Unsquare.UI.Input;
@@ -28,6 +29,29 @@ namespace Unsquare.Automation.Commands
                 _settings.Apply();
                 return CommandRun.Done(Values());
             });
+            routes.Add("POST settings/press", Press);
+        }
+
+        /// <summary>
+        /// Presses an options-page button (a set-only <see cref="SettingsUIButtonAttribute"/> property) as if its
+        /// confirmation was accepted; returns the page's read-only status texts afterwards.
+        /// </summary>
+        private CommandRun Press(BridgeArgs args)
+        {
+            var name = args.String("button");
+            var property = typeof(UnsquareSettings).GetProperty(name, BindingFlags.Instance | BindingFlags.Public);
+            if (property == null || property.CanRead || !property.CanWrite ||
+                property.GetCustomAttribute<SettingsUIButtonAttribute>() == null)
+                return CommandRun.Fail(400, $"'{name}' is not a button of the options page.");
+            if (name == nameof(UnsquareSettings.ResetSettings))
+                return CommandRun.Fail(400, "ResetSettings saves the settings file; use settings/defaults.");
+            Mod.Log.Info($"[Auto] Pressing options button {name}");
+            property.SetValue(_settings, true);
+            var statuses = new JObject();
+            foreach (var status in typeof(UnsquareSettings).GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly))
+                if (status.CanRead && !status.CanWrite && status.PropertyType == typeof(string))
+                    statuses[status.Name] = (string)status.GetValue(_settings);
+            return CommandRun.Done(new JObject { ["button"] = name, ["statuses"] = statuses });
         }
 
         /// <summary>Body: values {"Name": value, …}; enums by name.</summary>

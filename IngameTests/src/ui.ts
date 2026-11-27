@@ -98,3 +98,61 @@ export async function clickButton(icon: Icon) {
 }
 
 export const centre = (r: Rect) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
+
+/** A dialog panel (Placemaker's, the old-saves popup) found by its header text: its texts and button labels. */
+export interface UiDialog extends Rect {
+  header: string;
+  text: string;
+  buttons: string[];
+}
+
+/** The visible panel whose text contains `header`, or null. cohtml has no innerText: textContent throughout. */
+export async function dialog(header: string): Promise<UiDialog | null> {
+  return evaluate<UiDialog | null>(`(() => {
+    const want = ${JSON.stringify(header)};
+    const heads = [...document.querySelectorAll('[class*="header"], [class*="title"]')].filter(e => e.textContent.trim() === want);
+    for (const head of heads) {
+      let panel = head.parentElement;
+      while (panel && !panel.querySelector('button')) panel = panel.parentElement;
+      if (!panel) continue;
+      const r = panel.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      return { x: r.left, y: r.top, width: r.width, height: r.height, header: want, text: panel.textContent.trim(),
+        buttons: [...panel.querySelectorAll('button')].map(b => b.textContent.trim()).filter(t => t.length > 0) };
+    }
+    return null;
+  })()`);
+}
+
+/** The visible button whose label is exactly `label` (or starts with it, for counts), with its rect. */
+export async function textButton(label: string): Promise<UiButton | null> {
+  return evaluate<UiButton | null>(`(() => {
+    const want = ${JSON.stringify(label)};
+    const b = [...document.querySelectorAll('button')].find(e => {
+      const t = e.textContent.trim();
+      const r = e.getBoundingClientRect();
+      return (t === want || t.startsWith(want)) && r.width > 0 && r.height > 0;
+    });
+    if (!b) return null;
+    const r = b.getBoundingClientRect();
+    return { x: r.left, y: r.top, width: r.width, height: r.height, visible: true, disabled: b.hasAttribute('disabled'), active: false };
+  })()`);
+}
+
+/** Clicks the button labelled `label` with the bridge's mouse; throws unless it is on screen. */
+export async function clickText(label: string) {
+  const found = await textButton(label);
+  if (!found) throw new Error(`No button labelled '${label}' is on screen.`);
+  return bridge.mouse("click", { at: centre(found), settleFrames: 4 });
+}
+
+/** Waits until `check` returns a value (not null/false), polling the UI; throws after `timeoutMs`. */
+export async function waitForUi<T>(check: () => Promise<T | null | false>, what: string, timeoutMs = 10_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > deadline) throw new Error(`Timed out after ${timeoutMs} ms waiting for ${what}.`);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
