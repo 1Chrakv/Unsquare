@@ -228,6 +228,9 @@ export class Bridge {
       "GET",
       "state",
     );
+  /** Code mods of the active playset by assembly name (FlexIt's is BuildingSkew). */
+  mods = async () =>
+    (await this.call<{ mods: { name: string; assembly: string | null; loaded: boolean; error: string | null }[] }>("GET", "mods")).result.mods;
   /** Switches the game's own tool: the bulldozer, or the default selection tool. */
   tool = (tool: "bulldoze" | "default") => this.call<{ tool: string }>("POST", "game/tool", { tool });
   load = (save: string) => this.call<{ save: string }>("POST", "game/load", { save }, 900_000);

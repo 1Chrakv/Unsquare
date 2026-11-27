@@ -39,6 +39,7 @@ namespace Unsquare.Automation.Commands
         {
             routes.Add("GET ping", Ping);
             routes.Add("GET state", State);
+            routes.Add("GET mods", Mods);
             routes.Add("POST game/load", Load);
             routes.Add("POST game/save", Save);
             routes.Add("POST game/mainMenu", MainMenu);
@@ -78,6 +79,34 @@ namespace Unsquare.Automation.Commands
                 ["tool"] = ActiveTool(),
                 ["selected"] = SelectedEntity(),
             });
+        }
+
+        /// <summary>The code mods of the active playset by assembly name (FlexIt's is BuildingSkew), loaded or not.</summary>
+        private static CommandRun Mods(BridgeArgs args)
+        {
+            var mods = new JArray();
+            var manager = GameManager.instance.modManager;
+            if (manager != null)
+                foreach (var info in manager)
+                {
+                    string assembly = null;
+                    try
+                    {
+                        assembly = info.asset.assembly?.GetName().Name;
+                    }
+                    catch (Exception e)
+                    {
+                        Mod.Log.Warn($"[Auto] Reading the assembly of mod {info.name} failed: {e.Message}");
+                    }
+                    mods.Add(new JObject
+                    {
+                        ["name"] = info.name,
+                        ["assembly"] = assembly,
+                        ["loaded"] = info.isLoaded,
+                        ["error"] = info.loadError,
+                    });
+                }
+            return CommandRun.Done(new JObject { ["mods"] = mods });
         }
 
         private CommandRun Load(BridgeArgs args)

@@ -1,6 +1,6 @@
 // Requirement coverage: every old checklist row is mapped, every test names a known requirement, and which
 // requirements still lack a test, review pack or charter. `--strict` fails while any suite requirement has no test.
-import { checkKind, oldRows, readRequirements, testedIds } from "../src/requirements.js";
+import { checkKind, neededMod, neededSave, oldRows, readRequirements, testedIds } from "../src/requirements.js";
 import { packedIds } from "../src/review.js";
 
 const OldChecklistRows = 219;
@@ -40,6 +40,14 @@ console.log(`Covered: ${testable.filter((r) => covered(r.id)).length} of ${testa
 console.log(`Old rows mapped: ${mapped.size >= OldChecklistRows ? "all" : `${mapped.size}`} of ${OldChecklistRows}`);
 for (const [kind, ids] of Object.entries(missing))
   if (ids.length > 0) console.log(`Without ${kind === "review pack" ? "review pack" : `test (${kind})`} (${ids.length}): ${ids.join(" ")}`);
+
+// Tests that only run with another mod or an old save: what they wait for.
+const conditional = new Map<string, string[]>();
+for (const requirement of testable.filter((r) => tested.has(r.id))) {
+  const need = neededMod(requirement) ? `mod ${neededMod(requirement)}` : neededSave(requirement) ? `save ${neededSave(requirement)}` : undefined;
+  if (need) conditional.set(need, [...(conditional.get(need) ?? []), requirement.id]);
+}
+for (const [need, ids] of conditional) console.log(`Skipped without ${need} (${ids.length}): ${ids.join(" ")}`);
 
 if (strict && Object.values(missing).some((ids) => ids.length > 0)) failed = true;
 process.exit(failed ? 1 : 0);
