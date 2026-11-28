@@ -225,6 +225,11 @@ describe("LEGACY – old saves with their shapes restored", () => {
     await load(oldSave()!);
     await bridge.mainMenu(); // the manifest is written when the city closes at the latest
     expect(cities(manifest().Entries), "the converted city left its entries").toBeLessThan(before);
+    // Later tests need the copy in the old format again; it can only be put back with the game closed.
+    await game.quit();
+    restoreCopy(oldSave()!);
+    await game.start();
+    await useInput();
   }, Timeout);
 
   it("LEGACY-011 the popup's 'converted all' shows the result; after resaving and a restart the save loads with its shapes", async (context) => {

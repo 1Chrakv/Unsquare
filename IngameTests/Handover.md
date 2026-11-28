@@ -21,23 +21,26 @@ Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow
   new-format save in the same session can make an old save look convertible (shared variants): don't classify saves
   by one session's log alone.
 - **Results:** Placemaker fast set (`npm run test:input -- specs/input/placemaker.spec.ts`): 9 pass, PLACEMAKER-007
-  skips while Placemaker is loaded. FlexIt and COPY specs skip (no save). The first slow run of the new slow specs
-  was **aborted** at 23:10 in the second legacy block (no report: Vitest writes results only at the end). Its
-  clean-up was done by hand: data files restored from the block's backup, `UnsquareTest-Old11` restored from the
-  stash, the run's autosave moved to `.testruns/autosaves`. **Start there:**
-
-  ```powershell
-  npm run test:slow -- specs/slow/placemaker.spec.ts specs/slow/zoning.spec.ts specs/slow/legacy.spec.ts -t "PLACEMAKER|ZONING-00[34]|LEGACY|SAVE-005|CACHE-003|SPLIT-016"
-  ```
-
-  About an hour (the third legacy block restarts the game about ten times). Don't abort it inside a legacy block:
-  the block's backup (`ModsData\Unsquare-backups\<stamp>-legacy-…`) then has to be restored by hand.
+  skips while Placemaker is loaded. FlexIt and COPY specs skip (no save).
+  - Slow run 2026-11-28: PLACEMAKER-005/012 and ZONING-003/004 pass; LEGACY-003/006/013/015 pass.
+    - Most legacy failures came from **Issue 012**: the Settings old-saves buttons answer "not ready yet" until a
+      city was loaded once. The specs now load the fixture first (`pressOldSaves`). LEGACY-007 stays red on
+      purpose: it checks a press right after a start.
+    - LEGACY-008 makes seven of the city's entries fail, since only the loaded city's failures are named.
+      LEGACY-002 adds an entry the archive lacks, since the archive line only appears for new entries.
+    - The runner crashed moving the run's autosave from C: to F: (fixed: copy and delete).
+  - Legacy rerun (same evening): LEGACY-009/010/012/014/004 pass, LEGACY-007 is red (Issue 012). LEGACY-011 failed
+    because 004 had saved over the test copy; 004 now puts the copy back. The rest of that rerun is not yet
+    reviewed.
+  - **Start there:** `npm run test:slow -- specs/slow/legacy.spec.ts` (about an hour; the game restarts about
+    15 times). Don't abort it inside a legacy block: the block's backup (`ModsData\Unsquare-backups\<stamp>-legacy-…`)
+    and `restoreCopy("UnsquareTest-Old11")` then have to be done by hand, with the game closed.
 - **Requirement changes:** Placemaker and old-save popup rows got the `input` flag (they click the real dialogs);
   LEGACY moved to `specs/slow/legacy.spec.ts`; LEGACY-015 writes a Version-1 manifest itself (no pre-release
   manifest exists anymore); SPLIT-016 uses the 1.0 save (the 1.1 copy postdates split cages). FLEXIT-004 runs in two
   phases (with FlexIt: import and save; then remove FlexIt from the playset and run again). SAVE-006 stays manual.
 
-**Next:** run the slow specs above, review the report and fix failing specs (tests, not mod bugs: those go to `Issues/`); run the
+**Next:** rerun the legacy slow spec, review the report and fix failing specs (tests, not mod bugs: those go to `Issues/`); run the
 FlexIt specs once `UnsquareTest-FlexIt` exists; `/ingame-review` for the new packs (PLACEMAKER-001/003/006,
 LEGACY-009, FLEXIT-*); a full fast run; then the PR into `develop`. Afterwards part 3 (charters).
 
