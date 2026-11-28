@@ -30,8 +30,9 @@ Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow
       LEGACY-002 adds an entry the archive lacks, since the archive line only appears for new entries.
     - The runner crashed moving the run's autosave from C: to F: (fixed: copy and delete).
   - Legacy rerun (same evening): LEGACY-009/010/012/014/004 pass, LEGACY-007 is red (Issue 012). LEGACY-011 failed
-    because 004 had saved over the test copy; 004 now puts the copy back. The rest of that rerun is not yet
-    reviewed.
+    because 004 had saved over the test copy; 004 now puts the copy back. The rerun was aborted in the second
+    block and cleaned up by hand: data files restored from its backup, the test copy restored, lock removed, its
+    autosave moved to `.testruns/autosaves`.
   - **Start there:** `npm run test:slow -- specs/slow/legacy.spec.ts` (about an hour; the game restarts about
     15 times). Don't abort it inside a legacy block: the block's backup (`ModsData\Unsquare-backups\<stamp>-legacy-…`)
     and `restoreCopy("UnsquareTest-Old11")` then have to be done by hand, with the game closed.
