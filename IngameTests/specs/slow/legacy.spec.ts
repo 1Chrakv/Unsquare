@@ -73,12 +73,40 @@ function useLegacyBlock(label: string, setUp: () => Promise<void>, options: { as
   });
 }
 
+/**
+ * Presses an old-saves button in Settings from the main menu. The mod reads its files at the first preload and refuses
+ * before it ("not ready yet"), so a fresh game loads the fixture once first.
+ */
+async function pressOldSaves(button: "RestoreLegacyShapes" | "RetireLegacyManifest"): Promise<string> {
+  if ((await bridge.state()).result.inGame) await bridge.mainMenu();
+  let status = (await bridge.pressSetting(button)).statuses.LegacySavesStatus;
+  if (status.includes("not ready yet")) {
+    await bridge.load(readFixture().save);
+    await bridge.mainMenu();
+    status = (await bridge.pressSetting(button)).statuses.LegacySavesStatus;
+  }
+  if (status.startsWith("not done")) throw new Error(`${button}: ${status}`);
+  return status;
+}
+
 /** Brings back the archived variants (*Restore shapes for old saves*); returns the count it reports. */
 async function restoreShapes(): Promise<number> {
-  if ((await bridge.state()).result.inGame) await bridge.mainMenu();
-  const status = (await bridge.pressSetting("RestoreLegacyShapes")).statuses.LegacySavesStatus;
+  const status = await pressOldSaves("RestoreLegacyShapes");
   return Number(/(\d+) old variants restored/.exec(status)?.[1] ?? 0);
 }
+
+/** Rewrites the manifest file with the game closed (the mod reads it at the first preload only). */
+async function editManifest(edit: (data: Manifest) => void) {
+  await game.quit();
+  const data = manifest();
+  edit(data);
+  fs.writeFileSync(path.join(modData, "variants.json"), JSON.stringify(data, null, 2));
+  await game.start();
+  await useInput();
+}
+
+/** Base name of a prefab the game lacks: the entry's restore fails, as with a removed asset. */
+const NoSuchBase = "UnsquareTest-NoSuchBuilding";
 
 /** Loads the old save and returns how many buildings it loaded in the old format (log line). */
 async function loadOld(context: TestContext): Promise<number> {
@@ -89,6 +117,7 @@ async function loadOld(context: TestContext): Promise<number> {
 
 describe("LEGACY – old saves with their shapes restored", () => {
   let restored = 0;
+  let resaved = false; // LEGACY-012 resaved the old city as RunSave in this run
   useLegacyBlock("legacy-restored", async () => {
     restored = await restoreShapes();
   });
@@ -102,6 +131,10 @@ describe("LEGACY – old saves with their shapes restored", () => {
     const converted = Number(/(\d+) deformed buildings were loaded/.exec(await log.waitFor(/deformed buildings were loaded in the old save format/, 60_000))![1]);
     expect((await bridge.find({ variant: true, limit: 2000 })).length, "buildings on their old variants").toBeGreaterThanOrEqual(converted);
     expect(log.matching(/deformed buildings of an old save are missing/)).toHaveLength(0);
+    // Players press it in the main menu after a start (Issues/012: refused there until a city has been loaded).
+    await restart();
+    const fresh = (await bridge.pressSetting("RestoreLegacyShapes")).statuses.LegacySavesStatus;
+    expect(fresh, "pressed right after a start").toMatch(/\d+ old variants restored/);
   }, Timeout);
 
   it("LEGACY-009 the popup counts the old-format buildings, closes on 'keep', and opens again on the next load", async (context) => {
@@ -146,6 +179,7 @@ describe("LEGACY – old saves with their shapes restored", () => {
     await popupShown();
     await clickText("I still have old saves I need to keep");
     await bridge.save(RunSave);
+    resaved = true;
     const log = await load(RunSave);
     await bridge.frames(120);
     expect(log.matching(/loaded in the old save format/), "the resaved city is in the new format").toHaveLength(0);
@@ -160,7 +194,7 @@ describe("LEGACY – old saves with their shapes restored", () => {
 
   it("LEGACY-014 a converted save loaded while the manifest has entries shows the finish popup", async (context) => {
     requireSave(context, "1.1");
-    if (!saveExists(RunSave)) skip(context, "LEGACY-012 did not resave the old city");
+    if (!resaved) skip(context, "LEGACY-012 did not resave the old city");
     const entries = manifest().Entries.length;
     expect(entries, "the manifest has entries").toBeGreaterThan(0);
     await load(RunSave);
@@ -213,7 +247,7 @@ describe("LEGACY – old saves with their shapes restored", () => {
 describe("LEGACY – old saves after the manifest was retired", () => {
   useLegacyBlock("legacy-retired", async () => {
     await restoreShapes();
-    await bridge.pressSetting("RetireLegacyManifest");
+    await pressOldSaves("RetireLegacyManifest");
   });
 
   it("LEGACY-006 retiring empties the manifest; no legacy restore at the next start; unconverted saves miss their shapes", async (context) => {
@@ -250,13 +284,22 @@ describe("LEGACY – old saves after the manifest was retired", () => {
   it("LEGACY-008 retiring with failed legacy restores names the failed buildings", async (context) => {
     requireSave(context, "1.1");
     await restoreShapes();
+    await load(oldSave()!);
+    // Failures of other cities' entries are not named, so seven of this city's entries are made to fail.
+    const variants = new Set((await bridge.find({ variant: true, limit: 2000 })).map((b) => b.prefab));
+    const broken = manifest().Entries.filter((e) => variants.has(e.VariantName) && e.Cities.length > 0).slice(0, 7).map((e) => e.VariantName);
+    if (broken.length < 7) skip(context, "the 1.1 save has fewer than 7 restored variants");
+    await editManifest((data) =>
+      data.Entries.filter((e) => broken.includes(e.VariantName)).forEach((e, i) => (e.BaseName = `${NoSuchBase}-${i + 1}`)),
+    );
     const log = await load(oldSave()!);
     const line = await log.waitFor(/Restored \d+ variants .*, (\d+) failed/, 60_000);
-    const failed = Number(/, (\d+) failed/.exec(line)![1]);
-    if (failed === 0) skip(context, "the 1.1 save restores without failures; nothing to name");
+    expect(Number(/, (\d+) failed/.exec(line)![1]), line).toBeGreaterThanOrEqual(7);
     const status = (await bridge.pressSetting("RetireLegacyManifest")).statuses.LegacySavesStatus;
-    expect(status).toContain("failed to load their old shape");
-    expect(status).toMatch(failed > 5 ? /and \d+ more \(see the log\)/ : /Deform them again/);
+    expect(status).toContain("These buildings of this city failed to load their old shape:");
+    expect(status).toContain(`${NoSuchBase}-1`);
+    expect(status).toMatch(/and \d+ more \(see the log\)\. Deform them again/);
+    await log.waitFor(new RegExp(`Retiring although these buildings of .* failed to load their old shape: .*${NoSuchBase}-7`), 10_000);
     expect(manifest().Entries).toHaveLength(0);
   }, Timeout);
 });
@@ -284,7 +327,10 @@ describe("LEGACY – start-up housekeeping of the manifest files", () => {
 
   it("LEGACY-002 at start every entry is appended to the archive and housekeeping reports its sizes", async (context) => {
     requireSave(context, "1.1");
-    await restart();
+    // The archive only grows (and logs) for entries it lacks; this one fails to restore, so nothing is baked.
+    await editManifest((data) =>
+      data.Entries.push({ ...data.Entries[0], BaseName: NoSuchBase, VariantName: "UnsquareTest-Legacy002", Cities: [], LastUsedUtc: new Date().toISOString(), Assets: [] }),
+    );
     await load(oldSave()!);
     const log = LogWatch.fromStart();
     await log.waitFor(/Legacy manifest archive holds \d+ variants\./, 60_000);
@@ -296,15 +342,12 @@ describe("LEGACY – start-up housekeeping of the manifest files", () => {
 
   it("LEGACY-001 entries unused for over 14 days with no city are pruned at start; assets stay; the archive keeps them", async (context) => {
     requireSave(context, "1.1");
-    await game.quit();
-    const file = path.join(modData, "variants.json");
-    const data = manifest();
-    const entry = data.Entries.find((e) => (e.Assets?.length ?? 0) > 0) ?? skip(context, "no manifest entry with assets");
-    entry.Cities = [];
-    entry.LastUsedUtc = new Date(Date.now() - 30 * 86_400_000).toISOString();
-    fs.writeFileSync(file, JSON.stringify(data, null, 2));
-    await game.start();
-    await useInput();
+    const entry = manifest().Entries.find((e) => (e.Assets?.length ?? 0) > 0) ?? skip(context, "no manifest entry with assets");
+    await editManifest((data) => {
+      const stale = data.Entries.find((e) => e.VariantName === entry.VariantName)!;
+      stale.Cities = [];
+      stale.LastUsedUtc = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    });
     await load(readFixture().save); // housekeeping runs at the first preload
     await LogWatch.fromStart().waitFor(/Housekeeping: [1-9]\d* legacy variants unused/, 60_000);
     expect(manifest().Entries.map((e) => e.VariantName), "pruned").not.toContain(entry.VariantName);
