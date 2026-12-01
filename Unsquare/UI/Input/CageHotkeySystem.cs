@@ -23,6 +23,7 @@ namespace Unsquare.UI.Input
         private UnsquareToolSystem _tool;
         private ProxyAction _toggleMode;
         private bool _loggedTapFailure;
+        private bool _wasActive;
 
         protected override void OnCreate()
         {
@@ -51,9 +52,13 @@ namespace Unsquare.UI.Input
                 _tool.Toggle();
                 return;
             }
-            bool tapped = WasCtrlTapped();
             if (!_tool.IsActive)
+            {
+                _wasActive = false;
                 return;
+            }
+            bool tapped = WasCtrlTapped(restart: !_wasActive);
+            _wasActive = true;
             var session = _editor.Session;
             if (tapped)
                 session.ToggleGizmoMode();
@@ -65,14 +70,18 @@ namespace Unsquare.UI.Input
         }
 
         // Read straight from the keyboard: the game's bindings cannot bind a modifier on its own.
-        private bool WasCtrlTapped()
+        // Only read in Unsquare mode; on entering it, a Ctrl already down is no tap.
+        private bool WasCtrlTapped(bool restart)
         {
             try
             {
                 var keyboard = Keyboard.current;
-                if (keyboard == null)
+                bool held = keyboard != null && keyboard.ctrlKey.isPressed;
+                if (restart || keyboard == null)
+                {
+                    _ctrlTap.Restart(held);
                     return false;
-                bool held = keyboard.ctrlKey.isPressed;
+                }
                 return _ctrlTap.Update(held, held && IsOtherInput(keyboard), UnityEngine.Time.unscaledTime);
             }
             catch (Exception e)
