@@ -75,7 +75,6 @@ about 6 minutes.
 - **Coverage** (`npm run coverage:req`): 217 requirements; 205 for the suite, 12 Claude charters. **166** of the 205
   are covered (review requirements only with their pack), and every old checklist row is mapped.
 - **Failing fast tests, all filed as GitHub issues** (they stay red until the fix):
-  - RESET-004: Reset all leaves props where the variant had them (#23).
   - BLEND-001 and ALIGN-011: in Building mode, ground areas move with the building (#25; align moved one
     pavement area 9.5 m).
   - DRAG-010: utility connection nodes stay behind on a whole-cage move (#24).
@@ -85,7 +84,8 @@ about 6 minutes.
   - ENV-001 fails whenever the deployed build is older than the last commit (deploy after committing).
 - **Skipped (fixture gaps, see Fixture.md):** SPLIT-011 and SPLIT-015 check the storey and then skip the flat
   ground extension part; ALIGN-011 doesn't cover the park neighbour.
-- **Open issues:** GitHub #21 (probably a symptom of #23), #22–#31 (label `bug`). Old issue 001 is closed (see below).
+- **Open issues:** GitHub #21 (maybe a symptom of the fixed #23; recheck), #22, #24, #26, #28–#31 (label `bug`).
+  Old issue 001 is closed (see below).
 - **Slow set** (`npm run test:slow`, specs in `specs/slow/`), runs of 2026-11-26/27: **17 of 18 pass**.
   - Pass: `restart` (TERRAIN-010, SPLIT-010, SPLIT-012, DRAG-014), `cache` CACHE-002 and BAKE-007, `bake` (BAKE-004,
     BAKE-008), `levelup` (LEVELUP-001 to 003), `options` (OPTIONS-004), `save` (SAVE-001, SAVE-007, SAVE-004), `zoning`
@@ -126,8 +126,8 @@ Nothing: steps 1–3 are done. CACHE-001 stays red until #27 is fixed.
 ## Next steps (in order)
 
 Issue fixes are not part of this work: each confirmed issue gets its own session and `fix/…` branch off `develop`
-(005 Reset all first, it also simplifies the test clean-up; then 007, 004, 006, 009, 008, 010, 011; afterwards rerun
-DRAG-010 to close 002), and its requirement's test turns green there.
+(#23 is fixed on `fix/reset-all-props`, which also dropped the clean-up's per-building resets; next #22, #24, #26,
+#28, #29; afterwards rerun DRAG-010 to close #21), and its requirement's test turns green there.
 
 1. **Phase 4, charters:** the 12 `claude:` requirements (options page, upgrade naming, placement tools, missing
    manifest) get charters in Requirements.md and the skill `/ingame-explore <charter>`; the MCP server and
