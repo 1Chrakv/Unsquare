@@ -122,8 +122,8 @@ namespace Unsquare.Integration.Systems
                 if (!archived.TryGetValue(prefabRef.m_Prefab, out bool isArchived))
                 {
                     string key = null;
-                    isArchived = EntityManager.TryGetComponent(prefabRef.m_Prefab, out PrefabData data) &&
-                                 data.m_Index < 0 && TryGetArchivedKey(data, out key);
+                    isArchived = TryGetObsoleteVariantName(prefabRef.m_Prefab, out string name) &&
+                                 _legacy.TryFindArchivedOnly(name, out key);
                     if (isArchived)
                         _archivedKeys.Add(key);
                     archived[prefabRef.m_Prefab] = isArchived;
@@ -134,11 +134,14 @@ namespace Unsquare.Integration.Systems
             return count;
         }
 
-        private bool TryGetArchivedKey(PrefabData data, out string key)
+        // Variant name a building's unknown prefab ID had in the save; the game made an obsolete prefab of it.
+        private bool TryGetObsoleteVariantName(Entity prefab, out string name)
         {
-            key = null;
-            string name = _prefabSystem.GetObsoleteID(data).GetName();
-            return name != null && VariantNaming.IsVariantName(name) && _legacy.TryFindArchivedOnly(name, out key);
+            name = null;
+            if (!EntityManager.TryGetComponent(prefab, out PrefabData data) || data.m_Index >= 0)
+                return false;
+            name = _prefabSystem.GetObsoleteID(data).GetName();
+            return name != null && VariantNaming.IsVariantName(name);
         }
 
         // The save's base was replaced before its shape came back: a finished level-up carries the cage over, anything
@@ -373,9 +376,18 @@ namespace Unsquare.Integration.Systems
             using var prefabRefs = _buildingQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp);
             foreach (var prefabRef in prefabRefs)
             {
-                if (!seenPrefabs.Add(prefabRef.m_Prefab) || !_prefabSystem.TryGetPrefab(prefabRef, out PrefabBase prefab))
+                if (!seenPrefabs.Add(prefabRef.m_Prefab))
                     continue;
-                if (VariantNaming.IsVariantName(prefab.name))
+                // A failed restore leaves its buildings on obsolete prefabs; the city still needs the entry, so the
+                // retire names them and the prune keeps it.
+                if (TryGetObsoleteVariantName(prefabRef.m_Prefab, out string obsolete))
+                {
+                    if (_legacy.TryFindFailedKey(obsolete, out string failedKey))
+                        keys.Add(failedKey);
+                    continue;
+                }
+                if (_prefabSystem.TryGetPrefab(prefabRef, out PrefabBase prefab) &&
+                    VariantNaming.IsVariantName(prefab.name))
                     keys.Add(ManifestEntry.MakeKey(prefab.GetType().Name, prefab.name));
             }
             // Saved cages are still on their base here, so a converted city drops out of its legacy entries.

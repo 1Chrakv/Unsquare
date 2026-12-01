@@ -11,7 +11,7 @@ namespace Unsquare.Integration.Saves
     /// </summary>
     internal sealed class LegacyManifestStore
     {
-        private readonly List<ManifestEntry> _failures = new();
+        private readonly LegacyRestoreFailures _failures = new();
         private VariantManifest _archive = new();
         private Dictionary<string, string> _archiveByName; // variant name → key; rebuilt when the archive changes
         private bool _archiveWritable;
@@ -73,7 +73,10 @@ namespace Unsquare.Integration.Saves
         /// <summary>Entries whose restore failed at the last preload; they block retiring for their cities.</summary>
         public void ClearFailures() => _failures.Clear();
 
-        public void RecordFailure(ManifestEntry entry) => _failures.Add(entry);
+        public void RecordFailure(ManifestEntry entry) => _failures.Record(entry);
+
+        /// <summary>Manifest key of a variant whose restore failed; its buildings are on obsolete prefabs.</summary>
+        public bool TryFindFailedKey(string variantName, out string key) => _failures.TryGetKey(variantName, out key);
 
         /// <param name="loadedCity">The city in play, or null.</param>
         /// <param name="failedBuildings">Sorted base names of this city's entries that failed to load; the player must
@@ -81,7 +84,7 @@ namespace Unsquare.Integration.Saves
         public bool TryRetire(string loadedCity, out int retired, out List<string> failedBuildings, out string refusal)
         {
             retired = 0;
-            failedBuildings = FailedBuildingsOf(loadedCity);
+            failedBuildings = _failures.BaseNamesOf(loadedCity);
             if (!_archiveWritable)
             {
                 refusal = "the archive file is unreadable, see the log";
@@ -109,20 +112,6 @@ namespace Unsquare.Integration.Saves
                 refusal = "writing the files failed, see the log";
                 return false;
             }
-        }
-
-        private List<string> FailedBuildingsOf(string city)
-        {
-            var names = new SortedSet<string>(StringComparer.Ordinal);
-            if (!string.IsNullOrEmpty(city))
-            {
-                foreach (var entry in _failures)
-                {
-                    if (entry.Cities.Contains(city))
-                        names.Add(entry.BaseName);
-                }
-            }
-            return new List<string>(names);
         }
 
         /// <summary>

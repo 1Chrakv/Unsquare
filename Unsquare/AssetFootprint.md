@@ -148,7 +148,7 @@ save failed. The simulation doesn't run in between.
   next save writes base plus component. Names are unchanged, so a legacy prefab and a new-route variant of the same
   shape are the same prefab.
 - **The legacy manifest shrinks by itself:** `MarkUsage` drops a city from entries it no longer uses, and the
-  14-day prune removes those entries. The prune stays for legacy entries only; older saves of a city that is
+  14-day prune removes those entries. Buildings left on obsolete prefabs by a failed restore still use their entry. The prune stays for legacy entries only; older saves of a city that is
   already converted then break after 14 days, as today.
 - **Verified 18 Nov:** Unsquare variants on a Placemaker base fail to restore, since Placemaker builds its variants
   after load. The local manifest has 5 such entries (`Placemaker Shape EU_ResidentialMediumRow01_L3_1x5 …__uq…`);
@@ -210,7 +210,8 @@ days (19 Nov).
 Lifecycle of a legacy city:
 1. Preload restores its entries. The manifest is frozen, so restores only complete existing entries (`MergeAssets`,
    `AddExtension`).
-2. Load complete: `MarkUsage` marks the city.
+2. Load complete: `MarkUsage` marks the city, also on entries whose restore failed while its buildings still
+   reference them (obsolete prefabs), so the retire names those buildings at every load.
 3. The next save writes base + cage; names are unchanged.
 4. On the next load of that save, buildings are still on their bases at load complete, so the city drops out of its
    entries.

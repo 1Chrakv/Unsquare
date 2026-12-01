@@ -300,6 +300,9 @@ describe("LEGACY – old saves after the manifest was retired", () => {
     const log = await load(oldSave()!);
     const line = await log.waitFor(/Restored \d+ variants .*, (\d+) failed/, 60_000);
     expect(Number(/, (\d+) failed/.exec(line)![1]), line).toBeGreaterThanOrEqual(7);
+    // The city stays on the failed entries on disk, so the next load still names them (#31).
+    const failedEntries = manifest().Entries.filter((e) => broken.includes(e.VariantName));
+    expect(failedEntries.filter((e) => e.Cities.length > 0), "failed entries keep the city").toHaveLength(7);
     const status = (await bridge.pressSetting("RetireLegacyManifest")).statuses.LegacySavesStatus;
     expect(status).toContain("These buildings of this city failed to load their old shape:");
     expect(status).toContain(`${NoSuchBase}-1`);
