@@ -57,7 +57,7 @@ namespace Unsquare.Integration.Systems
             }
             if (deleted.Count < evicted.Count)
                 Mod.Log.Warn($"Cache eviction: {evicted.Count - deleted.Count} of {evicted.Count} assets could not " +
-                             "be deleted.");
+                             "be deleted; they stay on disk and are tried again at the next start.");
 
             // Bounds of assets that are gone (evicted now or deleted by hand) only cost a re-measure if rebaked.
             int forgotten = 0;

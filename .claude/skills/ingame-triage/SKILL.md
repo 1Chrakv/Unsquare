@@ -15,8 +15,8 @@ Finds out why one test of `IngameTests/` failed, without fixing anything unless 
    makes (`target`, `move`, `bridge.*`, `input.*`), the fixture building it uses (`IngameTests/fixture.json`)
    and its timeouts.
 3. **Check known causes first** (`IngameTests/Handover.md`, "Open questions and known problems", and open
-   files in `Issues/`): an issue already filed for this requirement, an overlapping test run (run lock), a game
-   crash earlier in the run, deploy/commit mismatch (ENV-001), tuned timings.
+   GitHub issues, `gh issue list --label bug`): an issue already filed for this requirement, an overlapping
+   test run (run lock), a game crash earlier in the run, deploy/commit mismatch (ENV-001), tuned timings.
 4. **Replay** only if the game is running, no test run holds `.testruns/run.lock`, and the user agreed to use
    the game. Use the `unsquare-game` MCP tools: `game_state`, then the test's steps one by one (`session`,
    `input_mouse`, `input_key`, `wait_settled`, `probe`), comparing each result with what the test expects.
@@ -26,7 +26,7 @@ Finds out why one test of `IngameTests/` failed, without fixing anything unless 
    `[Edit] … ->` results, exceptions and `refused`.
 6. **Conclude** in a few lines: the step that diverges, expected vs. actual, and the likely cause, one of:
    mod bug, test mistake, timing/flakiness, fixture gap, environment. Say how sure you are and what would confirm it.
-7. **Offer the next step** instead of doing it: file an issue (`Issues/README.md` workflow) for a mod bug, or
+7. **Offer the next step** instead of doing it: open a GitHub issue (`gh issue create --label bug`) for a mod bug, or
    the test fix for a test mistake. Mod fixes go to their own `fix/…` branch off `develop`.
 
 ## Rules

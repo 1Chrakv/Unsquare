@@ -279,7 +279,9 @@ Kept invariants:
 - **`VariantHousekeeper`** prunes legacy entries (assets kept) and lists own `.Geometry` files from the folder
   (`GeometryAssetStore.ListOwnAssets`; last use from `bounds.json`, else the file time). It evicts beyond
   `PipelineOptions.GeometryCacheGigabytes` (slider 0.5–20 GB, default 2) through the asset database, drops bounds of
-  deleted assets, and logs the MB.
+  deleted assets, and logs the MB. The game's delete can drop an asset but silently leave its file, so
+  `GeometryAssetStore.Delete` then deletes the `.Geometry` and `.cid` files itself, and counts only files that are
+  gone. A file whose asset is still indexed stays, since the bake would otherwise reuse an asset without a file.
 - **Settings removed:** `PruneUnused` and `PruneAfterDays`; players' saved values for them are ignored.
 
 ### 5.4 Old-saves popup
