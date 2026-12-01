@@ -363,7 +363,9 @@ describe("LEGACY – start-up housekeeping of the manifest files", () => {
   it("CACHE-003 legacy-claimed assets are never evicted: the 1.1 save keeps its shapes", async (context) => {
     requireSave(context, "1.1");
     await restoreShapes();
-    const claimed = manifest().Entries.flatMap((e) => e.Assets ?? []);
+    // Only assets on disk now: some old entries list assets that were never kept (rebaked on demand).
+    const present = ModDataBackup.assetFiles();
+    const claimed = manifest().Entries.flatMap((e) => e.Assets ?? []).filter((a) => present.some((f) => f.startsWith(a)));
     const cap = (await bridge.settings()).GeometryCacheGigabytes;
     await bridge.setSettings({ GeometryCacheGigabytes: 0.5 });
     try {
