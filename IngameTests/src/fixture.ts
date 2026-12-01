@@ -99,7 +99,7 @@ export async function cleanUp() {
   const session = await bridge.session();
   if (!session.mode) await bridge.mode(true);
   for (let i = 0; i < 4 && (await bridge.session()).target; i++) await bridge.stepBack();
-  // Reset each deformed building on its own first: Reset all leaves props displaced (issue 005).
+  // Reset each deformed building on its own first: Reset all leaves props displaced (#23).
   for (const deformed of await bridge.find({ variant: true, limit: 50 })) {
     try {
       await bridge.select(deformed.ref);
