@@ -19,9 +19,18 @@ const AdoptLine = /Placemaker shape .* on \S+: (exact\.|fitted, max deviation [\
 async function placemakerCity(context: TestContext, fresh = false): Promise<BuildingJson[]> {
   await requireMod(context, "Placemaker");
   await openSave(context, "Placemaker", { fresh });
+  await closeOldSavesPopup();
   const houses = await bridge.find({ placemaker: true, limit: 200 });
   if (houses.length === 0) skip(context, "the Placemaker save has no undecided Placemaker house");
   return houses;
+}
+
+/** The Placemaker save is an old save too: its old-saves popup would cover the houses in the shots. */
+async function closeOldSavesPopup() {
+  await bridge.frames(120);
+  const popup = await dialog("Changes in how Unsquare saves its deformations");
+  const close = popup?.buttons.find((b) => ["Not now", "I still have old saves I need to keep", "Close"].includes(b));
+  if (close) await clickText(close);
 }
 
 /** A house of a joined row of `size` houses (any size ≥ 2 without), or a skip. */
@@ -76,6 +85,9 @@ describe("PLACEMAKER – Placemaker compatibility", () => {
     expect(session.decisionOpen).toBe(true);
     expect(session.target, "no cage is selected").toBeNull();
     expect(await toolWindow(), "no tool window").toBeNull();
+    // Off the house, so a hover preview under the pointer is not mistaken for a selected cage.
+    await hover({ world: [house.position[0] + 10, house.position[1], house.position[2] + 10] });
+    await bridge.frames(5);
     const asked = await shot("placemaker-001-dialog");
     // Other clicks (the house again, the ground) neither select nor close it.
     await click(roof(house));
