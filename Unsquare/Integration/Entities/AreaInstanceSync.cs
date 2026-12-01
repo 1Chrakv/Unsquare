@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Colossal.Entities;
 using Game.Common;
+using Game.Prefabs;
 using Game.Tools;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -26,23 +27,40 @@ namespace Unsquare.Integration.Entities
         {
             if (!entityManager.TryGetBuffer(building, true, out DynamicBuffer<AreaSubArea> subAreas) || subAreas.Length == 0)
                 return 0;
-            var expectedOld = ExpectedAreas(entityManager, oldPrefab, transform);
-            var expectedNew = ExpectedAreas(entityManager, newPrefab, transform);
+            var expectedOld = ExpectedAreas(entityManager, oldPrefab, transform, out var oldKinds);
+            var expectedNew = ExpectedAreas(entityManager, newPrefab, transform, out _);
             if (expectedOld.Count == 0 || expectedOld.Count != expectedNew.Count)
                 return 0;
 
             var areas = new List<Entity>(subAreas.Length);
             var current = new List<float3[]>(subAreas.Length);
+            var kinds = new List<Entity>(subAreas.Length);
             foreach (var subArea in subAreas)
             {
                 if (!entityManager.TryGetBuffer(subArea.m_Area, true, out DynamicBuffer<AreaNode> nodes))
                     continue;
                 areas.Add(subArea.m_Area);
                 current.Add(Outline(nodes));
+                kinds.Add(entityManager.TryGetComponent(subArea.m_Area, out PrefabRef prefabRef)
+                    ? prefabRef.m_Prefab
+                    : Entity.Null);
             }
 
-            int[] match = GreedyMatcher.Match(areas.Count, expectedOld.Count,
+            int[] strict = GreedyMatcher.Match(areas.Count, expectedOld.Count,
                 (i, j) => ShapeDistance.Polygon(current[i], Positions(expectedOld[j])), maxMatchDistance);
+            // Areas laid out by an older rule (e.g. before ground-height mesh nodes followed the lot) sit further off.
+            int[] match = GreedyMatcher.MatchRemaining(strict, expectedOld.Count,
+                (i, j) => kinds[i] != Entity.Null && kinds[i] == oldKinds[j]
+                    ? ShapeDistance.Polygon(current[i], Positions(expectedOld[j]))
+                    : float.PositiveInfinity,
+                math.max(maxMatchDistance, HalfDiagonal(expectedOld)));
+            int loose = 0;
+            for (int i = 0; i < match.Length; i++)
+                if (strict[i] < 0 && match[i] >= 0)
+                    loose++;
+            if (loose > 0)
+                Mod.Log.Info($"Area sync for building {building}: {loose} areas matched by kind beyond " +
+                             $"{maxMatchDistance} m (laid out by an older rule).");
 
             int written = 0;
             for (int i = 0; i < areas.Count; i++)
@@ -63,9 +81,11 @@ namespace Unsquare.Integration.Entities
         }
 
         // Mirrors how the object tool lays out sub-area nodes in world space (incl. its closing node).
-        private static List<AreaNode[]> ExpectedAreas(EntityManager entityManager, Entity prefab, in Transform transform)
+        private static List<AreaNode[]> ExpectedAreas(EntityManager entityManager, Entity prefab, in Transform transform,
+            out List<Entity> kinds)
         {
             var result = new List<AreaNode[]>();
+            kinds = new List<Entity>();
             if (!entityManager.TryGetBuffer(prefab, true, out DynamicBuffer<PrefabSubArea> subAreas) ||
                 !entityManager.TryGetBuffer(prefab, true, out DynamicBuffer<SubAreaNode> subAreaNodes))
                 return result;
@@ -85,8 +105,22 @@ namespace Unsquare.Integration.Entities
                         index = range.x;
                 }
                 result.Add(nodes);
+                kinds.Add(subArea.m_Prefab);
             }
             return result;
+        }
+
+        /// <summary>Half the xz diagonal around all expected outlines: no area of this lot is further off.</summary>
+        private static float HalfDiagonal(List<AreaNode[]> areas)
+        {
+            float2 min = float.MaxValue, max = float.MinValue;
+            foreach (var nodes in areas)
+            foreach (var node in nodes)
+            {
+                min = math.min(min, node.m_Position.xz);
+                max = math.max(max, node.m_Position.xz);
+            }
+            return math.all(max >= min) ? 0.5f * math.distance(min, max) : 0f;
         }
 
         private static float3[] Outline(DynamicBuffer<AreaNode> nodes)
