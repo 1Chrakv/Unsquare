@@ -38,5 +38,32 @@ namespace Unsquare.Core.Matching
             }
             return result;
         }
+
+        /// <summary>
+        /// Second pass: pairs instances still unmatched in <paramref name="match"/> with expected items nobody took,
+        /// e.g. with a looser cost. Returns the merged result; <paramref name="match"/> stays unchanged.
+        /// </summary>
+        public static int[] MatchRemaining(int[] match, int expectedCount, Func<int, int, float> cost, float maxCost)
+        {
+            if (match == null)
+                throw new ArgumentNullException(nameof(match));
+            if (cost == null)
+                throw new ArgumentNullException(nameof(cost));
+            var taken = new bool[expectedCount];
+            foreach (int expected in match)
+            {
+                if (expected >= expectedCount)
+                    throw new ArgumentException("Match refers to an expected item out of range.", nameof(match));
+                if (expected >= 0)
+                    taken[expected] = true;
+            }
+            int[] second = Match(match.Length, expectedCount,
+                (i, j) => match[i] >= 0 || taken[j] ? float.PositiveInfinity : cost(i, j), maxCost);
+            var result = (int[])match.Clone();
+            for (int i = 0; i < result.Length; i++)
+                if (result[i] < 0)
+                    result[i] = second[i];
+            return result;
+        }
     }
 }

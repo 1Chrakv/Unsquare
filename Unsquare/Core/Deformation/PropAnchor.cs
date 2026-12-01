@@ -57,7 +57,14 @@ namespace Unsquare.Core.Deformation
         /// further than <see cref="FootprintMarginMeters"/> outside <paramref name="footprint"/>.
         /// </summary>
         public static bool StandsOnLot(float groundY, CageBox footprint, float3 point) =>
-            math.abs(point.y - groundY) <= GroundToleranceMeters && OutsideFootprint(footprint, point.xz);
+            AtGround(groundY, point) && OutsideFootprint(footprint, point.xz);
+
+        /// <summary>
+        /// True when <paramref name="point"/> lies within <see cref="GroundToleranceMeters"/> of the lot ground, wherever
+        /// it is in plan: area nodes an asset pins to the building's base mesh although they lie on the ground.
+        /// </summary>
+        public static bool AtGround(float groundY, float3 point) =>
+            math.abs(point.y - groundY) <= GroundToleranceMeters;
 
         private static bool OutsideFootprint(CageBox footprint, float2 point) =>
             math.cmax(math.max(footprint.Min.xz - point, point - footprint.Max.xz)) > FootprintMarginMeters;
