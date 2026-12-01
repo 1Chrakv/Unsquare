@@ -9,7 +9,8 @@ namespace Unsquare.Integration.Entities
 {
     /// <summary>
     /// Points a building and its upgrade extensions at other prefabs, moves their saved lot entities along and makes
-    /// dependent systems and the renderer refresh.
+    /// dependent systems and the renderer refresh. Call before ModificationSystem (VariantSystem's PrefabUpdate): an
+    /// Updated added in UIUpdate is cleaned up before the game rebuilds props.
     /// </summary>
     internal static class PrefabSwapper
     {

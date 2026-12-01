@@ -269,6 +269,7 @@ namespace Unsquare.Integration.Systems
             _swapGroups.Clear();
             _foreign.ReleaseAll(); // every takeover in flight is cancelled
 
+            // Swapped in OnUpdate like a single reset: from UIUpdate, Updated is cleaned up before props are rebuilt.
             int count = 0;
             using var buildings = _buildingQuery.ToEntityArray(Allocator.Temp);
             foreach (var building in buildings)
@@ -278,17 +279,12 @@ namespace Unsquare.Integration.Systems
                     !_resolver.TryResolveBase(current, out var basePrefab, out _) ||
                     !_prefabSystem.TryGetEntity(basePrefab, out var baseEntity))
                     continue;
-                var netRemap = BuildNetRemap(current, basePrefab, DeformSpec.Identity);
-                var extensions = BuildExtensionSwaps(
-                    PlanExtensionTargets(building, basePrefab, DeformSpec.Identity, null), netRemap, basePrefab,
-                    DeformSpec.Identity);
-                if (PrefabSwapper.Swap(EntityManager, building, baseEntity, extensions, _options.AreaMatchMeters,
-                        netRemap))
-                {
-                    count++;
-                    _buildingChanged?.Invoke(building);
-                }
+                QueueSwap(building, baseEntity, basePrefab, DeformSpec.Identity,
+                    PlanExtensionTargets(building, basePrefab, DeformSpec.Identity, null));
+                count++;
             }
+            if (count > 0)
+                Enabled = true;
             Mod.Log.Info($"Reset {count} deformed buildings.");
             return count;
         }

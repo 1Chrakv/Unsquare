@@ -25,9 +25,9 @@ Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow
     while Placemaker is loaded. Slow PLACEMAKER-005/012 and ZONING-003/004 pass.
   - Legacy slow spec (`npm run test:slow -- specs/slow/legacy.spec.ts`, 90 minutes, about 15 game restarts):
     16 of 18 pass (CACHE-003 after its fix, rerun alone). Red, both filed:
-    - LEGACY-007, **Issue 012**: the Settings old-saves buttons answer "not ready yet" until a city was loaded once.
+    - LEGACY-007, **#30**: the Settings old-saves buttons answer "not ready yet" until a city was loaded once.
       The other specs load the fixture first (`pressOldSaves`); LEGACY-007 checks a press right after a start.
-    - LEGACY-008, **Issue 013**: retiring never names the city's failed buildings (`MarkUsage` drops the city from
+    - LEGACY-008, **#31**: retiring never names the city's failed buildings (`MarkUsage` drops the city from
       failed entries first). The test makes seven of the city's entries fail (base names the game lacks).
   - Review packs PLACEMAKER-001/003/006 and LEGACY-009: pass (`.testruns/verdicts.json`).
   - Full fast run: 105 passed, 7 failed (the known issues below), 7 skipped (FlexIt and COPY specs without their
@@ -69,40 +69,41 @@ How to run the suite: [README.md](README.md).
 
 Last full fast run (2026-12-01, `UnsquareTest-Fixture`): **105 passed, 7 failed, 7 skipped** of 119 tests, 15 minutes
 (ENV-001 passed; the new skips are FlexIt and COPY without their saves).
-Last input run (`npm run test:input`, same day, game in the background): **33 of 34 pass** (GIZMO-003: issue 010),
+Last input run (`npm run test:input`, same day, game in the background): **33 of 34 pass** (GIZMO-003: #28),
 about 6 minutes.
 
 - **Coverage** (`npm run coverage:req`): 217 requirements; 205 for the suite, 12 Claude charters. **166** of the 205
   are covered (review requirements only with their pack), and every old checklist row is mapped.
-- **Failing fast tests, all filed in `Issues/`** (they stay red until the fix):
-  - RESET-004: Reset all leaves props where the variant had them (issue 005).
-  - BLEND-001 and ALIGN-011: in Building mode, ground areas move with the building (issue 007; align moved one
-    pavement area 9.5 m). Fixed on `fix/building-mode-ground-areas` (GitHub #25); both pass in run 2026-12-01T20-38-24.
-  - DRAG-010: utility connection nodes stay behind on a whole-cage move (issue 006).
-  - UPGRADE-007: on the raised car-park cage a nudge can do nothing and undo skips a step (issue 004).
-  - UPGRADE-014: after a language switch deformed buildings keep their English names (issue 008).
-  - GIZMO-005: the gizmo is 5 % of the view height instead of 6 % (issue 011).
+- **Failing fast tests, all filed as GitHub issues** (they stay red until the fix):
+  - BLEND-001 and ALIGN-011: in Building mode, ground areas move with the building (#25; align moved one
+    pavement area 9.5 m). Fixed on `fix/building-mode-ground-areas`; both pass in run 2026-12-01T20-38-24.
+  - DRAG-010: utility connection nodes stay behind on a whole-cage move (#24).
+  - UPGRADE-007: on the raised car-park cage a nudge can do nothing and undo skips a step (#22).
+  - UPGRADE-014: after a language switch deformed buildings keep their English names (#26).
+  - GIZMO-005: the gizmo is 5 % of the view height instead of 6 % (#29).
   - ENV-001 fails whenever the deployed build is older than the last commit (deploy after committing).
 - **Skipped (fixture gaps, see Fixture.md):** SPLIT-011 and SPLIT-015 check the storey and then skip the flat
   ground extension part; ALIGN-011 doesn't cover the park neighbour.
-- **Open issues:** 002 (probably a symptom of 005), 004–013. 001 is closed (see below).
+- **Open issues:** GitHub #21 (maybe a symptom of the fixed #23; recheck), #22, #24, #26, #28–#31 (label `bug`).
+  Old issue 001 is closed (see below).
 - **Slow set** (`npm run test:slow`, specs in `specs/slow/`), runs of 2026-11-26/27: **17 of 18 pass**.
   - Pass: `restart` (TERRAIN-010, SPLIT-010, SPLIT-012, DRAG-014), `cache` CACHE-002 and BAKE-007, `bake` (BAKE-004,
     BAKE-008), `levelup` (LEVELUP-001 to 003), `options` (OPTIONS-004), `save` (SAVE-001, SAVE-007, SAVE-004), `zoning`
     (ZONING-001, ZONING-002 with a quarter day).
-  - CACHE-001 fails on a mod bug: housekeeping logs the eviction but no file leaves the disk (issue 009).
+  - CACHE-001 fails on a mod bug: housekeeping logs the eviction but no file leaves the disk (#27).
   - The test fixes on the way: a reset kept-alive socket after the long synchronous asset copy (`bridge.ts` retries
     once), tests that started without Unsquare mode after another test's load, level-ups followed by entity ref (a
     `Prefab@x,z` ref stops resolving when the prefab changes), and missing timeouts in `save.spec.ts`.
-- **Issue 001 closed:** the raw `Deleted` shortcut crashes on `UnsquareTest-Spike`'s `FireHouse02` whether the
-  station is plain, deformed or deformed-then-reset, and never on the fixture's `FireHouse01`; so the shortcut, not
-  Unsquare, causes it. The player's case (the game's bulldozer on a deformed building) is UNDO-004, phase 3.
+- **Old issue 001 closed** (before the move to GitHub): the raw `Deleted` shortcut crashes on
+  `UnsquareTest-Spike`'s `FireHouse02` whether the station is plain, deformed or deformed-then-reset, and never on
+  the fixture's `FireHouse01`; so the shortcut, not Unsquare, causes it. The player's case
+  (the game's bulldozer on a deformed building) is UNDO-004, phase 3.
 - **Without tests:** 39 suite requirements, all phase 4: other mods and old saves (FLEXIT, PLACEMAKER, COPY, LEGACY,
   SPLIT-016, SAVE-005/006, CACHE-003, ZONING-003/004).
 
 ## Still open from steps 1–3
 
-Nothing: steps 1–3 are done. CACHE-001 stays red until issue 009 is fixed.
+Nothing: steps 1–3 are done. CACHE-001 stays red until #27 is fixed.
 
 ## Phase 3 (branch `feature/ingame-input`)
 
@@ -116,7 +117,7 @@ Nothing: steps 1–3 are done. CACHE-001 stays red until issue 009 is fixed.
   merges `/ingame-review` verdicts.
 - **Claude tooling:** the `unsquare-game` MCP server (`mcp/server.ts`, `.mcp.json`) and the skills
   `/ingame-review` and `/ingame-triage` (`.claude/skills/`).
-- **Found by phase 3:** issue 010 (a Ctrl tap never switches the gizmo; GIZMO-003 red), issue 011 (screen sizes use
+- **Found by phase 3:** #28 (a Ctrl tap never switches the gizmo; GIZMO-003 red), #29 (screen sizes use
   the wrong field of view; GIZMO-005 red). Also: Alt+F (Unsquare's ground-fit mode) opens another installed mod's
   `ParkingLotTool` here, which ends Unsquare mode; KEYS-001 prints such conflicts but doesn't fail on them.
 - **Dev tooling:** `npm audit` reports advisories in Vitest 2 and its dependencies (vite, esbuild, tinypool); the
@@ -125,8 +126,8 @@ Nothing: steps 1–3 are done. CACHE-001 stays red until issue 009 is fixed.
 ## Next steps (in order)
 
 Issue fixes are not part of this work: each confirmed issue gets its own session and `fix/…` branch off `develop`
-(005 Reset all first, it also simplifies the test clean-up; then 007, 004, 006, 009, 008, 010, 011; afterwards rerun
-DRAG-010 to close 002), and its requirement's test turns green there.
+(#23 is fixed on `fix/reset-all-props`, which also dropped the clean-up's per-building resets; next #22, #24, #26,
+#28, #29; afterwards rerun DRAG-010 to close #21), and its requirement's test turns green there.
 
 1. **Phase 4, charters:** the 12 `claude:` requirements (options page, upgrade naming, placement tools, missing
    manifest) get charters in Requirements.md and the skill `/ingame-explore <charter>`; the MCP server and
