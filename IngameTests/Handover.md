@@ -27,8 +27,9 @@ Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow
     16 of 18 pass (CACHE-003 after its fix, rerun alone). Red, both filed:
     - LEGACY-007, **#30**: the Settings old-saves buttons answer "not ready yet" until a city was loaded once.
       The other specs load the fixture first (`pressOldSaves`); LEGACY-007 checks a press right after a start.
-    - LEGACY-008, **#31**: retiring never names the city's failed buildings (`MarkUsage` drops the city from
-      failed entries first). The test makes seven of the city's entries fail (base names the game lacks).
+    - LEGACY-008, **#31**: retiring never names the city's failed buildings (`MarkUsage` dropped the city from
+      failed entries first). Fixed: buildings on a failed variant's obsolete prefab count as using it. LEGACY-008
+      (now also checking the city stays on the entries) and LEGACY-004 pass (2026-12-01).
   - Review packs PLACEMAKER-001/003/006 and LEGACY-009: pass (`.testruns/verdicts.json`).
   - Full fast run: 105 passed, 7 failed (the known issues below), 7 skipped (FlexIt and COPY specs without their
     save, SPLIT-011/015). No regression.
@@ -84,7 +85,7 @@ about 6 minutes.
   - ENV-001 fails whenever the deployed build is older than the last commit (deploy after committing).
 - **Skipped (fixture gaps, see Fixture.md):** SPLIT-011 and SPLIT-015 check the storey and then skip the flat
   ground extension part; ALIGN-011 doesn't cover the park neighbour.
-- **Open issues:** GitHub #21 (maybe a symptom of the fixed #23; recheck), #22, #24, #26, #28–#31 (label `bug`).
+- **Open issues:** GitHub #21 (maybe a symptom of the fixed #23; recheck), #22, #24, #26, #28–#30 (label `bug`).
   Old issue 001 is closed (see below).
 - **Slow set** (`npm run test:slow`, specs in `specs/slow/`), runs of 2026-11-26/27: **17 of 18 pass**.
   - Pass: `restart` (TERRAIN-010, SPLIT-010, SPLIT-012, DRAG-014), `cache` CACHE-002 and BAKE-007, `bake` (BAKE-004,
