@@ -181,6 +181,17 @@ export class ModDataBackup {
   }
 }
 
+/** A rename, or copy and delete across drives (the saves are on C:, `.testruns` may not be). */
+function moveFile(from: string, to: string) {
+  try {
+    fs.renameSync(from, to);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EXDEV") throw error;
+    fs.copyFileSync(from, to);
+    fs.unlinkSync(from);
+  }
+}
+
 export async function waitUntil(condition: () => boolean, timeoutMs: number, what: string) {
   const deadline = Date.now() + timeoutMs;
   while (!condition()) {
@@ -218,7 +229,7 @@ export class AutosaveGuard {
       if (fs.statSync(file).mtimeMs >= this.started) {
         const target = path.join(this.dir, "run", path.relative(savesDir, file));
         fs.mkdirSync(path.dirname(target), { recursive: true });
-        fs.renameSync(file, target);
+        moveFile(file, target);
       }
     const player = path.join(this.dir, "player");
     if (!fs.existsSync(player)) return;

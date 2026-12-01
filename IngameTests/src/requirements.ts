@@ -39,6 +39,10 @@ export function checkKind(requirement: Requirement): "suite" | "suite-slow" | "r
 }
 
 export const needsInput = (requirement: Requirement) => /\binput\b/.test(requirement.check);
+/** The mod a `needs-mod:<mod>` flag names, if any. */
+export const neededMod = (requirement: Requirement) => /\bneeds-mod:(\w+)/.exec(requirement.check)?.[1];
+/** The save kind a `needs-save:<kind>` flag names, if any (1.0, 1.1, prerelease, copies). */
+export const neededSave = (requirement: Requirement) => /\bneeds-save:([\w.]+)/.exec(requirement.check)?.[1];
 
 /** Old checklist rows a requirement names (ranges expanded; "Setup 3" and "Hotkeys" are not rows). */
 export function oldRows(requirement: Requirement): number[] {

@@ -3,6 +3,7 @@
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
+import { bridge } from "../src/bridge.js";
 import { AutosaveGuard } from "../src/game.js";
 import { runsDir, testsDir } from "../src/paths.js";
 import { writeReport } from "../src/report.js";
@@ -31,6 +32,8 @@ const vitest = spawnSync(process.execPath, [path.join(testsDir, "node_modules", 
   env: { ...process.env, UNSQUARE_SET: set, UNSQUARE_RESULTS: results, UNSQUARE_RUN_DIR: runDir },
 });
 
+// A city left loaded keeps autosaving after the run, and the next run's guard takes those for the player's.
+await leaveCity();
 autosaves.finish();
 console.log(`Autosaves: the player's are kept, the run's are moved to ${autosaves.dir}`);
 if (fs.existsSync(results)) {
@@ -40,6 +43,16 @@ if (fs.existsSync(results)) {
   fs.cpSync(runDir, path.join(runsDir, "latest"), { recursive: true });
 } else console.error("No results were written; see the output above.");
 process.exit(vitest.status ?? 1);
+
+/** UNSQUARE_KEEP_CITY=1 skips it for back-to-back runs; move the autosaves it leaves out of Saves afterwards. */
+async function leaveCity() {
+  if (process.env.UNSQUARE_KEEP_CITY === "1") return;
+  try {
+    if ((await bridge.state()).result.inGame) await bridge.mainMenu();
+  } catch {
+    // game closed or not answering: nothing autosaves
+  }
+}
 
 function isAlive(pid: number) {
   try {

@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, expect } from "vitest";
 import { bridge, BridgeError, type BuildingJson, type HandleKind } from "./bridge.js";
-import { cleanUp, loadFixture } from "./fixture.js";
+import { cleanUp, loadFixture, requireSave, type SaveKind, type TestContext } from "./fixture.js";
+import { game } from "./game.js";
 import { LogWatch } from "./log.js";
 
 /**
@@ -14,6 +15,36 @@ export function useCity() {
   });
   afterEach(async () => {
     await cleanUp();
+  });
+}
+
+/**
+ * Opens a save of another kind than the fixture (a mod's city, an old save) for the test, or skips it when the save
+ * is missing. Reloads unless that save is already loaded; `fresh` reloads anyway (after a test changed it).
+ */
+export async function openSave(context: TestContext, kind: SaveKind, options: { fresh?: boolean } = {}): Promise<string> {
+  const name = requireSave(context, kind);
+  await game.ensureRunning();
+  const state = (await bridge.state()).result;
+  if (options.fresh || !state.inGame || state.save !== name) await bridge.load(name);
+  await bridge.speed(0);
+  await bridge.mode(true);
+  return name;
+}
+
+/**
+ * Hooks for spec files on such saves: after each test, no target and an empty history. Deformed buildings are left
+ * as they are (they belong to the save); tests that change them reload with `fresh`.
+ */
+export function useOtherSave() {
+  afterEach(async () => {
+    try {
+      if (!(await bridge.state()).result.inGame) return;
+      for (let i = 0; i < 4 && (await bridge.session()).target; i++) await bridge.stepBack();
+      await bridge.clearHistory();
+    } catch {
+      // the game was restarted or closed by the test
+    }
   });
 }
 

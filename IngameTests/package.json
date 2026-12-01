@@ -15,6 +15,7 @@
     "mcp": "tsx mcp/server.ts",
     "fixture:check": "tsx scripts/fixture.ts check",
     "fixture:record": "tsx scripts/fixture.ts record",
+    "save:copy": "tsx scripts/save-copy.ts",
     "bridge:enable": "tsx scripts/game.ts enable",
     "game:start": "tsx scripts/game.ts start",
     "game:quit": "tsx scripts/game.ts quit",

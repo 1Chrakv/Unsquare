@@ -29,7 +29,8 @@ namespace Unsquare.Automation.Commands
 
         /// <summary>
         /// Query: prefab (substring, case-insensitive), near "x,z" with radius (default 100 m), variant (true/false),
-        /// upgrades (true: has installed upgrades), limit (default 50). Nearest first when near is given.
+        /// upgrades (true: has installed upgrades), placemaker (true: an unconverted Placemaker house), limit (default
+        /// 50). Nearest first when near is given.
         /// </summary>
         private CommandRun Find(BridgeArgs args)
         {
@@ -41,6 +42,7 @@ namespace Unsquare.Automation.Commands
             var limit = args.Int("limit", 50);
             var variantFilter = args.Has("variant") ? args.Bool("variant") : (bool?)null;
             var upgradesFilter = args.Has("upgrades") ? args.Bool("upgrades") : (bool?)null;
+            var placemakerFilter = args.Has("placemaker") ? args.Bool("placemaker") : (bool?)null;
 
             var found = new System.Collections.Generic.List<(float Distance, JObject Json)>();
             using var all = _context.AllBuildings(Allocator.Temp);
@@ -55,6 +57,8 @@ namespace Unsquare.Automation.Commands
                 var hasUpgrades = _context.EntityManager.TryGetBuffer<InstalledUpgrade>(building, true, out var upgrades)
                                   && upgrades.Length > 0;
                 if (upgradesFilter.HasValue && upgradesFilter.Value != hasUpgrades)
+                    continue;
+                if (placemakerFilter.HasValue && placemakerFilter.Value != _context.Placemaker.NeedsConversion(building))
                     continue;
                 var position = _context.EntityManager.GetComponentData<Transform>(building).m_Position;
                 var distance = near.HasValue ? math.distance(position.xz, near.Value) : 0f;
@@ -102,7 +106,16 @@ namespace Unsquare.Automation.Commands
                 ["lotSize"] = lotSize,
                 ["upgrades"] = hasUpgrades,
                 ["deformable"] = _context.Deform.TryGetCage(building, CageTarget.Lot, out _),
+                ["placemaker"] = PlacemakerJson(building),
             };
+        }
+
+        // An undecided house on a Placemaker variant and the houses ConvertRow would take with it; null otherwise.
+        private JToken PlacemakerJson(Entity building)
+        {
+            if (!_context.Placemaker.NeedsConversion(building))
+                return null;
+            return new JObject { ["rowSize"] = _context.Placemaker.RowSize(building) };
         }
 
         private static float2? ParseNear(string text)

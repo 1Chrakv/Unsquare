@@ -12,6 +12,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unsquare.Api;
+using Unsquare.Api.PlacemakerCompatibility;
 using Unsquare.Core.Automation;
 using Unsquare.Core.Naming;
 using Unsquare.UI.Editing;
@@ -33,6 +34,7 @@ namespace Unsquare.Automation
             Tool = world.GetOrCreateSystemManaged<UnsquareToolSystem>();
             Prefabs = world.GetOrCreateSystemManaged<PrefabSystem>();
             Deform = UnsquareApi.GetDeformService(world);
+            Placemaker = UnsquareApi.GetPlacemakerService(world);
         }
 
         public World World { get; }
@@ -41,6 +43,7 @@ namespace Unsquare.Automation
         public UnsquareToolSystem Tool { get; }
         public PrefabSystem Prefabs { get; }
         public IBuildingDeformService Deform { get; }
+        public IPlacemakerService Placemaker { get; }
 
         public static bool InGame => GameManager.instance != null && GameManager.instance.gameMode.IsGame() &&
                                      !GameManager.instance.isGameLoading;

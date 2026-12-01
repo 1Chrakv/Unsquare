@@ -99,6 +99,8 @@ export interface BuildingJson {
   lotSize: [number, number] | null;
   upgrades: boolean;
   deformable: boolean;
+  /** An unconverted house on a Placemaker variant, with the houses Convert whole row would take; null otherwise. */
+  placemaker: { rowSize: number } | null;
   cage?: CageJson;
 }
 
@@ -228,6 +230,9 @@ export class Bridge {
       "GET",
       "state",
     );
+  /** Code mods of the active playset by assembly name (FlexIt's is BuildingSkew). */
+  mods = async () =>
+    (await this.call<{ mods: { name: string; assembly: string | null; loaded: boolean; error: string | null }[] }>("GET", "mods")).result.mods;
   /** Switches the game's own tool: the bulldozer, or the default selection tool. */
   tool = (tool: "bulldoze" | "default") => this.call<{ tool: string }>("POST", "game/tool", { tool });
   load = (save: string) => this.call<{ save: string }>("POST", "game/load", { save }, 900_000);
@@ -256,6 +261,7 @@ export class Bridge {
     radius?: number;
     variant?: boolean;
     upgrades?: boolean;
+    placemaker?: boolean;
     limit?: number;
   }): Promise<BuildingJson[]> {
     const params = new URLSearchParams();
@@ -339,6 +345,9 @@ export class Bridge {
       .result;
   settings = async () => (await this.call<Record<string, unknown>>("GET", "settings")).result;
   setSettings = async (values: Record<string, unknown>) => (await this.call<Record<string, unknown>>("POST", "settings", { values })).result;
+  /** Presses an options-page button (ImportFlexIt, RetireLegacyManifest, RestoreLegacyShapes) past its confirmation. */
+  pressSetting = async (button: "ImportFlexIt" | "RetireLegacyManifest" | "RestoreLegacyShapes") =>
+    (await this.call<{ button: string; statuses: Record<string, string> }>("POST", "settings/press", { button }, 900_000)).result;
   defaultSettings = async () => (await this.call<Record<string, unknown>>("POST", "settings/defaults", {})).result;
 
   // --- view -------------------------------------------------------------------------------------------------------

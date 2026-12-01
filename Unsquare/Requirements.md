@@ -247,7 +247,7 @@ features add requirements and tests in the same change.
 | SPLIT-013 | "Lot follows the building" (Alt+Shift+K) gives lot, paths and gardens the building's shape; the cages are linked again; Ctrl+Z restores the split | 142 | suite |
 | SPLIT-014 | A hospital ward wing beside the main block is enclosed by the Building-mode cage and bends with the building; lot cage and paths stay; save and reload keep the shape | 143 | suite |
 | SPLIT-015 | A storey is enclosed by the Building-mode cage; a flat helipad beside the building doesn't enlarge it and follows the lot cage | 144 | suite |
-| SPLIT-016 | Buildings deformed before split cages keep their shapes and variant names; the manifest is rewritten in the current format | 126, Setup 5 | suite-slow, needs-save:1.1 |
+| SPLIT-016 | Buildings deformed before split cages keep their shapes and variant names; the manifest is rewritten in the current format | 126, Setup 5 | suite-slow, needs-save:1.0 |
 
 ## BLEND – Ground blending (`specs/blend.spec.ts`)
 
@@ -306,7 +306,7 @@ features add requirements and tests in the same change.
 | SAVE-007 | With the manifest files moved aside, a new-format save loads without crash: `Restored 0 variants`, `Saved cages: …, 0 failed`, no `has no instance archetype` or `Not swapping to …` | 198 | suite-slow |
 | SAVE-008 | With `variants.json` deleted, loading a save with deformed buildings: what breaks is documented | 15 | claude:manifest |
 
-## LEGACY – Old manifest (`specs/legacy.spec.ts`)
+## LEGACY – Old manifest (`specs/slow/legacy.spec.ts`)
 
 | ID | Requirement | Rows | Check |
 |---|---|---|---|
@@ -318,13 +318,13 @@ features add requirements and tests in the same change.
 | LEGACY-006 | *I've converted all my old saves* empties the manifest; no legacy restore at the next start; converted saves load fine, unconverted ones show white boxes | 206 | suite-slow, needs-save:1.1 |
 | LEGACY-007 | *Restore shapes for old saves* reports the restored count; the old save loads with its shapes | 207 | suite-slow, needs-save:1.1 |
 | LEGACY-008 | Retiring with failed legacy restores names the city's failed buildings (at most 5 plus "and N more"), asks to deform them again, logs all; the manifest is empty afterwards | 208 | suite-slow, needs-save:1.1 |
-| LEGACY-009 | Loading a 1.1 save opens the old-saves popup with the count (log `N deformed buildings were loaded in the old save format`); *I still have old saves I need to keep* closes it; it opens again on the next load | 209 | suite+review:toolwindow, needs-save:1.1 |
-| LEGACY-010 | With *Hide the old-saves reminders* on the popup stays closed; after Reset settings it is back | 210 | suite, needs-save:1.1 |
-| LEGACY-011 | The popup's *I've converted all my saves* shows the result (and failed buildings, if any); after resaving and a restart the manifest is empty and the save loads with its shapes | 211 | suite-slow, needs-save:1.1 |
-| LEGACY-012 | No popup for a new-format save, a resaved 1.1 save, or a new city | 212 | suite, needs-save:1.1 |
-| LEGACY-013 | After a retire, an unconverted 1.1 save shows the restore popup with the count; *Restore shapes* restores only this city's variants and the next load shows the convert popup | 218 | suite-slow, needs-save:1.1 |
-| LEGACY-014 | A converted save loaded while the manifest has entries shows the finish popup with the entry count; none in a plain city, a new game, or with the reminders hidden | 219 | suite, needs-save:1.1 |
-| LEGACY-015 | Pre-release manifests are discarded with `Variant manifest has an old format …` | Setup 5 | suite-slow, needs-save:prerelease |
+| LEGACY-009 | Loading a 1.1 save opens the old-saves popup with the count (log `N deformed buildings were loaded in the old save format`); *I still have old saves I need to keep* closes it; it opens again on the next load | 209 | suite-slow+review:toolwindow, input, needs-save:1.1 |
+| LEGACY-010 | With *Hide the old-saves reminders* on the popup stays closed; after Reset settings it is back | 210 | suite-slow, input, needs-save:1.1 |
+| LEGACY-011 | The popup's *I've converted all my saves* shows the result (and failed buildings, if any); after resaving and a restart the manifest is empty and the save loads with its shapes | 211 | suite-slow, input, needs-save:1.1 |
+| LEGACY-012 | No popup for a new-format save, a resaved 1.1 save, or a new city | 212 | suite-slow, input, needs-save:1.1 |
+| LEGACY-013 | After a retire, an unconverted 1.1 save shows the restore popup with the count; *Restore shapes* restores only this city's variants and the next load shows the convert popup | 218 | suite-slow, input, needs-save:1.1 |
+| LEGACY-014 | A converted save loaded while the manifest has entries shows the finish popup with the entry count; none in a plain city, a new game, or with the reminders hidden | 219 | suite-slow, input, needs-save:1.1 |
+| LEGACY-015 | Pre-release manifests are discarded with `Variant manifest has an old format …` | Setup 5 | suite-slow |
 
 ## CACHE – Geometry cache (`specs/cache.spec.ts`)
 
@@ -371,20 +371,20 @@ features add requirements and tests in the same change.
 | FLEXIT-004 | After saving and removing FlexIt, imported buildings look the same; no `Unknown prefab ID` for them | 101 | suite-slow+review:foreign, needs-mod:FlexIt |
 | FLEXIT-005 | Corner fits keep their far end facing the turned street; 10° looks close to FlexIt, 30° visibly straighter; log `approximated corner fit … (max deviation X m)` | 102 | suite+review:foreign, needs-mod:FlexIt |
 
-## PLACEMAKER – Placemaker compatibility (`specs/placemaker.spec.ts`)
+## PLACEMAKER – Placemaker compatibility (`specs/input/placemaker.spec.ts`)
 
 | ID | Requirement | Rows | Check |
 |---|---|---|---|
-| PLACEMAKER-001 | Hovering a row house Placemaker bent previews its cage in the bent shape; clicking opens the dialog "Building shaped by Placemaker", without cage or tool window; other clicks do nothing | 165 | suite+review:toolwindow, needs-mod:Placemaker |
-| PLACEMAKER-002 | Cancel or right-click selects nothing; hotkeys and undo can't edit it; clicking it again asks again | 166 | suite, needs-mod:Placemaker |
-| PLACEMAKER-003 | Convert only this building shows the cage in the bent shape at once and the house looks the same after the bake; log `adopting … exact` or `fitted (max deviation X m)` | 167 | suite+review:foreign, needs-mod:Placemaker |
-| PLACEMAKER-004 | A converted and edited house restores after reload as an Unsquare variant on the plain model; clicking it opens no dialog | 168 | suite, needs-mod:Placemaker |
+| PLACEMAKER-001 | Hovering a row house Placemaker bent previews its cage in the bent shape; clicking opens the dialog "Building shaped by Placemaker", without cage or tool window; other clicks do nothing | 165 | suite+review:toolwindow, input, needs-mod:Placemaker |
+| PLACEMAKER-002 | Cancel or right-click selects nothing; hotkeys and undo can't edit it; clicking it again asks again | 166 | suite, input, needs-mod:Placemaker |
+| PLACEMAKER-003 | Convert only this building shows the cage in the bent shape at once and the house looks the same after the bake; log `adopting … exact` or `fitted (max deviation X m)` | 167 | suite+review:foreign, input, needs-mod:Placemaker |
+| PLACEMAKER-004 | A converted and edited house restores after reload as an Unsquare variant on the plain model; clicking it opens no dialog | 168 | suite, input, needs-mod:Placemaker |
 | PLACEMAKER-005 | Reset turns a converted house plain; Placemaker may bend it again, and then the dialog opens again | 169, 177 | suite-slow, needs-mod:Placemaker |
-| PLACEMAKER-006 | The dialog offers Convert only this building and Cancel, and Convert whole row (N houses) first in a joined row with N the joined houses; never Deform on top | 170, 172 | suite+review:toolwindow, needs-mod:Placemaker |
+| PLACEMAKER-006 | The dialog offers Convert only this building and Cancel, and Convert whole row (N houses) first in a joined row with N the joined houses; never Deform on top | 170, 172 | suite+review:toolwindow, input, needs-mod:Placemaker |
 | PLACEMAKER-007 | Without Placemaker, clicking a building opens no dialog | 171 | suite |
-| PLACEMAKER-008 | Convert whole row swaps all N houses in one frame with their shapes; neighbours stay joined; log `Row conversion of building …: N of N converted`; Placemaker's next plan moves none of them | 173 | suite, needs-mod:Placemaker |
-| PLACEMAKER-009 | Converting a single house of a row lets Placemaker straighten its neighbours (known behaviour) | 174 | suite, needs-mod:Placemaker |
-| PLACEMAKER-010 | Resetting one converted house of a row turns only that one plain | 175 | suite, needs-mod:Placemaker |
+| PLACEMAKER-008 | Convert whole row swaps all N houses in one frame with their shapes; neighbours stay joined; log `Row conversion of building …: N of N converted`; Placemaker's next plan moves none of them | 173 | suite, input, needs-mod:Placemaker |
+| PLACEMAKER-009 | Converting a single house of a row lets Placemaker straighten its neighbours (known behaviour) | 174 | suite, input, needs-mod:Placemaker |
+| PLACEMAKER-010 | Resetting one converted house of a row turns only that one plain | 175 | suite, input, needs-mod:Placemaker |
 | PLACEMAKER-011 | Each load logs `Placemaker <version> (tested with <TestedWith>): detect ok, convert ok, rows ok.` once | 176 | suite, needs-mod:Placemaker |
 | PLACEMAKER-012 | Converted houses keep their shapes over save and reload; undecided ones are bent by Placemaker again; no house changes shape after the load | 196 | suite-slow, needs-mod:Placemaker |
 
