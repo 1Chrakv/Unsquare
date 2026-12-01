@@ -72,7 +72,7 @@ Rules:
 | Attached props, attached sub-buildings | `ObjectSubObjects`, `m_ParentMesh >= 0` | building cage |
 | Ground props, trees, steps | `ObjectSubObjects`, `m_ParentMesh == -1` | blend (3.1) |
 | Markers (spawn locations, entrances) | `ObjectSubObjects` | blend, rigid pose from its Jacobian |
-| Areas (surfaces, hedges) | `ObjectSubAreas` | per node: parent mesh → building cage, ground → blend |
+| Areas (surfaces, hedges) | `ObjectSubAreas` | per node: raised on a parent mesh → building cage, on the ground (also mesh nodes at lot-ground height) → blend |
 | Lanes (paths, fences, parking) | `ObjectSubLanes` | per end: parent mesh → building cage, ground → blend |
 | Nets (paths, small roads) | `ObjectSubNets` | blend, purely positional |
 | Terrain lift, flat-terrain flag | `LotLiftSystem` | lot cage |
@@ -112,7 +112,8 @@ where `B` and `L` are the building and lot deformations and `c(p)` is p clamped 
   dragged a lot-edge hedge to the building; a ring capped at 4 m barely blended. Hence ring = gap and the S-curve.
 - Linked cages give `Δ = 0`, so `D = L`: exactly the single-cage result.
 - Points attached to a mesh (lane ends with `m_ParentMesh >= 0`, area nodes with `m_ParentMeshes[node] >= 0`) follow
-  the building cage (attachment, not blending).
+  the building cage (attachment, not blending). Assets pin grass and paving to the base mesh too: area nodes within
+  `PropAnchor.GroundToleranceMeters` of the lot ground follow the ground wherever they are (`PropAnchor.AtGround`).
 - Nets stay purely positional: `NetInstanceSync` remaps instance points without knowing the prefab curves.
 - The Jacobian is `J_L(p) + w · J_Δ(c) · ∂c/∂p + Δ(c) ⊗ ∇w`; rigid poses and the Newton inversion in net sync need
   the full form. `D` keeps a fold check in validation as a backup.

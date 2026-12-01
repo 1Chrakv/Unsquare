@@ -76,7 +76,7 @@ about 6 minutes.
   are covered (review requirements only with their pack), and every old checklist row is mapped.
 - **Failing fast tests, all filed as GitHub issues** (they stay red until the fix):
   - BLEND-001 and ALIGN-011: in Building mode, ground areas move with the building (#25; align moved one
-    pavement area 9.5 m).
+    pavement area 9.5 m). Fixed on `fix/building-mode-ground-areas`; both pass in run 2026-12-01T20-38-24.
   - DRAG-010: utility connection nodes stay behind on a whole-cage move (#24).
   - UPGRADE-007: on the raised car-park cage a nudge can do nothing and undo skips a step (#22).
   - UPGRADE-014: after a language switch deformed buildings keep their English names (#26).
