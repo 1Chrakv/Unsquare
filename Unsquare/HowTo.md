@@ -158,7 +158,9 @@ At the first preload of a session (before anything is created) `VariantHousekeep
 
 * `PrunePlanner`: entries used by no city for 14 days are removed from the manifest; their assets stay as cache;
 * `CacheEvictionPlanner`: `UQ_` assets no entry claims are a cache of at most `PipelineOptions.GeometryCacheGigabytes`
-  (default 2 GB); beyond it the least recently used go (last use in `bounds.json`, else the file time);
+  (default 2 GB); beyond it the least recently used go (last use in `bounds.json`, else the file time). The asset
+  database's delete can leave the file behind, so `GeometryAssetStore` deletes the `.Geometry` and `.cid` files
+  directly once the asset has left the database, and counts only files that are gone;
 * bounds of deleted assets are dropped.
 
 A deleted asset is rebaked when a variant needs it again. Renaming a city, or two cities with the same name, confuses
