@@ -89,8 +89,9 @@ namespace Unsquare.UI.Input
             var keys = keyboard.allKeys;
             for (int i = 0; i < keys.Count; i++)
             {
+                // allKeys has null gaps for key codes the keyboard layout doesn't have.
                 KeyControl key = keys[i];
-                if (key.isPressed && key.keyCode != Key.LeftCtrl && key.keyCode != Key.RightCtrl)
+                if (key != null && key.isPressed && key.keyCode != Key.LeftCtrl && key.keyCode != Key.RightCtrl)
                     return true;
             }
             var mouse = Mouse.current;
