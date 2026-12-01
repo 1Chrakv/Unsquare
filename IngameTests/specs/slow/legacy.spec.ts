@@ -131,7 +131,7 @@ describe("LEGACY – old saves with their shapes restored", () => {
     const converted = Number(/(\d+) deformed buildings were loaded/.exec(await log.waitFor(/deformed buildings were loaded in the old save format/, 60_000))![1]);
     expect((await bridge.find({ variant: true, limit: 2000 })).length, "buildings on their old variants").toBeGreaterThanOrEqual(converted);
     expect(log.matching(/deformed buildings of an old save are missing/)).toHaveLength(0);
-    // Players press it in the main menu after a start (Issues/012: refused there until a city has been loaded).
+    // Players press it in the main menu after a start (#30: refused there until a city has been loaded).
     await restart();
     const fresh = (await bridge.pressSetting("RestoreLegacyShapes")).statuses.LegacySavesStatus;
     expect(fresh, "pressed right after a start").toMatch(/\d+ old variants restored/);

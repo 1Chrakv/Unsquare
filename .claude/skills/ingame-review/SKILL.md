@@ -32,8 +32,8 @@ requirement.
 6. Re-run the report so it shows the verdicts:
    `cd IngameTests && npx tsx -e "import('./src/report.ts').then(m => m.writeReport('../.testruns/latest/results.json', '../.testruns/latest/report.md', 'review'))"`
    (skip it if the run has no `results.json`).
-7. Reply with a short table: ID, verdict, reason. For each fail, offer to file an issue (`Issues/README.md`
-   workflow); don't file it unasked.
+7. Reply with a short table: ID, verdict, reason. For each fail, offer to open a GitHub issue
+   (`gh issue create --label bug`, layout in CLAUDE.md); don't file it unasked.
 
 ## Rules
 

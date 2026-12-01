@@ -335,8 +335,9 @@ All Placemaker code lives in `PlacemakerCompatibility/` folders, one per layer (
 - Add NUnit tests for all Core logic; name them `Method_Condition_Expectation`.
 - Behaviour visible in game gets a requirement in `Unsquare/Requirements.md` (a new ID, never a reused one) and a
   test in `IngameTests/specs/` named after it, or a Claude review pack or charter where the suite can't judge.
-- Bugs found by testing get a file in `Issues/` (workflow in `Issues/README.md`): committed while open, deleted
-  by the commit that resolves them.
+- Bugs found by testing get a GitHub issue (`gh issue create --label bug`): a table (status, found by, severity,
+  requirement ID), summary, steps, expected, actual, evidence, analysis, next steps; see #21–#31 for the layout.
+  Update it as the investigation goes on. The fix names it ("Fix #N: …"); close it once the fix is in `develop`.
 - Commit messages: one header line, one blank line, 1–3 summary lines. Keep commits well scoped.
 - `README.md` and the `LongDescription` in `Unsquare/Properties/PublishConfiguration.xml` describe the mod to
   players: keep them consistent in content, not identical. The long description is short and plain, without

@@ -81,7 +81,7 @@ describe("GIZMO – the gizmo with the mouse", () => {
     expect(await gizmo(), "Ctrl+Alt+arrow doesn't switch").toBe("Move");
 
     await tap("LeftCtrl");
-    expect(await gizmo(), "a Ctrl tap switches to Rotate (issue 010)").toBe("Rotate");
+    expect(await gizmo(), "a Ctrl tap switches to Rotate (#28)").toBe("Rotate");
     expect((await button("gizmo-rotate"))?.active, "and the toggle follows").toBe(true);
   });
 });
