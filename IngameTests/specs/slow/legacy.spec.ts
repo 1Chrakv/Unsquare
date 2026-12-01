@@ -73,18 +73,10 @@ function useLegacyBlock(label: string, setUp: () => Promise<void>, options: { as
   });
 }
 
-/**
- * Presses an old-saves button in Settings from the main menu. The mod reads its files at the first preload and refuses
- * before it ("not ready yet"), so a fresh game loads the fixture once first.
- */
+/** Presses an old-saves button in Settings from the main menu, where players press it. */
 async function pressOldSaves(button: "RestoreLegacyShapes" | "RetireLegacyManifest"): Promise<string> {
   if ((await bridge.state()).result.inGame) await bridge.mainMenu();
-  let status = (await bridge.pressSetting(button)).statuses.LegacySavesStatus;
-  if (status.includes("not ready yet")) {
-    await bridge.load(readFixture().save);
-    await bridge.mainMenu();
-    status = (await bridge.pressSetting(button)).statuses.LegacySavesStatus;
-  }
+  const status = (await bridge.pressSetting(button)).statuses.LegacySavesStatus;
   if (status.startsWith("not done")) throw new Error(`${button}: ${status}`);
   return status;
 }
@@ -95,7 +87,7 @@ async function restoreShapes(): Promise<number> {
   return Number(/(\d+) old variants restored/.exec(status)?.[1] ?? 0);
 }
 
-/** Rewrites the manifest file with the game closed (the mod reads it at the first preload only). */
+/** Rewrites the manifest file with the game closed (the mod reads it once per session). */
 async function editManifest(edit: (data: Manifest) => void) {
   await game.quit();
   const data = manifest();
