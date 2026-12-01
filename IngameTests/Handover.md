@@ -77,7 +77,7 @@ about 6 minutes.
 - **Failing fast tests, all filed in `Issues/`** (they stay red until the fix):
   - RESET-004: Reset all leaves props where the variant had them (issue 005).
   - BLEND-001 and ALIGN-011: in Building mode, ground areas move with the building (issue 007; align moved one
-    pavement area 9.5 m). Fixed on `fix/building-mode-ground-areas` (GitHub #25), rerun pending.
+    pavement area 9.5 m). Fixed on `fix/building-mode-ground-areas` (GitHub #25); both pass in run 2026-12-01T20-38-24.
   - DRAG-010: utility connection nodes stay behind on a whole-cage move (issue 006).
   - UPGRADE-007: on the raised car-park cage a nudge can do nothing and undo skips a step (issue 004).
   - UPGRADE-014: after a language switch deformed buildings keep their English names (issue 008).
