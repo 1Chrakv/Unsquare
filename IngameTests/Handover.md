@@ -70,8 +70,8 @@ How to run the suite: [README.md](README.md).
 
 Last full fast run (2026-12-01, `UnsquareTest-Fixture`): **105 passed, 7 failed, 7 skipped** of 119 tests, 15 minutes
 (ENV-001 passed; the new skips are FlexIt and COPY without their saves).
-Last input run (`npm run test:input`, same day, game in the background): **33 of 34 pass** (GIZMO-003: #28),
-about 6 minutes.
+Last input run (`npm run test:input`, 2026-12-01T21-43-51 on `fix/ctrl-tap-gizmo`, game in the background):
+**43 passed, 1 skipped** of 44 (GIZMO-003 green with the #28 fix), about 6 minutes.
 
 - **Coverage** (`npm run coverage:req`): 217 requirements; 205 for the suite, 12 Claude charters. **166** of the 205
   are covered (review requirements only with their pack), and every old checklist row is mapped.
@@ -85,7 +85,7 @@ about 6 minutes.
   - ENV-001 fails whenever the deployed build is older than the last commit (deploy after committing).
 - **Skipped (fixture gaps, see Fixture.md):** SPLIT-011 and SPLIT-015 check the storey and then skip the flat
   ground extension part; ALIGN-011 doesn't cover the park neighbour.
-- **Open issues:** GitHub #21 (maybe a symptom of the fixed #23; recheck), #22, #24, #26, #28–#30 (label `bug`).
+- **Open issues:** GitHub #21 (maybe a symptom of the fixed #23; recheck), #22, #24, #26, #28 (fixed on `fix/ctrl-tap-gizmo`), #29, #30 (label `bug`).
   Old issue 001 is closed (see below).
 - **Slow set** (`npm run test:slow`, specs in `specs/slow/`), runs of 2026-11-26/27: **17 of 18 pass**.
   - Pass: `restart` (TERRAIN-010, SPLIT-010, SPLIT-012, DRAG-014), `cache` CACHE-002 and BAKE-007, `bake` (BAKE-004,
@@ -118,7 +118,7 @@ Nothing: steps 1–3 are done. CACHE-001 stays red until #27 is fixed.
   merges `/ingame-review` verdicts.
 - **Claude tooling:** the `unsquare-game` MCP server (`mcp/server.ts`, `.mcp.json`) and the skills
   `/ingame-review` and `/ingame-triage` (`.claude/skills/`).
-- **Found by phase 3:** #28 (a Ctrl tap never switches the gizmo; GIZMO-003 red), #29 (screen sizes use
+- **Found by phase 3:** #28 (a Ctrl tap never switches the gizmo; fixed on `fix/ctrl-tap-gizmo`, GIZMO-003 green), #29 (screen sizes use
   the wrong field of view; GIZMO-005 red). Also: Alt+F (Unsquare's ground-fit mode) opens another installed mod's
   `ParkingLotTool` here, which ends Unsquare mode; KEYS-001 prints such conflicts but doesn't fail on them.
 - **Dev tooling:** `npm audit` reports advisories in Vitest 2 and its dependencies (vite, esbuild, tinypool); the
@@ -127,8 +127,8 @@ Nothing: steps 1–3 are done. CACHE-001 stays red until #27 is fixed.
 ## Next steps (in order)
 
 Issue fixes are not part of this work: each confirmed issue gets its own session and `fix/…` branch off `develop`
-(#23 is fixed on `fix/reset-all-props`, which also dropped the clean-up's per-building resets; next #22, #24, #26,
-#28, #29; afterwards rerun DRAG-010 to close #21), and its requirement's test turns green there.
+(#23 is fixed on `fix/reset-all-props`, which also dropped the clean-up's per-building resets; #28 on `fix/ctrl-tap-gizmo`; next #22, #24, #26,
+#29; afterwards rerun DRAG-010 to close #21), and its requirement's test turns green there.
 
 1. **Phase 4, charters:** the 12 `claude:` requirements (options page, upgrade naming, placement tools, missing
    manifest) get charters in Requirements.md and the skill `/ingame-explore <charter>`; the MCP server and
