@@ -27,7 +27,12 @@ Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow
     16 of 18 pass (CACHE-003 after its fix, rerun alone). Red, both filed:
     - LEGACY-007, **#30**: the Settings old-saves buttons answer "not ready yet" until a city was loaded once.
       Fixed: the buttons read manifest and archive on demand; housekeeping stays at the first preload. The
-      `pressOldSaves` workaround (loading the fixture first) is gone. Not yet rerun in game.
+      `pressOldSaves` workaround (loading the fixture first) is gone. Rerun 2026-12-02 (whole legacy spec, Debug
+      build of `fix/old-saves-buttons-before-load`): LEGACY-007 and LEGACY-006 pass, 17 of 18 green.
+    - LEGACY-001 went red in that rerun (passed before): the pruned entry's asset `UQ_4c523a6e840e6196` was
+      deleted. Pruned assets fall to the cache and may be evicted over the cap (`VariantHousekeeper`), so the
+      test's "assets stay" likely depends on the cache size at that point. Not triaged; the run had no button
+      press before that test's first preload, so the #30 change took the old load path.
     - LEGACY-008, **#31**: retiring never names the city's failed buildings (`MarkUsage` dropped the city from
       failed entries first). Fixed: buildings on a failed variant's obsolete prefab count as using it. LEGACY-008
       (now also checking the city stays on the entries) and LEGACY-004 pass (2026-12-01).
