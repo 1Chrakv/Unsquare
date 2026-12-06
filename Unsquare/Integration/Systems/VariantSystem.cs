@@ -72,7 +72,7 @@ namespace Unsquare.Integration.Systems
         private VariantLocalization _localization;
         private PipelineOptions _options = PipelineOptions.Default;
         private EntityQuery _buildingQuery;
-        private bool _stateLoaded;
+        private bool _stateLoaded; // housekeeping ran (first preload); the legacy files may be read before
         private bool _simulationReady;
         private Action<Entity> _buildingChanged;
 

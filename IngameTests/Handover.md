@@ -26,7 +26,12 @@ Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow
   - Legacy slow spec (`npm run test:slow -- specs/slow/legacy.spec.ts`, 90 minutes, about 15 game restarts):
     16 of 18 pass (CACHE-003 after its fix, rerun alone). Red, both filed:
     - LEGACY-007, **#30**: the Settings old-saves buttons answer "not ready yet" until a city was loaded once.
-      The other specs load the fixture first (`pressOldSaves`); LEGACY-007 checks a press right after a start.
+      Fixed: the buttons read manifest and archive on demand; housekeeping stays at the first preload. The
+      `pressOldSaves` workaround (loading the fixture first) is gone. Rerun 2026-12-02 (whole legacy spec, Debug
+      build of `fix/old-saves-buttons-before-load`): LEGACY-007 and LEGACY-006 pass, 17 of 18 green.
+    - LEGACY-001 went red in that rerun (passed before): it checked an entry whose asset `UQ_4c523a6e840e6196` the
+      cache had dropped before the test (missing from the block's backup; housekeeping evicted 0). Test fixed: it
+      picks an entry whose assets are all on disk, like CACHE-003. Passes alone on game build 26983845 (2026-12-06).
     - LEGACY-008, **#31**: retiring never names the city's failed buildings (`MarkUsage` dropped the city from
       failed entries first). Fixed: buildings on a failed variant's obsolete prefab count as using it. LEGACY-008
       (now also checking the city stays on the entries) and LEGACY-004 pass (2026-12-01).
