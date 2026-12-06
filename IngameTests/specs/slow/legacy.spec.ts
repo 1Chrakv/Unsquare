@@ -342,7 +342,11 @@ describe("LEGACY – start-up housekeeping of the manifest files", () => {
 
   it("LEGACY-001 entries unused for over 14 days with no city are pruned at start; assets stay; the archive keeps them", async (context) => {
     requireSave(context, "1.1");
-    const entry = manifest().Entries.find((e) => (e.Assets?.length ?? 0) > 0) ?? skip(context, "no manifest entry with assets");
+    // Old entries may list assets the cache dropped long ago (rebaked on demand): only check assets on disk now.
+    const present = ModDataBackup.assetFiles();
+    const onDisk = (asset: string) => present.some((f) => f.startsWith(asset));
+    const entry = manifest().Entries.find((e) => (e.Assets?.length ?? 0) > 0 && e.Assets!.every(onDisk)) ??
+      skip(context, "no manifest entry whose assets are all on disk");
     await editManifest((data) => {
       const stale = data.Entries.find((e) => e.VariantName === entry.VariantName)!;
       stale.Cities = [];
