@@ -45,8 +45,18 @@ namespace Unsquare.Integration.Prefabs
             string assetName = AssetNaming.AssetName(hash);
             // Both LOD sets may exist in one session (threshold changed), so they need distinct prefab names.
             string cloneName = skipCoarsestLod ? assetName + SkippedLodSuffix : assetName;
+#if UNSQUARE_AUTOMATION
+            bool boned = BoneSpike.Enabled && BoneSpike.CanRig(source);
+            if (boned)
+                cloneName += BoneSpike.CloneSuffix;
+#endif
             if (!_cache.TryGetValue(cloneName, out var built))
             {
+#if UNSQUARE_AUTOMATION
+                if (boned)
+                    built = TryBuildBoned(source, transform, deformation, deformKey, skipCoarsestLod, cloneName);
+                else
+#endif
                 built = TryBuild(source, transform, deformation, deformKey, skipCoarsestLod, hash, assetName,
                     cloneName);
                 _cache[cloneName] = built;
@@ -86,6 +96,48 @@ namespace Unsquare.Integration.Prefabs
                 return Built.Failed;
             }
         }
+
+#if UNSQUARE_AUTOMATION
+        // Spike (BoneVariants.md): one rigged copy of the source per mesh, shared by every shape.
+        private Built TryBuildBoned(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
+            string deformKey, bool skipCoarsestLod, string cloneName)
+        {
+            try
+            {
+                var rigHash = AssetNaming.Hash(source.name, BoneSpike.RigKey);
+                string rigName = AssetNaming.AssetName(rigHash);
+                var assets = new HashSet<string>(StringComparer.Ordinal) { rigName };
+                if (!_store.TryGet(rigHash, out var asset))
+                {
+                    var sourceMeshes = _sources.Obtain(source)
+                                       ?? throw new InvalidOperationException($"{source.name} has no geometry.");
+                    asset = _store.Create(rigName, rigHash, BoneSpike.RigCopies(sourceMeshes));
+                    CreatedAssetCount++;
+                    Mod.Log.Info($"Bone spike: rigged {source.name} as {rigName}.");
+                }
+
+                var affine = BoneSpike.FitAffine(source.bounds, transform, deformation, out var bounds);
+                var clone = (RenderPrefab)source.Clone(cloneName);
+                clone.Remove<ObsoleteIdentifiers>();
+                clone.geometryAsset = asset;
+                clone.bounds = new Bounds3(bounds.Min, bounds.Max);
+                BoneSpike.AddBones(clone, affine);
+                Mod.Log.Info($"Bone spike: {cloneName} on {rigName}, bone pose for {affine}.");
+
+                if (!TryDeformLods(clone, source, transform, deformation, deformKey, skipCoarsestLod, assets))
+                {
+                    Object.Destroy(clone);
+                    return Built.Failed;
+                }
+                return new Built(clone, assets);
+            }
+            catch (Exception e)
+            {
+                Mod.Log.Error(e, $"Bone spike: rigging {source.name} failed.");
+                return Built.Failed;
+            }
+        }
+#endif
 
         private GeometryAsset ObtainAsset(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
             StableHash hash, string assetName, out MinMaxBounds bounds)

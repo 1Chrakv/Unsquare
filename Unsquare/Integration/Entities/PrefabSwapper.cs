@@ -37,7 +37,12 @@ namespace Unsquare.Integration.Entities
                 return false;
 
             if (buildingChanged)
+            {
                 entityManager.SetComponentData(building, new PrefabRef(targetPrefab));
+#if UNSQUARE_AUTOMATION
+                Meshes.BoneSpike.AddSkeleton(entityManager, building, targetPrefab);
+#endif
+            }
             foreach (var (swap, _) in changed)
                 entityManager.SetComponentData(swap.Extension, new PrefabRef(swap.TargetPrefab));
             if (syncLot)
