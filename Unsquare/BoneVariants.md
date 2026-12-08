@@ -8,8 +8,8 @@ results.
 bones can't follow get geometry, and similar ones share it (an *anchor*) with the remaining difference in bones.
 
 **Result:** feasible for about half to two thirds of all shapes, without touching saves or prefab names. It saves
-disk, cache and bake time; GPU memory only if shapes also share render prefabs (5, item 8). Open points are listed in
-section 5 and tested in section 6.
+disk, cache and bake time; GPU memory only if shapes also share render prefabs (5, item 4). Open points are listed in
+section 5 and tested in section 6. A debug-only spike of tiers 2 and 3 renders and clicks like the bake (section 6).
 
 ## 1. What changed since BakeSpeed.md ("Replacing the bake with bones")
 
@@ -42,7 +42,7 @@ section 5 and tested in section 6.
 - **Bones are TRS only** (`Bone`: position, rotation, scale). An affine map with shear needs two bones
   (parent: translation, rotation, scale; child: rotation), as Placemaker does.
 - **Meshes are kept per render prefab entity** (`BatchMeshSystem.m_MeshInfos`), loaded from the prefab's geometry
-  asset. Whether two render prefabs that share one asset upload it once is open (5, item 4).
+  asset. Render prefabs sharing one asset share their LOD meshes but not the main mesh (6, Q4).
 
 ## 3. Shapes in the local archive
 
@@ -101,8 +101,8 @@ Tiers, picked per shape:
 4. **GPU memory:** likely one GPU mesh per render prefab entity, so per-shape render prefabs save disk, cache and bake
    time but not GPU memory. Sharing would need shared render prefabs and per-instance bones written after
    `InitializeBonesSystem` (Placemaker's route, more fragile).
-5. **Cuts** add vertices to every cut mesh; the bone stream adds about 4–20 bytes per vertex. Possibly only the
-   raycast mesh needs cuts (6, Q3).
+5. **Cuts** add vertices to every cut mesh (in the spike +21 % for 3×3, +42 % for 6×6 on the main mesh); the bone
+   stream adds 20 bytes per vertex. Every LOD needs them, since raycasts may use any (6, Q3).
 6. **`AddPrefab` per shape stays**, and with it Placemaker's catalog rescan; only the vertex bake and asset save go.
 7. **Asset names:** bone-ready bases and anchors need new asset names. Additive, but a naming change: needs the
    user's confirmation.
@@ -154,7 +154,18 @@ Questions:
 The first version (`bonespike-rig-v1`) put the whole map into one bone's bind pose; the results below say why that
 broke clicking.
 
-Only affine cages come out exact; the test uses stretched and sheared cages.
+Since the fourth run the spike picks a tier per shape (`BoneGrid`), the cheapest within 5 cm of the cage at a 13×13
+plan grid of sample points on three heights, on the cage's lot box:
+
+- **Tier 2:** one affine piece, the cage's linearisation at the box centre; rigged as above, no cuts.
+- **Tier 3:** a 3×3, else 6×6 grid over the lot box's plan, each cell split into two triangles along one diagonal.
+  Each triangle's map interpolates the cage at its three bottom nodes; its height column is the mean of theirs, so
+  only shapes with equal columns (plan-only) pass. Piece k gets bones k (t, U, Σ) and P+k (Vᵀ), P pieces.
+- **Rig:** `BoneMeshCutter` cuts each mesh along all grid lines (also extended past the box) so every triangle lies
+  in one piece, blending UVs, colours and the packed normals and tangents at new vertices. Its asset key adds the
+  grid size, the box and the mesh's placement (`bonespike-rig-v2|gridN|…`), so it serves every shape of the
+  building. LODs plan the same grid from the same cage and share the main mesh's bone layout.
+- **Otherwise the bake,** logged with the error each tier reached.
 
 ### Results (fixture, 2026-12-08, Debug build)
 
@@ -210,3 +221,20 @@ identity. Same sequence: A gets the 12 m shear first (so it owns the shared LOD 
 - **Conclusion:** bone variants are viable for the affine tier: per-shape render prefabs with identity bind poses
   and the shape in the bones' default pose, two bones per piece. A real version must split the matrix in Core
   (with tests) and set the pose on every swap.
+
+Fourth run (tier 3). A plan trapezoid: one vertical edge of A's cage moved 6 m outward in x at the +z end, which
+tier 2 renders wrong (a single affine is 1.5 m off). B got 6.5 m baked as the twin: a shape is either bone or bake
+per session, since variant names don't record it, so B reused A's bone prefab at 6 m.
+
+- **Tier choice:** 6 m picked 6×6 (affine 1.5 m, 3×3 0.167 m, 6×6 0.042 m): 72 pieces, 144 bones per mesh. 1.5 m
+  picked 3×3 (0.042 m, 36 bones). A top-edge move (columns of different lean) was refused and baked (6×6 0.056 m).
+- **Cut cost:** main mesh 47,901 → 67,865 vertices (6×6, 113 ms) or 57,919 (3×3, 70 ms); LOD1 18,781 → 29,905 or
+  24,440; the 560-vertex coarsest LOD grows to 2,172 at 3×3.
+- **Rendering:** the roof ridges and walls follow the trapezoid like the baked twin, no seams or shading steps
+  visible at grid lines, near and from 600 m (LODs). A swap from 144 to 36 bones re-initialises the bones and renders
+  right. A's grey roof is its own colour variation (the plain base is grey too); colours survive the rig.
+- **Clicking:** the hit grids of A (bones, 6 m) and B (baked, 6.5 m) from the front are identical at depths 15 m and
+  −10 m (x −11…11 m, heights 4–19 m), and on the widened side (x 12–18 m) both hit up to x = 13 m. The cuts keep
+  every triangle in the raycast.
+- **Conclusion:** tier 3 works with one-bone-per-vertex weights on a cut rig. Open: GPU cost of 144-bone
+  skeletons on many instances, and whether 5 cm is the right tolerance (no seam was visible at 4.2 cm).
