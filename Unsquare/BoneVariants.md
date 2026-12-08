@@ -1,8 +1,8 @@
 # Bone variants and shared anchors
 
 Analysis of 8 Dec 2026, from the game's assemblies (decompiled for reading only), Placemaker's build 20 as described
-in BakeSpeed.md, and the local `variants.archive.json`. No code was changed for it. Section 6 holds the in-game
-results.
+in BakeSpeed.md, and the local `variants.archive.json`. Section 6 holds the in-game results of a debug-only spike;
+release builds are unchanged.
 
 **Goal:** stop baking geometry for every shape. Most shapes are bent with bones on a shared mesh; only shapes the
 bones can't follow get geometry, and similar ones share it (an *anchor*) with the remaining difference in bones.
@@ -10,6 +10,32 @@ bones can't follow get geometry, and similar ones share it (an *anchor*) with th
 **Result:** feasible for about half to two thirds of all shapes, without touching saves or prefab names. It saves
 disk, cache and bake time; GPU memory only if shapes also share render prefabs (5, item 4). Open points are listed in
 section 5 and tested in section 6. A debug-only spike of tiers 2 and 3 renders and clicks like the bake (section 6).
+
+## Progress (8 Dec 2026)
+
+Research is mostly done; production work has not started. All bone code is the Debug-only spike (section 6).
+
+| Tier (section 4) | State |
+|---|---|
+| 1. Identity | unchanged, as today |
+| 2. Near-affine, one piece | spike verified: rendering, shading, clicks, bone-to-bone swaps, reset |
+| 3. Plan-only grid, 3×3 or 6×6 | spike verified: rendering incl. LODs from 600 m, clicks identical to the baked twin, 144 ↔ 36 bone swap |
+| 4. Anchors plus residual | not started |
+
+- **Coverage:** tiers 2 and 3 take about 46 % of the archive's shapes at 5 cm (469 of 1,023), 65 % at 15 cm.
+- **Q1, rendering and keeping the pose:** yes; the game's reset when leaving near-camera range was not exercised.
+- **Q2, shading:** right. Decals can't be tested in the fixture.
+- **Q3, raycasts:** any LOD can be hit, so every LOD is cut; done in the spike.
+- **Q4, GPU sharing:** answered from the game code only, not measured.
+
+Still to do for a real version:
+
+- [ ] Matrix split (SVD) and tier choice in Core, with NUnit tests.
+- [ ] Pose on every swap and cleanup of leftover `Skeleton`/`Bone` buffers on a swap back to a bake, outside the spike.
+- [ ] Rig asset names: new names, needs the user's confirmation (5, item 7).
+- [ ] Bone or bake must stay a pure function of the spec: variant names don't record it (fourth run).
+- [ ] Measure GPU cost: one main mesh per shape, 144-bone skeletons on many buildings (5, item 4).
+- [ ] Next research step: the GPU measurement or tier 4 anchors.
 
 ## 1. What changed since BakeSpeed.md ("Replacing the bake with bones")
 
@@ -76,10 +102,11 @@ Tiers, picked per shape:
 
 1. **Identity:** the base, as today.
 2. **Near-affine** (any direction): a bone-ready copy of the base, one piece (two bones). No cuts, so raycasts stay
-   whole.
+   whole. *Spike: verified (section 6).*
 3. **Plan-only with twist:** a bone-ready copy cut along a fixed plan grid (3×3 or 6×6), one height layer; two bones per
-   triangle.
+   triangle. *Spike: verified (section 6, fourth run).*
 4. **The rest:** an anchor, baked and made bone-ready like a base, plus the residual in bones; or the bake as today.
+   *Not started.*
 
 - **Anchors are cages modulo an affine map**, rounded to a lattice: the target cage is `L ∘ anchor + small`, so the
   affine part `L` is exact in bones and only the small rest is approximated. Lattice rounding makes the anchor a
@@ -95,12 +122,14 @@ Tiers, picked per shape:
 
 1. **Large non-affine 3D shapes** (twisted or leaning tops, very different column heights) still need geometry. 3D
    tetrahedra grids barely help (11–29 shapes) and cut every wall diagonally: not worth it.
-2. **Creases:** normals are constant per piece, so shading steps at grid lines where the bake is smooth.
+2. **Creases:** normals are constant per piece, so shading could step at grid lines where the bake is smooth. None
+   was visible at 4.2 cm error in the fourth run.
 3. **Animated meshes** (wind turbines, cranes) and meshes with bone weights keep the bake. The coarsest LOD is still
    left out for twisted cages.
 4. **GPU memory:** likely one GPU mesh per render prefab entity, so per-shape render prefabs save disk, cache and bake
    time but not GPU memory. Sharing would need shared render prefabs and per-instance bones written after
-   `InitializeBonesSystem` (Placemaker's route, more fragile).
+   `InitializeBonesSystem` (Placemaker's route, more fragile). Tier 3 adds skeletons of up to 144 bones per mesh and
+   instance; their cost on many buildings is not measured yet.
 5. **Cuts** add vertices to every cut mesh (in the spike +21 % for 3×3, +42 % for 6×6 on the main mesh); the bone
    stream adds 20 bytes per vertex. Every LOD needs them, since raycasts may use any (6, Q3).
 6. **`AddPrefab` per shape stays**, and with it Placemaker's catalog rescan; only the vertex bake and asset save go.
