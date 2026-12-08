@@ -46,15 +46,20 @@ namespace Unsquare.Integration.Prefabs
             // Both LOD sets may exist in one session (threshold changed), so they need distinct prefab names.
             string cloneName = skipCoarsestLod ? assetName + SkippedLodSuffix : assetName;
 #if UNSQUARE_AUTOMATION
-            bool boned = BoneSpike.Enabled && BoneSpike.CanRig(source);
-            if (boned)
+            // Every LOD plans the same grid from the same cage, so they share the main mesh's bone layout.
+            BoneGrid grid = null;
+            string plan = null;
+            if (BoneSpike.Enabled && BoneSpike.CanRig(source) && BoneGrid.TryPlan(deformation, out grid, out plan))
                 cloneName += BoneSpike.CloneSuffix;
+            else if (plan != null && !_cache.ContainsKey(cloneName))
+                Mod.Log.Info($"Bone spike: baking {cloneName}, no grid within {BoneGrid.Tolerance} m ({plan}).");
 #endif
             if (!_cache.TryGetValue(cloneName, out var built))
             {
 #if UNSQUARE_AUTOMATION
-                if (boned)
-                    built = TryBuildBoned(source, transform, deformation, deformKey, skipCoarsestLod, cloneName);
+                if (grid != null)
+                    built = TryBuildBoned(source, transform, deformation, deformKey, skipCoarsestLod, cloneName,
+                        grid, plan);
                 else
 #endif
                 built = TryBuild(source, transform, deformation, deformKey, skipCoarsestLod, hash, assetName,
@@ -98,31 +103,40 @@ namespace Unsquare.Integration.Prefabs
         }
 
 #if UNSQUARE_AUTOMATION
-        // Spike (BoneVariants.md): one rigged copy of the source per mesh, shared by every shape.
+        // Spike (BoneVariants.md): one rigged copy of the source per mesh and grid, shared by every shape.
         private Built TryBuildBoned(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
-            string deformKey, bool skipCoarsestLod, string cloneName)
+            string deformKey, bool skipCoarsestLod, string cloneName, BoneGrid grid, string plan)
         {
             try
             {
-                var rigHash = AssetNaming.Hash(source.name, BoneSpike.RigKey);
+                var rigHash = AssetNaming.Hash(source.name, BoneSpike.RigKeyFor(grid, transform));
                 string rigName = AssetNaming.AssetName(rigHash);
                 var assets = new HashSet<string>(StringComparer.Ordinal) { rigName };
                 if (!_store.TryGet(rigHash, out var asset))
                 {
                     var sourceMeshes = _sources.Obtain(source)
                                        ?? throw new InvalidOperationException($"{source.name} has no geometry.");
-                    asset = _store.Create(rigName, rigHash, BoneSpike.RigCopies(sourceMeshes));
+                    var watch = System.Diagnostics.Stopwatch.StartNew();
+                    var rigged = BoneSpike.RigCopies(sourceMeshes, transform, grid);
+                    int before = 0, after = 0;
+                    for (int i = 0; i < rigged.Length; i++)
+                    {
+                        before += sourceMeshes[i].vertexCount;
+                        after += rigged[i].vertexCount;
+                    }
+                    asset = _store.Create(rigName, rigHash, rigged);
                     CreatedAssetCount++;
-                    Mod.Log.Info($"Bone spike: rigged {source.name} as {rigName}.");
+                    Mod.Log.Info($"Bone spike: rigged {source.name} as {rigName} (grid {grid.Size}, " +
+                                 $"{before} -> {after} vertices, {watch.ElapsedMilliseconds} ms).");
                 }
 
-                var affine = BoneSpike.FitAffine(source.bounds, transform, deformation, out var bounds);
+                var bounds = BoneSpike.DeformedBounds(source.bounds, transform, deformation, grid);
                 var clone = (RenderPrefab)source.Clone(cloneName);
                 clone.Remove<ObsoleteIdentifiers>();
                 clone.geometryAsset = asset;
                 clone.bounds = new Bounds3(bounds.Min, bounds.Max);
-                BoneSpike.AddBones(clone, affine);
-                Mod.Log.Info($"Bone spike: {cloneName} on {rigName}, bone pose for {affine}.");
+                BoneSpike.AddBones(clone, grid, transform);
+                Mod.Log.Info($"Bone spike: {cloneName} on {rigName}, {grid.Pieces.Length} pieces ({plan}).");
 
                 if (!TryDeformLods(clone, source, transform, deformation, deformKey, skipCoarsestLod, assets))
                 {

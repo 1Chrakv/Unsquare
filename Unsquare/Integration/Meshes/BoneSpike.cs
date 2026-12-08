@@ -15,8 +15,9 @@ using Object = UnityEngine.Object;
 namespace Unsquare.Integration.Meshes
 {
     /// <summary>
-    /// Research spike for BoneVariants.md (debug builds only): variants render the base mesh with two bones whose
-    /// default pose carries the cage's affine part; bind poses stay identity. On while <c>automation\bonespike</c> exists.
+    /// Research spike for BoneVariants.md (debug builds only): variants render a rigged base mesh whose bones' default
+    /// pose carries the cage's affine pieces (<see cref="BoneGrid"/>); bind poses stay identity. On while
+    /// <c>automation\bonespike</c> exists.
     /// </summary>
     internal static class BoneSpike
     {
@@ -24,7 +25,7 @@ namespace Unsquare.Integration.Meshes
         public const string CloneSuffix = "-bones";
 
         private const int MaxStreams = 4;
-        private const MeshUpdateFlags WriteFlags =
+        internal const MeshUpdateFlags WriteFlags =
             MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontRecalculateBounds;
 
         public static bool Enabled => File.Exists(Path.Combine(ModPaths.DataDirectory, "automation", "bonespike"));
@@ -32,14 +33,30 @@ namespace Unsquare.Integration.Meshes
         /// <summary>Meshes with their own bones keep the bake.</summary>
         public static bool CanRig(RenderPrefab source) => !source.Has<ProceduralAnimationProperties>();
 
-        /// <summary>Copies of the meshes with bone 1 (the child, weight 1) on every vertex; the caller owns them.</summary>
-        public static Mesh[] RigCopies(Mesh[] sources)
+        /// <summary>
+        /// The rig asset's key: one rig per mesh for a single affine; grid rigs are cut in building space, so they also
+        /// depend on the box and the mesh's placement.
+        /// </summary>
+        public static string RigKeyFor(BoneGrid grid, in SubmeshTransform transform)
+        {
+            if (grid.Size == 0)
+                return RigKey;
+            float3 min = grid.Min, max = grid.Max, position = transform.Position;
+            float4 rotation = transform.Rotation.value;
+            return FormattableString.Invariant(
+                       $"{RigKey}|grid{grid.Size}|{min.x:R},{min.y:R},{min.z:R}|{max.x:R},{max.y:R},{max.z:R}|")
+                   + FormattableString.Invariant(
+                       $"{position.x:R},{position.y:R},{position.z:R}|{rotation.x:R},{rotation.y:R},{rotation.z:R},{rotation.w:R}");
+        }
+
+        /// <summary>Copies cut along the grid, each vertex on its piece's child bone; the caller owns them.</summary>
+        public static Mesh[] RigCopies(Mesh[] sources, in SubmeshTransform transform, BoneGrid grid)
         {
             var result = new Mesh[sources.Length];
             try
             {
                 for (int i = 0; i < sources.Length; i++)
-                    result[i] = RigCopy(sources[i]);
+                    result[i] = grid.Size == 0 ? RigCopy(sources[i]) : BoneMeshCutter.Cut(sources[i], transform, grid);
                 return result;
             }
             catch
@@ -49,39 +66,40 @@ namespace Unsquare.Integration.Meshes
             }
         }
 
-        /// <summary>The cage's linearisation at the mesh centre, in mesh-local space; exact for affine cages.</summary>
-        public static float4x4 FitAffine(Bounds3 local, in SubmeshTransform transform, IDeformation deformation,
-            out MinMaxBounds bounds)
+        /// <summary>Local bounds of the deformed mesh: a cage maps a box into its corners' hull; plus the grid's error.</summary>
+        public static MinMaxBounds DeformedBounds(Bounds3 local, in SubmeshTransform transform, IDeformation deformation,
+            BoneGrid grid)
         {
-            float3 centre = (local.min + local.max) * 0.5f;
-            float3 moved = transform.PointToLocal(deformation.Apply(transform.PointToBuilding(centre), out var jacobian));
-            var rotation = new float3x3(transform.Rotation);
-            float3x3 linear = math.mul(math.transpose(rotation), math.mul(jacobian, rotation));
-            var affine = new float4x4(linear, moved - math.mul(linear, centre));
-
-            bounds = MinMaxBounds.Empty;
+            var bounds = MinMaxBounds.Empty;
             for (int corner = 0; corner < 8; corner++)
             {
                 var p = math.select(local.min, local.max, new bool3((corner & 1) != 0, (corner & 2) != 0, (corner & 4) != 0));
-                bounds = bounds.Encapsulate(math.transform(affine, p));
+                var moved = transform.PointToLocal(deformation.Apply(transform.PointToBuilding(p), out _));
+                bounds = bounds.Encapsulate(moved - grid.Error).Encapsulate(moved + grid.Error);
             }
-            return affine;
+            return bounds;
         }
 
         /// <summary>
-        /// Bone 0 holds translation, rotation U and scale Σ, bone 1 the rotation Vᵀ: the chain is U Σ Vᵀ + t. Identity
-        /// bind poses keep the LOD caches that render prefabs share right for every shape (raycasts read them).
+        /// Per piece k of P, bone k holds translation, rotation U and scale Σ, bone P+k the rotation Vᵀ: U Σ Vᵀ + t.
+        /// Identity bind poses keep the LOD caches that render prefabs share right for every shape (raycasts read them).
         /// </summary>
-        public static void AddBones(RenderPrefab clone, float4x4 affine)
+        public static void AddBones(RenderPrefab clone, BoneGrid grid, in SubmeshTransform transform)
         {
-            SplitAffine(affine, out var translation, out var u, out var sigma, out var vTransposed);
+            var toBuilding = new float4x4(transform.Rotation, transform.Position);
+            var toLocal = math.fastinverse(toBuilding);
+            int count = grid.Pieces.Length;
+            var bones = new ProceduralAnimationProperties.BoneInfo[2 * count];
+            for (int k = 0; k < count; k++)
+            {
+                var local = math.mul(toLocal, math.mul(grid.Pieces[k], toBuilding));
+                SplitAffine(local, out var translation, out var u, out var sigma, out var vTransposed);
+                bones[k] = BoneInfo($"UnsquareStretch{k}", translation, u, sigma, -1);
+                bones[count + k] = BoneInfo($"UnsquareTurn{k}", float3.zero, vTransposed, new float3(1f), k);
+            }
             var properties = clone.AddComponent<ProceduralAnimationProperties>();
             properties.m_Animations = Array.Empty<ProceduralAnimationProperties.AnimationInfo>();
-            properties.m_Bones = new[]
-            {
-                BoneInfo("UnsquareStretch", translation, u, sigma, -1),
-                BoneInfo("UnsquareTurn", float3.zero, vTransposed, new float3(1f), 0),
-            };
+            properties.m_Bones = bones;
         }
 
         /// <summary>SVD of the linear part from the eigenvectors of LᵀL; refuses cages that fold or flatten.</summary>
@@ -297,7 +315,7 @@ namespace Unsquare.Integration.Meshes
             }
         }
 
-        private struct BoneVertex
+        internal struct BoneVertex
         {
             public float4 Weights;
             public uint Indices;
