@@ -104,6 +104,23 @@ namespace Unsquare.Tests.Naming
         }
 
         [Test]
+        public void VariantName_ForceBake_AppendsSuffixToEverySeed()
+        {
+            var building = Offsets.Move(CageHandle.Corner(7), new float3(0.5f, 0, 0));
+            var split = new DeformSpec(Offsets, building, true, BlendMode.All);
+
+            // Saves reference names from these exact seeds.
+            string linked = "Base__uq" + StableHash.Compute("Unsquare:lot-offsets:v1:" + Offsets.ToCanonicalString() +
+                                                           "|baked").ToHex(6);
+            string splitName = "Base__uq" + StableHash.Compute("Unsquare:split:v1:" + Offsets.ToCanonicalString() +
+                "|" + building.ToCanonicalString() + "|flat-terrain|baked").ToHex(6);
+            Assert.That(VariantNaming.VariantName("Base", new DeformSpec(Offsets, false).WithForceBake(true)),
+                Is.EqualTo(linked));
+            Assert.That(VariantNaming.VariantName("Base", split.WithForceBake(true)), Is.EqualTo(splitName));
+            Assert.That(VariantNaming.VariantName("Base", split), Is.Not.EqualTo(splitName));
+        }
+
+        [Test]
         public void VariantName_LinkedSpec_IgnoresBlendMode()
         {
             Assert.That(VariantNaming.VariantName("Base", new DeformSpec(Offsets, Offsets, false, BlendMode.All)),

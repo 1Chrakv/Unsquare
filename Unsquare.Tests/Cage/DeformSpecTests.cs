@@ -72,6 +72,28 @@ namespace Unsquare.Tests.Cage
         }
 
         [Test]
+        public void Equality_IncludesForceBake()
+        {
+            var spec = new DeformSpec(Raised, false);
+            Assert.That(spec.WithForceBake(true), Is.Not.EqualTo(spec));
+            Assert.That(spec.WithForceBake(true).WithForceBake(false), Is.EqualTo(spec));
+            Assert.That(spec.WithForceBake(true).WithFlatTerrain(true).WithBlendMode(BlendMode.All).ForceBake, Is.True);
+        }
+
+        [Test]
+        public void Normalized_UndeformedForced_IsIdentity()
+        {
+            Assert.That(DeformSpec.Identity.WithForceBake(true).Normalized(), Is.EqualTo(DeformSpec.Identity));
+        }
+
+        [Test]
+        public void ForVariant_KeepsForceBake()
+        {
+            var spec = new DeformSpec(Raised, Raised, true, BlendMode.All, forceBake: true);
+            Assert.That(spec.ForVariant().ForceBake, Is.True);
+        }
+
+        [Test]
         public void Equality_IncludesBlendMode()
         {
             var split = new DeformSpec(Raised, Widened, false);

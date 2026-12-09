@@ -340,7 +340,7 @@ namespace Unsquare.Api
             var limits = Options.Limits;
             var lot = CageValidator.Clamp(lotBox, spec.LotOffsets, limits);
             requested = spec.IsLinked
-                ? new DeformSpec(lot, lot, spec.FlatTerrain, spec.BlendMode)
+                ? new DeformSpec(lot, lot, spec.FlatTerrain, spec.BlendMode, spec.ForceBake)
                 : SplitCageEdit.ClampBuilding(lotBox, description.BuildingBox, spec.WithLotOffsets(lot), limits);
             switch (CageValidator.ValidateSplit(lotBox, description.BuildingBox, requested, limits))
             {

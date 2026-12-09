@@ -61,7 +61,7 @@ namespace Unsquare.Tests.Persistence
         }
 
         [TestCase(0)]
-        [TestCase(2)]
+        [TestCase(3)]
         public void TryDecode_UnknownFormat_ReturnsFalse(int format)
         {
             var values = Encode(new DeformSpec(Lot, false));
@@ -91,9 +91,42 @@ namespace Unsquare.Tests.Persistence
         public void TryDecode_UnknownFlag_ReturnsFalse()
         {
             var values = Encode(new DeformSpec(Lot, false));
-            values[0] |= 4;
+            values[0] |= 8;
 
             Assert.That(SavedCageCodec.TryDecode(SavedCageCodec.FormatVersion, values, out _), Is.False);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Encode_ForceBake_RoundTrips(bool linked)
+        {
+            var spec = (linked ? new DeformSpec(Lot, true) : new DeformSpec(Lot, Building, true)).WithForceBake(true);
+
+            var decoded = RoundTrip(spec);
+
+            Assert.That(decoded.ForceBake, Is.True);
+            Assert.That(decoded, Is.EqualTo(spec.ForVariant()));
+        }
+
+        [Test]
+        public void TryDecode_Version1_DecodesUnforced()
+        {
+            // A v1 value list as 1.2 saves hold it: linked and flat flags, blend none, corner 5 moved.
+            var values = new List<int> { 3, 0 };
+            values.AddRange(Lot.ToArray());
+
+            Assert.That(SavedCageCodec.TryDecode(1, values, out var spec), Is.True);
+            Assert.That(spec, Is.EqualTo(new DeformSpec(Lot, true)));
+            Assert.That(spec.ForceBake, Is.False);
+        }
+
+        [Test]
+        public void TryDecode_Version1WithForceBakeFlag_ReturnsFalse()
+        {
+            var values = new List<int> { 1 | 4, 0 };
+            values.AddRange(Lot.ToArray());
+
+            Assert.That(SavedCageCodec.TryDecode(1, values, out _), Is.False);
         }
 
         private static List<int> Encode(DeformSpec spec)

@@ -4,8 +4,8 @@ using Unsquare.Core.Cage;
 namespace Unsquare.Core.Naming
 {
     /// <summary>
-    /// Variant prefab names: "&lt;BaseName&gt;__uq&lt;12 hex&gt;", hashed from the cage offsets (and the flat-terrain flag when
-    /// set). Saves reference prefabs by this name, so changing the scheme or seeds breaks saves.
+    /// Variant prefab names: "&lt;BaseName&gt;__uq&lt;12 hex&gt;", hashed from the cage offsets (and the flat-terrain and
+    /// force-bake flags when set). Saves reference prefabs by this name, so changing the scheme or seeds breaks saves.
     /// </summary>
     public static class VariantNaming
     {
@@ -15,6 +15,7 @@ namespace Unsquare.Core.Naming
         private const string SeedPrefix = "Unsquare:lot-offsets:v1:";
         private const string SplitSeedPrefix = "Unsquare:split:v1:";
         private const string FlatTerrainSuffix = "|flat-terrain";
+        private const string ForceBakeSuffix = "|baked";
 
         private static string BlendSuffix(BlendMode mode) => mode switch
         {
@@ -33,23 +34,25 @@ namespace Unsquare.Core.Naming
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
             if (spec.IsLinked)
-                return VariantName(baseName, spec.LotOffsets, spec.FlatTerrain);
+                return VariantName(baseName, spec.LotOffsets, spec.FlatTerrain, spec.ForceBake);
             if (string.IsNullOrEmpty(baseName))
                 throw new ArgumentException("Base name required.", nameof(baseName));
             string seed = SplitSeedPrefix + spec.LotOffsets.ToCanonicalString() + "|" +
                           spec.BuildingOffsets.ToCanonicalString() + BlendSuffix(spec.BlendMode) +
-                          (spec.FlatTerrain ? FlatTerrainSuffix : "");
+                          (spec.FlatTerrain ? FlatTerrainSuffix : "") + (spec.ForceBake ? ForceBakeSuffix : "");
             return baseName + Separator + StableHash.Compute(seed).ToHex(HashBytes);
         }
 
-        // Lifted terrain keeps the original seed, so names from before the flag existed stay valid.
-        public static string VariantName(string baseName, CageOffsets offsets, bool flatTerrain = false)
+        // Lifted terrain and bones keep the original seed, so names from before the flags existed stay valid.
+        public static string VariantName(string baseName, CageOffsets offsets, bool flatTerrain = false,
+            bool forceBake = false)
         {
             if (string.IsNullOrEmpty(baseName))
                 throw new ArgumentException("Base name required.", nameof(baseName));
             if (offsets == null)
                 throw new ArgumentNullException(nameof(offsets));
-            string seed = SeedPrefix + offsets.ToCanonicalString() + (flatTerrain ? FlatTerrainSuffix : "");
+            string seed = SeedPrefix + offsets.ToCanonicalString() + (flatTerrain ? FlatTerrainSuffix : "") +
+                          (forceBake ? ForceBakeSuffix : "");
             return baseName + Separator + StableHash.Compute(seed).ToHex(HashBytes);
         }
 

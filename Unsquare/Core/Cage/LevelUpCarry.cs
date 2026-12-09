@@ -19,7 +19,7 @@ namespace Unsquare.Core.Cage
             var lot = Rescale(spec.LotOffsets, ratio);
             // Linked cages must stay one cage, not two equal copies that drift apart in rounding.
             var building = spec.IsLinked ? lot : Rescale(spec.BuildingOffsets, ratio);
-            return new DeformSpec(lot, building, spec.FlatTerrain, spec.BlendMode);
+            return new DeformSpec(lot, building, spec.FlatTerrain, spec.BlendMode, spec.ForceBake);
         }
 
         private static CageOffsets Rescale(CageOffsets offsets, float ratio)

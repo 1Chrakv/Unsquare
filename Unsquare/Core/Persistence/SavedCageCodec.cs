@@ -11,16 +11,21 @@ namespace Unsquare.Core.Persistence
     public static class SavedCageCodec
     {
         /// <summary>Format of <see cref="Encode"/>; 0 never decodes (marks unreadable data).</summary>
-        public const int FormatVersion = 1;
+        public const int FormatVersion = 2;
 
         /// <summary>Most values any format writes: flags, blend mode and two cages.</summary>
         public const int MaxValueCount = 2 + 2 * CageOffsets.ValueCount;
 
         private const int LinkedFlag = 1;
         private const int FlatTerrainFlag = 2;
-        private const int KnownFlags = LinkedFlag | FlatTerrainFlag;
+        private const int ForceBakeFlag = 4;
+        private const int KnownFlagsV1 = LinkedFlag | FlatTerrainFlag;
+        private const int KnownFlags = KnownFlagsV1 | ForceBakeFlag;
 
-        /// <summary>v1: flags, blend mode, the lot cage and, unless linked, the building cage.</summary>
+        /// <summary>
+        /// v2: flags (linked, flat terrain, force bake), blend mode, the lot cage and, unless linked, the building cage.
+        /// v1 was the same without the force-bake flag.
+        /// </summary>
         public static void Encode(DeformSpec spec, List<int> values)
         {
             if (spec == null)
@@ -28,7 +33,8 @@ namespace Unsquare.Core.Persistence
             if (values == null)
                 throw new ArgumentNullException(nameof(values));
             values.Clear();
-            int flags = (spec.IsLinked ? LinkedFlag : 0) | (spec.FlatTerrain ? FlatTerrainFlag : 0);
+            int flags = (spec.IsLinked ? LinkedFlag : 0) | (spec.FlatTerrain ? FlatTerrainFlag : 0) |
+                        (spec.ForceBake ? ForceBakeFlag : 0);
             values.Add(flags);
             values.Add((int)spec.BlendMode);
             values.AddRange(spec.LotOffsets.ToArray());
@@ -40,10 +46,10 @@ namespace Unsquare.Core.Persistence
         public static bool TryDecode(int format, IReadOnlyList<int> values, out DeformSpec spec)
         {
             spec = null;
-            if (format != FormatVersion || values == null || values.Count < 2)
+            if ((format != 1 && format != FormatVersion) || values == null || values.Count < 2)
                 return false;
             int flags = values[0];
-            if ((flags & ~KnownFlags) != 0 || !IsDefined(values[1]))
+            if ((flags & ~(format == 1 ? KnownFlagsV1 : KnownFlags)) != 0 || !IsDefined(values[1]))
                 return false;
             bool linked = (flags & LinkedFlag) != 0;
             int expected = 2 + (linked ? 1 : 2) * CageOffsets.ValueCount;
@@ -52,7 +58,8 @@ namespace Unsquare.Core.Persistence
 
             var lot = CageOffsets.FromArray(Slice(values, 2));
             var building = linked ? lot : CageOffsets.FromArray(Slice(values, 2 + CageOffsets.ValueCount));
-            spec = new DeformSpec(lot, building, (flags & FlatTerrainFlag) != 0, (BlendMode)values[1]).ForVariant();
+            spec = new DeformSpec(lot, building, (flags & FlatTerrainFlag) != 0, (BlendMode)values[1],
+                (flags & ForceBakeFlag) != 0).ForVariant();
             return true;
         }
 

@@ -33,7 +33,7 @@ namespace Unsquare.Core.Editing
         public static DeformSpec EditBoth(CageBox lotBox, CageBox viewBox, DeformSpec start, CageOffsets newLot)
         {
             var building = start.BuildingOffsets.Plus(newLot.Minus(start.LotOffsets));
-            return Snap(lotBox, viewBox, new DeformSpec(newLot, building, start.FlatTerrain, start.BlendMode));
+            return Snap(lotBox, viewBox, new DeformSpec(newLot, building, start.FlatTerrain, start.BlendMode, start.ForceBake));
         }
 
         /// <summary>Resets the target's cage to its original shape; the other cage stays.</summary>
