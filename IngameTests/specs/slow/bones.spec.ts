@@ -94,13 +94,15 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     expect(await pieces(id), "the new level's meshes are on bones").toSatisfy((all: number[]) => all.some((p) => p > 0));
   }, Timeout);
 
-  it("BONES-011 forty plan shapes measured on bones and baked: mesh memory, disk, bake and frame time", async () => {
+  it("BONES-011 forty plan shapes on a few house types draw less mesh data on bones than baked (measurement)", async () => {
     await loadFixture({ fresh: true });
     await cleanUp();
     // Residential houses of any type; two random front edges each, so no earlier run made these shapes.
-    const houses = (await bridge.find({ variant: false, limit: 400 }))
-      .filter((b) => b.deformable && /Residential/.test(b.prefab))
-      .slice(0, 40);
+    // Residential houses of the most common types, so several shapes share a rig (same prefab, grid and box).
+    const all = (await bridge.find({ variant: false, limit: 1000 })).filter((b) => b.deformable && /Residential/.test(b.prefab));
+    const byType = new Map<string, typeof all>();
+    for (const b of all) byType.set(b.prefab, [...(byType.get(b.prefab) ?? []), b]);
+    const houses = [...byType.values()].sort((x, y) => y.length - x.length).flat().slice(0, 40);
     const shapes = houses.map(() => [1 + Math.round(Math.random() * 25) / 10, 1 + Math.round(Math.random() * 25) / 10]);
     const runs: Record<string, Record<string, number>> = {};
     for (const run of ["bones", "baked"]) {
@@ -140,6 +142,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
       runs[run] = {
         houses: houses.length,
         onBones,
+        types: new Set(houses.map((h) => h.prefab)).size,
         drawnMeshes: drawn.size,
         drawnMeshMB: [...drawn.values()].reduce((sum, v) => sum + v, 0) / 1048576,
         loadedMeshMB: samples.at(-1)!.meshMemoryBytes / 1048576,
@@ -156,7 +159,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     console.log(`BONES-011 ${JSON.stringify(runs, null, 2)}`);
     expect(runs.bones.onBones, "most houses on bones").toBeGreaterThan(houses.length / 2);
     expect(runs.baked.onBones, "Always bake bakes them all").toBe(0);
-    // A measurement: bones only win where clones share their render prefab, which they don't yet (BoneVariants.md).
     expect(runs.bones.drawnMeshMB, "every drawn mesh has a size").toBeGreaterThan(0);
+    expect(runs.bones.drawnMeshMB, "shapes sharing a rig draw one copy of it").toBeLessThan(runs.baked.drawnMeshMB);
   }, Timeout);
 });

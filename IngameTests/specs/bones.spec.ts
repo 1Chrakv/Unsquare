@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { pieces, trapezoid } from "../src/bones.js";
-import { bridge } from "../src/bridge.js";
+import { bridge, type Vec3 } from "../src/bridge.js";
 import { corner, Face, sameBounds } from "../src/expect.js";
 import { building, skip } from "../src/fixture.js";
 import { move, refused, target, useCity } from "../src/setup.js";
@@ -85,6 +85,70 @@ describe("BONES – bone variants", () => {
     const back = await bridge.settled();
     expect(back.forceBake).toBe(false);
     expect(back.meshRendering).toBe("Bones");
+  });
+
+  it("BONES-012 two shapes on the same rig draw one render prefab, each with its own pose", async (context) => {
+    const a = await building(context, "sameTypeA");
+    const b = await building(context, "sameTypeB");
+    await target(a);
+    await trapezoid(1.5);
+    await target(b);
+    await trapezoid(1.2);
+    await bridge.frames(10);
+    const [ma, mb] = [await bridge.meshes(a), await bridge.meshes(b)];
+    expect(ma.prefab, "two variants").not.toBe(mb.prefab);
+    expect(ma.meshes[0].pieces, "both 3x3").toBe(18);
+    expect(mb.meshes.map((m) => m.name), "the same rig render prefabs").toEqual(ma.meshes.map((m) => m.name));
+    expect(ma.pose?.matches, "house A has its pose").toBe(true);
+    expect(mb.pose?.matches, "house B has its pose").toBe(true);
+  });
+
+  it("BONES-013 a bone shape comes back after the building left the camera's range", async (context) => {
+    const house = await building(context, "sameTypeA");
+    await target(house);
+    await trapezoid(6);
+    await bridge.stepBack();
+    await bridge.frames(10);
+    expect((await bridge.meshes(house)).pose?.matches).toBe(true);
+    const near = await bridge.camera();
+    const away: Vec3 = [near.pivot[0] + 4000, near.pivot[1], near.pivot[2] + 4000];
+    await bridge.setCamera({ point: away, distance: 200, pitch: 30 });
+    let left = false;
+    for (let i = 0; i < 60 && !left; i++) {
+      await bridge.frames(30);
+      left = (await bridge.meshes(house)).skeletons === 0;
+    }
+    expect(left, "the game freed the skeleton out of view").toBe(true);
+    await bridge.setCamera({ focus: house, distance: 120, pitch: 30, yaw: 0 });
+    let back = await bridge.meshes(house);
+    for (let i = 0; i < 20 && !back.pose?.matches; i++) {
+      await bridge.frames(10);
+      back = await bridge.meshes(house);
+    }
+    expect(back.boneBuffer, "bones again").toBeGreaterThan(0);
+    expect(back.pose?.matches, "with the shape, not the rig at rest").toBe(true);
+  });
+
+  it("BONES-014 a bone variant gets the bent height and terraform area, like its baked twin", async (context) => {
+    const bones = await building(context, "sameTypeA");
+    const baked = await building(context, "sameTypeB");
+    const plain = await bridge.meshes(bones);
+    for (const house of [bones, baked]) {
+      await target(house);
+      await move("Face", Face.top, [0, 3, 0]);
+      await move("Face", Face.plusX, [2, 0, 0]);
+      if (house === baked) await bridge.toggleForceBake();
+      await bridge.settled();
+      await bridge.stepBack();
+    }
+    await bridge.frames(10);
+    const [b, k] = [await bridge.meshes(bones), await bridge.meshes(baked)];
+    expect(b.meshes[0].pieces, "on bones").toBe(1);
+    expect(k.meshes[0].pieces, "baked").toBe(0);
+    expect(b.geometry!.max[1], "taller than the plain house").toBeGreaterThan(plain.geometry!.max[1] + 2);
+    expect(b.geometry!.max[1], "as tall as the baked twin").toBeCloseTo(k.geometry!.max[1], 1);
+    for (const key of ["x0", "z0", "x1", "z1"] as const)
+      b.terraformFlat![key].forEach((v, i) => expect(v, `terraform ${key}[${i}]`).toBeCloseTo(k.terraformFlat![key][i], 1));
   });
 
   it("BONES-008 a car park's storey bends with bones together with the building", async (context) => {

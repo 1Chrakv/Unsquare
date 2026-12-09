@@ -108,13 +108,54 @@ namespace Unsquare.Automation.Commands
                     json["lods"] = lods;
                     list.Add(json);
                 }
-            return new JObject
+            var prefabEntity = Entities.GetComponentData<PrefabRef>(building).m_Prefab;
+            var result = new JObject
             {
                 ["prefab"] = _context.PrefabName(building),
                 ["meshes"] = list,
                 ["boneBuffer"] = Entities.TryGetBuffer<Bone>(building, true, out var bones) ? bones.Length : -1,
+                ["skeletons"] = Entities.TryGetBuffer<Skeleton>(building, true, out var skeletons) ? skeletons.Length : -1,
+                ["pose"] = PoseJson(building, prefabEntity),
             };
+            if (Entities.TryGetComponent(prefabEntity, out ObjectGeometryData geometry))
+                result["geometry"] = new JObject
+                {
+                    ["min"] = BridgeContext.Json(geometry.m_Bounds.min),
+                    ["max"] = BridgeContext.Json(geometry.m_Bounds.max),
+                    ["size"] = BridgeContext.Json(geometry.m_Size),
+                };
+            if (Entities.TryGetComponent(prefabEntity, out BuildingTerraformData terraform))
+                result["terraformFlat"] = new JObject
+                {
+                    ["x0"] = BridgeContext.Json(terraform.m_FlatX0), ["z0"] = BridgeContext.Json(terraform.m_FlatZ0),
+                    ["x1"] = BridgeContext.Json(terraform.m_FlatX1), ["z1"] = BridgeContext.Json(terraform.m_FlatZ1),
+                };
+            return result;
         });
+
+        // Whether the building's bones hold the pose registered for its prefab (BonePoseSystem); null without one.
+        private JToken PoseJson(Entity building, Entity prefab)
+        {
+            var poses = _context.World.GetOrCreateSystemManaged<Integration.Systems.BonePoseSystem>();
+            if (!poses.TryGetPoses(prefab, out int boneCount, out var values, out var indices, Allocator.Temp))
+                return JValue.CreateNull();
+            using (values)
+            using (indices)
+            {
+                if (!Entities.TryGetBuffer<Bone>(building, true, out var bones) || bones.Length != boneCount)
+                    return new JObject { ["registered"] = boneCount, ["matches"] = false };
+                float worst = 0f;
+                for (int i = 0; i < values.Length; i++)
+                {
+                    var have = bones[indices[i]];
+                    var want = values[i];
+                    worst = math.max(worst, math.cmax(math.abs(have.m_Position - want.m_Position)));
+                    worst = math.max(worst, math.cmax(math.abs(have.m_Scale - want.m_Scale)));
+                    worst = math.max(worst, 1f - math.abs(math.dot(have.m_Rotation.value, want.m_Rotation.value)));
+                }
+                return new JObject { ["registered"] = boneCount, ["matches"] = worst < 1e-4f, ["worst"] = worst };
+            }
+        }
 
         // Bone variants carry two bones per piece (RigMeshBuilder, BonedPrefab): 2 = affine, 18 = 3x3, 72 = 6x6.
         private static JObject MeshJson(RenderPrefab render)

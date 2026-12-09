@@ -108,6 +108,19 @@ export interface BuildingJson {
   cage?: CageJson;
 }
 
+/** A building's meshes, bone buffers and the prefab data the game derives from mesh bounds. */
+export interface MeshesJson {
+  prefab: string;
+  meshes: (MeshJson & { lods: MeshJson[] })[];
+  /** Bones in the building's bone buffer; -1 without one, 0 while the game has its skeleton freed (out of view). */
+  boneBuffer: number;
+  skeletons: number;
+  /** The shape's poses registered for the prefab (BonePoseSystem) and whether the building's bones hold them. */
+  pose: { registered: number; matches: boolean; worst?: number } | null;
+  geometry?: { min: Vec3; max: Vec3; size: Vec3 };
+  terraformFlat?: { x0: Vec3; z0: Vec3; x1: Vec3; z1: Vec3 };
+}
+
 export interface MeshJson {
   name: string;
   asset: string | null;
@@ -353,13 +366,7 @@ export class Bridge {
   /** Terrain heights at building-space ground points, relative to the building's ground (or world with no building). */
   heights = async (points: [number, number][], building?: string) =>
     (await this.call<{ heights: number[] }>("POST", "terrain/heights", { points, building })).result.heights;
-  meshes = async (ref: string) =>
-    (
-      await this.call<{ prefab: string; meshes: (MeshJson & { lods: MeshJson[] })[]; boneBuffer: number }>(
-        "GET",
-        `buildings/${encodeURIComponent(ref)}/meshes`,
-      )
-    ).result;
+  meshes = async (ref: string) => (await this.call<MeshesJson>("GET", `buildings/${encodeURIComponent(ref)}/meshes`)).result;
   /** Bone counts, memory and frame time of the city, for comparing bones with bakes. */
   renderStats = async () => (await this.call<RenderStatsJson>("GET", "stats/render")).result;
   overlay = async () =>

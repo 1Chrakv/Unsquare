@@ -151,9 +151,12 @@ bones instead of baked geometry; `BoneVariants.md` explains the tiers.
 | BONES-006 | With Bend with bones off, new shapes are baked | – | suite |
 | BONES-007 | Always bake (tool window) bakes the building and is undoable; refused while its meshes are undeformed | – | suite |
 | BONES-008 | A car park's storey bends with bones together with the building, with its own bone buffers | – | suite |
+| BONES-012 | Two shapes on the same rig draw the same render prefab, each building with its own pose | – | suite |
+| BONES-013 | A bone shape comes back when the building returns into the camera's range (the game frees and refills its bones) | – | suite |
+| BONES-014 | A bone variant gets the bent height and terraform area, the same as its baked twin | – | suite |
 | BONES-009 | Save and load keep bone shapes and Always bake (`specs/slow/bones.spec.ts`) | – | suite-slow |
 | BONES-010 | A growable on bones keeps its shape on bones when it levels up | – | suite-slow |
-| BONES-011 | Forty plan shapes are measured on bones and baked: mesh memory drawn and loaded, new geometry on disk, bake and frame time are logged | – | suite-slow |
+| BONES-011 | Forty plan shapes on a few house types draw less mesh data on bones than baked (one copy per rig); loaded mesh memory, disk, bake and frame time are logged | – | suite-slow |
 
 ## PROPS – Props and ground items (`specs/props.spec.ts`)
 
