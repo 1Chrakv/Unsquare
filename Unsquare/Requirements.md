@@ -136,6 +136,25 @@ features add requirements and tests in the same change.
 |---|---|---|---|
 | LOD-001 | Far out the building stays deformed: every LOD mesh is deformed | 4 | suite |
 
+## BONES – Bone variants (`specs/bones.spec.ts`)
+
+Shapes bones can follow (stretches, whole-building leans, plan shapes with upright walls) draw the base mesh bent by
+bones instead of baked geometry; `BoneVariants.md` explains the tiers.
+
+| ID | Requirement | Rows | Check |
+|---|---|---|---|
+| BONES-001 | A lean is drawn with bones: every mesh and LOD on one piece, bone buffers on the building | – | suite |
+| BONES-002 | A plan trapezoid picks the cheapest grid within the tolerance: 1.5 m on a row house 3×3, 6 m 6×6 | – | suite |
+| BONES-003 | A building bent with bones is clicked like its baked twin (`specs/input/bones.spec.ts`) | – | suite, input |
+| BONES-004 | Changing a bone shape into another one of the same grid gives the building the new pose | – | suite |
+| BONES-005 | A shape bones can't follow (columns of different heights) is baked, also coming from bones | – | suite |
+| BONES-006 | With Bend with bones off, new shapes are baked | – | suite |
+| BONES-007 | Always bake (tool window) bakes the building and is undoable; refused while its meshes are undeformed | – | suite |
+| BONES-008 | A car park's storey bends with bones together with the building, with its own bone buffers | – | suite |
+| BONES-009 | Save and load keep bone shapes and Always bake (`specs/slow/bones.spec.ts`) | – | suite-slow |
+| BONES-010 | A growable on bones keeps its shape on bones when it levels up | – | suite-slow |
+| BONES-011 | Forty plan shapes on bones write far less geometry than baked ones; memory and frame time are logged | – | suite-slow |
+
 ## PROPS – Props and ground items (`specs/props.spec.ts`)
 
 | ID | Requirement | Rows | Check |

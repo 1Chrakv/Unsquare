@@ -11,9 +11,10 @@ bones can't follow get geometry, and similar ones share it (an *anchor*) with th
 disk, cache and bake time; GPU memory only if shapes also share render prefabs (5, item 4). Open points are listed in
 section 5 and tested in section 6. A debug-only spike of tiers 2 and 3 renders and clicks like the bake (section 6).
 
-## Progress (8 Dec 2026)
+## Progress (9 Dec 2026)
 
-Research is mostly done; production work has not started. All bone code is the Debug-only spike (section 6).
+Tiers 2 and 3 are implemented as release code on `feature/bone-variants`; the Debug-only spike (section 6) is
+removed. `HowTo.md` (section 3) describes the pipeline, `Requirements.md` the BONES group.
 
 | Tier (section 4) | State |
 |---|---|
@@ -28,14 +29,19 @@ Research is mostly done; production work has not started. All bone code is the D
 - **Q3, raycasts:** any LOD can be hit, so every LOD is cut; done in the spike.
 - **Q4, GPU sharing:** answered from the game code only, not measured.
 
-Still to do for a real version:
+What the real version needed:
 
-- [ ] Matrix split (SVD) and tier choice in Core, with NUnit tests.
-- [ ] Pose on every swap and cleanup of leftover `Skeleton`/`Bone` buffers on a swap back to a bake, outside the spike.
-- [ ] Rig asset names: new names, needs the user's confirmation (5, item 7).
-- [ ] Bone or bake must stay a pure function of the spec: variant names don't record it (fourth run).
-- [ ] Measure GPU cost: one main mesh per shape, 144-bone skeletons on many buildings (5, item 4).
-- [ ] Next research step: the GPU measurement or tier 4 anchors.
+- [x] Matrix split (SVD) and tier choice in Core, with NUnit tests (`Core/Bones`).
+- [x] Pose on every swap (`BoneBuffers` in `PrefabSwapper`). Buffers are kept on a swap back to a bake: removing
+  them would leak the skeleton's heap blocks, and the game's bone init empties them.
+- [x] Rig asset names (confirmed): `UQ_` + 16 hex from `Unsquare:rig:v1:` + mesh name + tier, box and placement in cm
+  (`RigNaming`); cache entries like baked assets.
+- [x] Bone or bake as a function of the spec: the plan depends only on the cage and the tolerance. Always bake is
+  part of the spec (`DeformSpec.ForceBake`, names hash `|baked`, `SavedCageCodec` v2). Changing the option or the
+  tolerance only affects variants created afterwards in the session.
+- [x] Settings: Bend with bones (on) and the bone accuracy (5 cm); tool-window toggle Always bake, undoable.
+- [ ] Measure GPU cost (BONES-011 logs assets, memory and frame time for forty shapes, bones vs bake).
+- [ ] Tier 4 anchors.
 
 ## 1. What changed since BakeSpeed.md ("Replacing the bake with bones")
 

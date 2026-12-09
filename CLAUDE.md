@@ -81,6 +81,11 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
 - Never edit shared meshes; `Object.Instantiate` first and `Object.Destroy` every temporary mesh.
 - Game meshes pack normals (SNorm16×2) and tangents (Float32×1, sign bit = handedness) octahedrally. Never use
   `mesh.normals`/`tangents` on them; go through `PackedVertexChannel` + `OctahedralPacking` (see `HowTo.md`).
+- **Bone variants** (`BoneVariants.md`, `HowTo.md` section 3): shapes `BonePlanner` (Core/Bones) can follow within
+  `PipelineOptions.BoneToleranceMeters` draw a shared rig asset (`RigNaming`, `RigMeshBuilder`) bent by the clone's
+  bones (`BonedPrefab`, identity bind poses: LOD caches are shared per mesh); the rest is baked. Plan once per
+  variant from the cage and tolerance only. Every swap goes through `PrefabSwapper` (`BoneBuffers.Apply`); never
+  remove bone buffers (that leaks the game's skeleton heap). `DeformSpec.ForceBake` (tool window) always bakes.
 - Mesh vertices are deformed by the Burst job `VertexDeformJob` (`VertexBufferDeformer`), completed in the same
   frame. Code it calls (`CageKernel`, `VertexDeformer.DeformVertex`, `OctahedralPacking`) must stay Burst-friendly:
   structs and static methods only, no managed arrays, classes, interfaces or exceptions.
@@ -95,9 +100,9 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
   lines as `CustomMeshType.Cylinder` via `DrawCustomMesh` (see `SegmentPose`).
 - Custom meshes are only rendered in frames whose overlay buffer also holds a regular primitive (circle, line);
   `CageOverlaySystem` draws a near-invisible keep-alive circle every frame.
-- Prefab names, deform keys, asset names, GUID seeds, the manifest format (also used by the legacy archive
+- Prefab names, deform keys, asset and rig names, GUID seeds, the manifest format (also used by the legacy archive
   `variants.archive.json`), the `SavedCage` component (type and namespace name) and `SavedCageCodec`'s value format
-  are what saves depend on. Since the public 1.0.0 release they
+  (v2 adds the force-bake flag; v1 still decodes) are what saves depend on. Since the public 1.0.0 release they
   must stay compatible: a manifest change bumps `VariantManifest.FormatVersion` and migrates older entries (never
   drops them); a codec change bumps `SavedCageCodec.FormatVersion` and keeps decoding older formats. Any change to
   them needs the user's confirmation first.
@@ -105,7 +110,7 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
 ## Options (settings tab)
 
 - Tunables are option objects with a `Default`, not consts: `PipelineOptions` (Core: `CageLimits`,
-  `AttachmentOptions`, rebake delay, geometry cache size, source mesh budget (no slider), sync tolerances, coarse LOD twist limit), `CageEditOptions` and `CageOverlayStyle` (UI).
+  `AttachmentOptions`, rebake delay, geometry cache size, source mesh budget (no slider), sync tolerances, coarse LOD twist limit, bones on and their tolerance), `CageEditOptions` and `CageOverlayStyle` (UI).
 - Flow: `UnsquareSettings` (Settings tab) → `SettingsApplier` → `IBuildingDeformService.Configure` →
   `IVariantPipeline.Options` → Core method parameters; edit and overlay options go to the session and overlay.
 - The rebake delay only applies to nudges, undo/redo and pauses within a drag; drag release and one-shot commands

@@ -15,6 +15,7 @@ Unsquare lets you reshape any building. Taper, skew, twist, raise or lean buildi
 **Features**
 
 - **Reshape a building and its lot, together or separately.** Props, paths, paving and grass all follow.
+- **Light on memory.** Many shapes bend the original model instead of building a new one. A button in the tool window builds new geometry instead, if you prefer.
 - **Terrain follows.** Raise or lower the bottom and the ground follows, or leave it as is.
 - **Fit to ground.** Sets the building onto the slope with one click.
 - **Align to neighbours.** Turns a side to the next road, path or building, or levels it with their ground.

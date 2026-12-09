@@ -18,6 +18,10 @@ export interface CageJson {
   split: boolean;
   blendMode: string;
   terrainLift: boolean;
+  /** The building's meshes are always baked, even where bones could bend them. */
+  forceBake: boolean;
+  /** How the applied shape draws the model (C# MeshRendering). */
+  meshRendering: "Plain" | "Baked" | "Bones";
   offGround: boolean;
   exceedsLot: boolean;
   hasGhost: boolean;
@@ -110,6 +114,21 @@ export interface MeshJson {
   min: Vec3;
   max: Vec3;
   vertices: number;
+  /** Bones of the render prefab: two per piece of a bone variant (2 affine, 36 for 3x3, 144 for 6x6), else 0. */
+  bones: number;
+  pieces: number;
+}
+
+export interface RenderStatsJson {
+  buildingsWithBones: number;
+  bones: number;
+  /** 0 where the player build doesn't report it. */
+  graphicsDriverBytes: number;
+  allocatedBytes: number;
+  reservedBytes: number;
+  monoUsedBytes: number;
+  frameMs: number;
+  smoothFrameMs: number;
 }
 
 export interface InfoJson {
@@ -305,6 +324,8 @@ export class Bridge {
   resetAll = () => this.call<{ result: string }>("POST", "session/resetAll", {});
   clearHistory = () => this.call("POST", "session/clearHistory", {});
   toggleTerrain = () => this.call<{ result: string }>("POST", "session/terrain", {});
+  /** Switches the target's always-bake flag (tool window toggle). */
+  toggleForceBake = () => this.call<{ result: string }>("POST", "session/forceBake", {});
   fit = () => this.call<{ result: string }>("POST", "session/fit", {});
   fitMode = (mode: "BackOnly" | "AllCorners") => this.call("POST", "session/fitMode", { mode });
   align = (side: Side) => this.call<{ result: string }>("POST", "session/align", { side });
@@ -330,8 +351,14 @@ export class Bridge {
   heights = async (points: [number, number][], building?: string) =>
     (await this.call<{ heights: number[] }>("POST", "terrain/heights", { points, building })).result.heights;
   meshes = async (ref: string) =>
-    (await this.call<{ prefab: string; meshes: (MeshJson & { lods: MeshJson[] })[] }>("GET", `buildings/${encodeURIComponent(ref)}/meshes`))
-      .result;
+    (
+      await this.call<{ prefab: string; meshes: (MeshJson & { lods: MeshJson[] })[]; boneBuffer: number }>(
+        "GET",
+        `buildings/${encodeURIComponent(ref)}/meshes`,
+      )
+    ).result;
+  /** Bone counts, memory and frame time of the city, for comparing bones with bakes. */
+  renderStats = async () => (await this.call<RenderStatsJson>("GET", "stats/render")).result;
   overlay = async () =>
     (
       await this.call<{ lineRadius: number; handleDiameter: number; selectedHandleDiameter: number; axisLength: number; gizmoScreenSize: number }>(

@@ -28,6 +28,10 @@ angled streets and slopes.
 - **The lot follows.** Props, sub-buildings, ground areas (paving, grass), lanes and paths on the lot move with the
   cage. Props stay rigid but follow position and rotation, and turn with the nearest facade; ground props stay upright.
   Path ends at the road slide along it and stay connected.
+- **Bones instead of new geometry.** Stretches, whole-building leans and changes to the ground plan bend the
+  original model with bones, so they need no new geometry on disk or in memory and apply faster. Other shapes are
+  baked into new geometry as before. The tool window can force baking per building (Always bake), and the options
+  switch bones off or set how exact they must be.
 - **Terrain lift.** When the bottom of the cage is raised or lowered, the ground under the lot follows. It can be
   switched off per building to keep a flat pad.
 - **Fit to ground.** Moves the bottom corners onto the original terrain: the back follows the slope and the street
@@ -127,7 +131,8 @@ ground. The mode is remembered.
 ### Tool window
 
 While a building is selected, a small window floats above its roof, in labelled sections with toggles in the top
-row and buttons below: the edit mode (building, lot, both) and Link; the pick mode (corners, edges, faces) with the
+row and buttons below: the edit mode (building, lot, both), blending, bones or Always bake (its tooltip says how
+the model is drawn now) and Link; the pick mode (corners, edges, faces) with the
 move/rotate gizmo toggle under it; terrain lift (follow or flat) and fit to ground with its mode (back only or all
 corners); four side buttons that align the sides to their neighbours or level them with their ground (toggles pick
 which, and the align mode: angle, flush or full); reset the selected handle or the whole building, and undo/redo.
@@ -169,8 +174,8 @@ the hovered one cyan.
 ### Options
 
 Options → Unsquare → Settings holds the tunables: cage limits, which attachments follow the cage, facade alignment,
-nudge step sizes, picking and gizmo sizes, neighbour alignment reach and angle, overlay style, and the geometry cache
-size.
+nudge step sizes, picking and gizmo sizes, neighbour alignment reach and angle, overlay style, the geometry cache
+size, and whether (and how exactly) bones bend the model instead of baking it.
 
 ### Saves from before version 1.2
 
