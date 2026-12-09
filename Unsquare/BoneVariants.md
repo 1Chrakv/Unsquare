@@ -61,6 +61,11 @@ vertex. Only the LODs are shared per rig.
   per bone and instance.
 - BONES-011 now counts bytes, LOD 0 per render prefab, and logs `BatchMeshSystem.totalSizeInMemory` (works in the
   player build; `Profiler.GetAllocatedMemoryForGraphicsDriver` returns 0 there).
+- Rerun with byte counts (9 Dec 2026, 40 houses, all on bones): meshes the shapes draw 17.9 MB on bones against
+  13.1 MB baked (+37 %); new geometry on disk 3.5 MB against 13.0 MB (rigs for these meshes partly existed from
+  earlier runs, so bones' disk figure is low); mean bake 41 ms against 16 ms; frame time unchanged. The game's
+  loaded mesh total (37.6 MB against 47.1 MB) depends on what streamed in and stays loaded between the two runs,
+  so it is no fair comparison.
 - Real savings need **one shared render prefab per rig**, the shape in per-instance poses: the game reinitialises
   instance bones from the prefab's default pose when a building leaves near-camera range, so the poses would have to
   be written again after every reinit. Smaller steps: a 4-byte bone stream (one UInt8 index, no weights) instead
