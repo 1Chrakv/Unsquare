@@ -14,14 +14,14 @@ using Object = UnityEngine.Object;
 namespace Unsquare.Integration.Prefabs
 {
     /// <summary>
-    /// Produces deformed clones of render prefabs (incl. LODs): bent by bones on a shared rig asset when a bone plan
-    /// is given, otherwise backed by baked GeometryAssets. Results are cached per clone name; failures are cached too
-    /// so they are not retried every frame.
+    /// Produces deformed clones of render prefabs (incl. LODs): with a bone plan one render prefab per rig, shared by
+    /// every shape of it (the shape is in each building's bones), otherwise backed by baked GeometryAssets. Results
+    /// are cached per clone name; failures are cached too so they are not retried every frame.
     /// </summary>
     internal sealed class RenderVariantBuilder
     {
         private const string SkippedLodSuffix = "-fine";
-        private const string BonesSuffix = "-b";
+        private const string RigSuffix = "-rig";
 
         private readonly GeometryAssetStore _store;
         private readonly SourceMeshCache _sources;
@@ -42,29 +42,42 @@ namespace Unsquare.Integration.Prefabs
         /// <summary>Returns the deformed clone or null; adds every asset name it relies on to <paramref name="usedAssets"/>.</summary>
         /// <param name="bones">The variant's bone plan (one for the mesh and all its LODs), or null to bake.</param>
         /// <param name="skipCoarsestLod">Leaves out the coarsest LOD, whose large triangles can't follow a twist.</param>
+        /// <param name="rigged">True for a rig render prefab: the building's bones must then carry the shape.</param>
         public RenderPrefab GetOrBuild(RenderPrefab source, in SubmeshTransform transform, IDeformation deformation,
-            string deformKey, BonePlan bones, bool skipCoarsestLod, ISet<string> usedAssets)
+            string deformKey, BonePlan bones, bool skipCoarsestLod, ISet<string> usedAssets, out bool rigged)
         {
+            rigged = false;
+            if (bones != null && BonedPrefab.CanRig(source))
+            {
+                var rig = GetOrBuildRig(source, transform, bones);
+                if (rig.Prefab != null)
+                {
+                    rigged = true;
+                    return Use(rig, usedAssets);
+                }
+            }
             var hash = AssetNaming.Hash(source.name, DeformKey.ForSubmesh(deformKey, transform));
             string assetName = AssetNaming.AssetName(hash);
             // Both LOD sets may exist in one session (threshold changed), so they need distinct prefab names.
             string cloneName = skipCoarsestLod ? assetName + SkippedLodSuffix : assetName;
-            if (bones != null && BonedPrefab.CanRig(source))
-            {
-                // A shape may be on bones and baked in one session (option changed), so they need distinct names.
-                string bonedName = cloneName + BonesSuffix + (int)bones.Tier;
-                if (!_cache.TryGetValue(bonedName, out var boned))
-                {
-                    boned = TryBuildBoned(source, transform, deformation, deformKey, bones, bonedName);
-                    if (boned.Prefab == null)
-                        boned = GetOrBuildBaked(source, transform, deformation, deformKey, skipCoarsestLod, hash,
-                            assetName, cloneName);
-                    _cache[bonedName] = boned;
-                }
-                return Use(boned, usedAssets);
-            }
             return Use(GetOrBuildBaked(source, transform, deformation, deformKey, skipCoarsestLod, hash, assetName,
                 cloneName), usedAssets);
+        }
+
+        private Built GetOrBuildRig(RenderPrefab source, SubmeshTransform transform, BonePlan plan)
+        {
+            var rigHash = RigNaming.Hash(source.name, RigNaming.Key(plan.Tier, plan.BoxMin, plan.BoxMax, transform));
+            string rigName = AssetNaming.AssetName(rigHash);
+            string cloneName = rigName + RigSuffix;
+            if (_cache.TryGetValue(cloneName, out var rig))
+            {
+                if (rig.Prefab != null)
+                    BoundsCache.Touch(rigName, DateTime.UtcNow); // the cache's eviction order
+                return rig;
+            }
+            rig = TryBuildRig(source, transform, plan, rigHash, rigName, cloneName);
+            _cache[cloneName] = rig;
+            return rig;
         }
 
         private static RenderPrefab Use(Built built, ISet<string> usedAssets)
@@ -103,7 +116,7 @@ namespace Unsquare.Integration.Prefabs
                 clone.geometryAsset = asset;
                 clone.bounds = new Bounds3(bounds.Min, bounds.Max);
 
-                if (!TryDeformLods(clone, source, transform, deformation, deformKey, null, skipCoarsestLod, assets))
+                if (!TryDeformLods(clone, source, transform, deformation, deformKey, skipCoarsestLod, assets))
                 {
                     Object.Destroy(clone);
                     return Built.Failed;
@@ -117,24 +130,23 @@ namespace Unsquare.Integration.Prefabs
             }
         }
 
-        // The rig is shared by every shape with the same plan layout; the clone only carries this shape's pose.
-        private Built TryBuildBoned(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
-            string deformKey, BonePlan plan, string cloneName)
+        // Shared by every shape with this rig: rest bounds and identity poses; LODs are rigs with the same plan.
+        private Built TryBuildRig(RenderPrefab source, SubmeshTransform transform, BonePlan plan, StableHash rigHash,
+            string rigName, string cloneName)
         {
             RenderPrefab clone = null;
             try
             {
-                if (!BoneLayout.TryLocalPoses(plan, transform, out var poses))
-                    throw new InvalidOperationException($"The {plan} folds or needs too many bones.");
-                var asset = ObtainRig(source, transform, plan, out string rigName);
+                if (BoneLayout.BoneCount(plan.Pieces.Length) > BoneLayout.MaxBones)
+                    throw new InvalidOperationException($"The {plan} needs too many bones.");
+                var asset = ObtainRig(source, transform, plan, rigHash, rigName);
                 var assets = new HashSet<string>(StringComparer.Ordinal) { rigName };
 
                 clone = (RenderPrefab)source.Clone(cloneName);
                 clone.Remove<ObsoleteIdentifiers>();
                 clone.geometryAsset = asset;
-                clone.bounds = BonedPrefab.DeformedBounds(source.bounds, transform, deformation, plan.Error);
-                BonedPrefab.AddBones(clone, poses);
-                if (!TryDeformLods(clone, source, transform, deformation, deformKey, plan, false, assets))
+                BonedPrefab.AddBones(clone, plan.Pieces.Length);
+                if (!TryRigLods(clone, source, transform, plan, assets))
                 {
                     Object.Destroy(clone);
                     return Built.Failed;
@@ -151,10 +163,8 @@ namespace Unsquare.Integration.Prefabs
         }
 
         private GeometryAsset ObtainRig(RenderPrefab source, SubmeshTransform transform, BonePlan plan,
-            out string rigName)
+            StableHash rigHash, string rigName)
         {
-            var rigHash = RigNaming.Hash(source.name, RigNaming.Key(plan.Tier, plan.BoxMin, plan.BoxMax, transform));
-            rigName = AssetNaming.AssetName(rigHash);
             if (!_store.TryGet(rigHash, out var asset))
             {
                 var sourceMeshes = _sources.Obtain(source)
@@ -204,9 +214,33 @@ namespace Unsquare.Integration.Prefabs
             return asset;
         }
 
+        // The building's bones bend every LOD, so each LOD draws its own rig; they keep the coarsest LOD.
+        private bool TryRigLods(RenderPrefab clone, RenderPrefab source, SubmeshTransform transform, BonePlan plan,
+            ISet<string> assets)
+        {
+            var lod = PrefabCloning.GetOwnedComponent<LodProperties>(clone, source);
+            if (lod == null || lod.m_LodMeshes == null)
+                return true;
+            var lods = new List<RenderPrefab>(lod.m_LodMeshes.Length);
+            foreach (var lodSource in lod.m_LodMeshes)
+            {
+                if (lodSource == null)
+                    continue;
+                if (!BonedPrefab.CanRig(lodSource))
+                    return false;
+                var rig = GetOrBuildRig(lodSource, transform, plan);
+                if (rig.Prefab == null)
+                    return false;
+                assets.UnionWith(rig.Assets);
+                lods.Add(rig.Prefab);
+            }
+            lod.m_LodMeshes = lods.ToArray();
+            return true;
+        }
+
         // Without deformed LODs the original shape pops back at a distance.
         private bool TryDeformLods(RenderPrefab clone, RenderPrefab source, SubmeshTransform transform,
-            IDeformation deformation, string deformKey, BonePlan bones, bool skipCoarsestLod, ISet<string> assets)
+            IDeformation deformation, string deformKey, bool skipCoarsestLod, ISet<string> assets)
         {
             var lod = PrefabCloning.GetOwnedComponent<LodProperties>(clone, source);
             if (lod == null || lod.m_LodMeshes == null)
@@ -219,7 +253,7 @@ namespace Unsquare.Integration.Prefabs
                 var lodSource = lod.m_LodMeshes[i];
                 if (lodSource == null || i == skipped)
                     continue;
-                var deformed = GetOrBuild(lodSource, transform, deformation, deformKey, bones, false, assets);
+                var deformed = GetOrBuild(lodSource, transform, deformation, deformKey, null, false, assets, out _);
                 if (deformed == null)
                     return false;
                 lods.Add(deformed);

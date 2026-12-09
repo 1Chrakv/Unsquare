@@ -9,8 +9,9 @@ using Unsquare.Core.Deformation;
 namespace Unsquare.Integration.Prefabs
 {
     /// <summary>
-    /// Bone setup of render prefab clones that draw a rig mesh: per piece k of P, bone k holds translation, rotation U
-    /// and scale Σ, its child bone P+k the rotation Vᵀ, so the pair applies U Σ Vᵀ + t (<see cref="AffinePose"/>).
+    /// Bone setup of the render prefab that draws a rig mesh: per piece k of P a bone k and its child P+k
+    /// (<see cref="BoneLayout"/>). One render prefab serves every shape of the rig; each building's bones carry its
+    /// shape (<see cref="Systems.BonePoseSystem"/>).
     /// </summary>
     internal static class BonedPrefab
     {
@@ -18,18 +19,16 @@ namespace Unsquare.Integration.Prefabs
         public static bool CanRig(RenderPrefab source) => !source.Has<ProceduralAnimationProperties>();
 
         /// <summary>
-        /// Identity bind poses keep the LOD caches that render prefabs share by mesh right for every shape (raycasts
-        /// read them); the shape lives in the default pose.
+        /// Identity bind and default poses: the rest shape is the rig itself, and the LOD caches that render prefabs
+        /// share by mesh stay right for every shape (raycasts read them).
         /// </summary>
-        public static void AddBones(RenderPrefab clone, AffinePose[] poses)
+        public static void AddBones(RenderPrefab clone, int pieces)
         {
-            int count = poses.Length;
-            var bones = new ProceduralAnimationProperties.BoneInfo[BoneLayout.BoneCount(count)];
-            for (int k = 0; k < count; k++)
+            var bones = new ProceduralAnimationProperties.BoneInfo[BoneLayout.BoneCount(pieces)];
+            for (int k = 0; k < pieces; k++)
             {
-                var pose = poses[k];
-                bones[k] = Bone($"UnsquareStretch{k}", pose.Translation, pose.U, pose.Scale, -1);
-                bones[count + k] = Bone($"UnsquareTurn{k}", float3.zero, pose.VTransposed, new float3(1f), k);
+                bones[k] = Bone($"UnsquareStretch{k}", -1);
+                bones[pieces + k] = Bone($"UnsquareTurn{k}", k);
             }
             var properties = clone.AddComponent<ProceduralAnimationProperties>();
             properties.m_Animations = Array.Empty<ProceduralAnimationProperties.AnimationInfo>();
@@ -51,13 +50,12 @@ namespace Unsquare.Integration.Prefabs
             return new Bounds3(bounds.Min, bounds.Max);
         }
 
-        private static ProceduralAnimationProperties.BoneInfo Bone(string name, float3 position, quaternion rotation,
-            float3 scale, int parent) => new()
+        private static ProceduralAnimationProperties.BoneInfo Bone(string name, int parent) => new()
         {
             name = name,
-            position = position,
-            rotation = rotation,
-            scale = scale,
+            position = float3.zero,
+            rotation = quaternion.identity,
+            scale = new float3(1f),
             bindPose = Matrix4x4.identity,
             parentId = parent,
             m_Type = BoneType.None,

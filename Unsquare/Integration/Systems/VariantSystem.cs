@@ -45,9 +45,12 @@ namespace Unsquare.Integration.Systems
         private readonly Dictionary<Entity, ObjectGeometryPrefab> _simDataPending = new();
         private readonly List<Entity> _readyPrefabs = new();
         private readonly Dictionary<Entity, ComponentType[]> _archetypeGaps = new();
+        // Variants drawn with bones, until their prefab is initialized; kept over loads (prefabs live all session).
+        private readonly Dictionary<Entity, (ObjectGeometryPrefab Prefab, VariantBones Bones)> _bonesPending = new();
         // Per variant name, for the session: prefabs live until the game quits, and so does how they draw.
         private readonly Dictionary<string, MeshRendering> _meshRendering = new(StringComparer.Ordinal);
         private readonly List<ComponentType> _addedTypes = new();
+        private BonePoseSystem _bonePoses;
         private readonly List<Entity> _extensions = new();
         private readonly List<Entity> _describedExtensions = new();
         private readonly Dictionary<BuildingExtensionPrefab, CageBox?> _extensionBoxes = new();
@@ -106,6 +109,7 @@ namespace Unsquare.Integration.Systems
         {
             base.OnCreate();
             _prefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            _bonePoses = World.GetOrCreateSystemManaged<BonePoseSystem>();
             _citySystem = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
             _resolver = new PrefabResolver(_prefabSystem);
             _store = new GeometryAssetStore();
@@ -518,7 +522,7 @@ namespace Unsquare.Integration.Systems
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
             if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false, _options,
-                    assets, out variant, out var rendering))
+                    assets, out variant, out var rendering, out var bones))
                 return false;
             _meshRendering[variantName] = rendering;
             _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
@@ -528,6 +532,8 @@ namespace Unsquare.Integration.Systems
             {
                 _simDataPending[variantEntity] = basePrefab;
                 _variantPrefabs.Add(variantEntity);
+                if (bones != null)
+                    _bonesPending[variantEntity] = (variant, bones);
             }
 
             // The manifest is frozen: only legacy entries complete their asset lists, so their assets stay claimed.
@@ -746,11 +752,15 @@ namespace Unsquare.Integration.Systems
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
             if (!_factory.TryCreate(extensionBase, variantName, box, buildingBox, extensionBase.m_Position, spec,
-                    !IsOverBuilding(extensionBase, buildingBox), _options, assets, out variant, out _))
+                    !IsOverBuilding(extensionBase, buildingBox), _options, assets, out variant, out _, out var bones))
                 return false;
             _localization.Register(variantName, extensionBase.name);
             if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
+            {
                 _simDataPending[variantEntity] = extensionBase;
+                if (bones != null)
+                    _bonesPending[variantEntity] = (variant, bones);
+            }
             if (origin == VariantOrigin.Legacy)
                 _legacy.Manifest.AddExtension(ManifestEntry.MakeKey(ownerBase.GetType().Name, ownerVariantName),
                     ManifestEntry.MakeKey(typeName, extensionBase.name), assets);
@@ -834,6 +844,19 @@ namespace Unsquare.Integration.Systems
             if (_addedTypes.Count > 0)
                 _archetypeGaps[variant] = _addedTypes.ToArray();
             UpgradeOwnership.Share(EntityManager, _prefabSystem, donor, variant);
+            if (_bonesPending.TryGetValue(variant, out var pending))
+            {
+                _bonesPending.Remove(variant);
+                try
+                {
+                    VariantBoneSetup.Apply(EntityManager, _prefabSystem, variant, pending.Prefab, pending.Bones,
+                        _bonePoses);
+                }
+                catch (Exception e)
+                {
+                    Mod.Log.Error(e, $"Setting up the bones of {pending.Prefab.name} failed; they stay at rest.");
+                }
+            }
             return completed;
         }
 

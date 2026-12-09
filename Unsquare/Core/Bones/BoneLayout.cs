@@ -38,5 +38,21 @@ namespace Unsquare.Core.Bones
             poses = result;
             return true;
         }
+
+        /// <summary>The bone values in layout order: parent k = (t, U, Σ), child P+k = Vᵀ.</summary>
+        public static BoneValue[] Values(AffinePose[] poses)
+        {
+            if (poses == null)
+                throw new ArgumentNullException(nameof(poses));
+            int count = poses.Length;
+            var values = new BoneValue[BoneCount(count)];
+            for (int k = 0; k < count; k++)
+            {
+                var pose = poses[k];
+                values[k] = new BoneValue(pose.Translation, pose.U, pose.Scale);
+                values[count + k] = new BoneValue(float3.zero, pose.VTransposed, new float3(1f));
+            }
+            return values;
+        }
     }
 }

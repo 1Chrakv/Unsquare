@@ -43,6 +43,8 @@ namespace Unsquare
             updateSystem.UpdateBefore<VariantSystem, PrefabInitializeSystem>(SystemUpdatePhase.PrefabUpdate);
             // After LotHeightSystem rewrote lot heights, before TerrainSystem draws them (ModificationEnd).
             updateSystem.UpdateAfter<LotLiftSystem, LotHeightSystem>(SystemUpdatePhase.Modification5);
+            // Right after the game refills building bones, before their histories are taken.
+            updateSystem.UpdateBefore<BonePoseSystem, Game.Rendering.InitializeBoneHistoriesSystem>(SystemUpdatePhase.Rendering);
             // Zone checks (the game's or a mod's) condemn through ModificationEndBarrier; undo it before simulation.
             updateSystem.UpdateAfter<CondemnGuardSystem, ModificationEndBarrier>(SystemUpdatePhase.ModificationEnd);
             // New extensions still carry Created here; their deformation is baked in the next prefab update.

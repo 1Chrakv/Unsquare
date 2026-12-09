@@ -29,5 +29,22 @@ namespace Unsquare.Tests.Bones
             var expected = transform.PointToLocal(math.transform(plan.Pieces[piece], building));
             Assert.That(math.distance(math.transform(poses[piece].ToMatrix(), local), expected), Is.LessThan(1e-3f));
         }
+
+        [Test]
+        public void Values_ParentTimesChildIsEachPiecesPose()
+        {
+            BonePlanner.TryPlan(BonePlannerTests.Trapezoid(6f), 0.05f, out var plan, out _);
+            BoneLayout.TryLocalPoses(plan, new SubmeshTransform(float3.zero, quaternion.identity), out var poses);
+            var values = BoneLayout.Values(poses);
+            Assert.That(values.Length, Is.EqualTo(BoneLayout.BoneCount(poses.Length)));
+
+            var p = new float3(2f, 5f, 4f);
+            for (int k = 0; k < poses.Length; k++)
+            {
+                var chain = math.mul(values[k].ToMatrix(), values[poses.Length + k].ToMatrix());
+                Assert.That(math.distance(math.transform(chain, p), math.transform(poses[k].ToMatrix(), p)),
+                    Is.LessThan(1e-3f), $"piece {k}");
+            }
+        }
     }
 }
