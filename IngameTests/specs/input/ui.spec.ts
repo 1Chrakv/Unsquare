@@ -6,7 +6,7 @@ import { press, useInputCity } from "../../src/input.js";
 import { LogWatch } from "../../src/log.js";
 import { pack } from "../../src/review.js";
 import { target } from "../../src/setup.js";
-import { button, centre, clickButton, evaluate, iconCount, toolWindow, type Rect } from "../../src/ui.js";
+import { button, centre, clickButton, evaluate, iconCount, toolWindow, waitForUi, type Rect } from "../../src/ui.js";
 import { lookAt, shot } from "../../src/view.js";
 
 /** Screen y of the highest top corner and x of the roof centre of the target. */
@@ -289,6 +289,43 @@ describe("UI – the tool window and the mode button", () => {
       pack: "toolwindow",
       shots,
       focus: "Each shot shows the Unsquare button once, highlighted, at the named place (top left, top right, bottom toolbar).",
+    });
+  });
+
+  it("UI-012 the mod menu position puts the button in the game's mod panel; pressing it toggles the mode and closes the panel", async () => {
+    const saved = (await bridge.settings()).ButtonPosition;
+    const shots: Record<string, string> = {};
+    const visible = (icon: string) => async () => {
+      const found = await button(icon);
+      return found?.visible ? found : null;
+    };
+    try {
+      await bridge.setSettings({ ButtonPosition: "ModMenu" });
+      await bridge.frames(5);
+      // The game's own mod menu button (bottom right) shows once anything is appended to its panel.
+      await waitForUi(visible("ParadoxMods"), "the game's mod menu button");
+      expect(await iconCount("unsquare-mode"), "nowhere else while the panel is closed").toBe(0);
+      shots.closed = await shot("UI-012-closed", { maxPx: 1600 });
+      await clickButton("ParadoxMods");
+      const inPanel = await waitForUi(visible("unsquare-mode"), "the Unsquare button in the mod panel");
+      expect(await iconCount("unsquare-mode"), "shown once").toBe(1);
+      const before = (await session()).mode;
+      expect(inPanel.active, "highlighted while on").toBe(before);
+      shots.panel = await shot("UI-012-panel", { maxPx: 1600 });
+      await clickButton("unsquare-mode");
+      expect((await session()).mode, "the button toggles").toBe(!before);
+      await waitForUi(async () => (await iconCount("unsquare-mode")) === 0, "the mod panel to close");
+      shots.toggled = await shot("UI-012-toggled", { maxPx: 1600 });
+    } finally {
+      await bridge.setSettings({ ButtonPosition: saved });
+      if (!(await session()).mode) await bridge.mode(true);
+    }
+    await pack("UI-012", {
+      pack: "toolwindow",
+      shots,
+      focus:
+        "First shot: no Unsquare button anywhere, the game's Paradox Mods button bottom right. Second: the mod panel " +
+        "open with the Unsquare button in it, highlighted. Third: the panel closed after pressing it.",
     });
   });
 });

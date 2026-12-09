@@ -360,6 +360,7 @@ features add requirements and tests in the same change.
 | UI-009 | Switching the align section to height turns the side buttons into level buttons (log `Levelling …`) and dims the align mode toggle; switching back aligns again | 181 | suite+review:toolwindow |
 | UI-010 | The window's undo and redo buttons work and are disabled when there is nothing to undo or redo | 182 | suite+review:toolwindow |
 | UI-011 | The button position option moves the Unsquare button at once (top left, top right, bottom toolbar); it is never shown twice, highlights while the mode is on and toggles it everywhere | 183 | suite+review:toolwindow |
+| UI-012 | The mod menu position puts the Unsquare button in the game's mod panel (Paradox Mods button, bottom right) and nowhere else; pressing it toggles the mode and closes the panel | – | suite+review:toolwindow |
 
 ## FLEXIT – FlexIt import (`specs/flexit.spec.ts`)
 
