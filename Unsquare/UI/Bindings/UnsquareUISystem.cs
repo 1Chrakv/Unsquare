@@ -2,6 +2,7 @@ using System;
 using Colossal.UI.Binding;
 using Game.UI;
 using Unity.Mathematics;
+using Unsquare.Core.Bones;
 using Unsquare.Api;
 using Unsquare.Core.Cage;
 using Unsquare.Core.Editing;
@@ -81,6 +82,13 @@ namespace Unsquare.UI.Bindings
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "canSelectGroundFitMode",
                 () => _editor.Session.EditMode != CageTarget.Building));
             AddBinding(new TriggerBinding(Group, "toggleTerrainLift", () => _editor.Session.ToggleTerrainLift()));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "forceBake",
+                () => _editor.Session.TryGetCage(out var cage) && cage.ForceBake));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "canForceBake",
+                () => _editor.Session.TryGetCage(out var cage) && cage.BuildingDeformed));
+            AddUpdateBinding(new GetterValueBinding<string>(Group, "meshRendering",
+                () => _editor.Session.TryGetCage(out var cage) ? cage.Rendering.ToString() : nameof(MeshRendering.Plain)));
+            AddBinding(new TriggerBinding(Group, "toggleForceBake", () => _editor.Session.ToggleForceBake()));
             AddBinding(new TriggerBinding(Group, "fitToGround", () => _editor.Session.FitToGround()));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "groundFitMode",
                 () => _editor.Session.GroundFitMode.ToString()));

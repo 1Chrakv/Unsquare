@@ -70,6 +70,8 @@ namespace Unsquare.Automation
                 ["split"] = cage.IsSplit,
                 ["blendMode"] = cage.BlendMode.ToString(),
                 ["terrainLift"] = cage.TerrainLift,
+                ["forceBake"] = cage.ForceBake,
+                ["meshRendering"] = cage.Rendering.ToString(),
                 ["offGround"] = cage.IsOffGround,
                 ["exceedsLot"] = cage.ExceedsLot,
                 ["hasGhost"] = cage.HasGhost,

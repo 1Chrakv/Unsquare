@@ -52,6 +52,7 @@ namespace Unsquare.Automation.Commands
                 return CommandRun.Done();
             });
             routes.Add("POST session/terrain", InModeEdit(_ => Session.ToggleTerrainLift()));
+            routes.Add("POST session/forceBake", InModeEdit(_ => Session.ToggleForceBake()));
             routes.Add("POST session/fit", InModeEdit(_ => Session.FitToGround()));
             routes.Add("POST session/fitMode", InMode(args => Session.SetGroundFitMode(args.Enum<GroundFitMode>("mode"))));
             routes.Add("POST session/align", InModeEdit(args => Session.AlignToNeighbour(args.Enum<AlignSide>("side"))));

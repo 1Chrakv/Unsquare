@@ -13,6 +13,7 @@ using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unsquare.Core.Bones;
 using Unsquare.Core.Cage;
 using Unsquare.Core.Deformation;
 using Unsquare.Core.Naming;
@@ -44,6 +45,8 @@ namespace Unsquare.Integration.Systems
         private readonly Dictionary<Entity, ObjectGeometryPrefab> _simDataPending = new();
         private readonly List<Entity> _readyPrefabs = new();
         private readonly Dictionary<Entity, ComponentType[]> _archetypeGaps = new();
+        // Per variant name, for the session: prefabs live until the game quits, and so does how they draw.
+        private readonly Dictionary<string, MeshRendering> _meshRendering = new(StringComparer.Ordinal);
         private readonly List<ComponentType> _addedTypes = new();
         private readonly List<Entity> _extensions = new();
         private readonly List<Entity> _describedExtensions = new();
@@ -360,18 +363,20 @@ namespace Unsquare.Integration.Systems
                 !_resolver.TryGetPrefab(EntityManager, building, out var current) ||
                 !TryResolveBase(building, current, out var basePrefab, out var applied))
                 return false;
-            return TryDescribe(building, basePrefab, applied, out description);
+            var rendering = applied.IsIdentity ? MeshRendering.Plain
+                : _meshRendering.TryGetValue(current.name, out var known) ? known : MeshRendering.Baked;
+            return TryDescribe(building, basePrefab, applied, rendering, out description);
         }
 
         private bool TryDescribe(Entity building, ObjectGeometryPrefab basePrefab, DeformSpec applied,
-            out BuildingDescription description)
+            MeshRendering rendering, out BuildingDescription description)
         {
             description = default;
             if (!TryGetBoxes(basePrefab, out var lotBox, out var buildingBox))
                 return false;
             DescribeExtensions(building, buildingBox, out float extensionsTop, out var buildingEditBox);
             description = new BuildingDescription(basePrefab, lotBox, ExtendedCage.RaiseTop(lotBox, extensionsTop),
-                buildingBox, buildingEditBox, !buildingBox.Equals(lotBox), applied);
+                buildingBox, buildingEditBox, !buildingBox.Equals(lotBox), applied, rendering);
             return true;
         }
 
@@ -401,7 +406,7 @@ namespace Unsquare.Integration.Systems
         {
             description = default;
             return _foreign.TryGetPreview(building, out var basePrefab, out var spec) &&
-                   TryDescribe(building, basePrefab, spec, out description);
+                   TryDescribe(building, basePrefab, spec, MeshRendering.Plain, out description);
         }
 
         // Over the on-lot extensions the owner's cage deforms (PlanExtensionTargets), in building space: the top of
@@ -513,8 +518,9 @@ namespace Unsquare.Integration.Systems
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
             if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false, _options,
-                    assets, out variant))
+                    assets, out variant, out var rendering))
                 return false;
+            _meshRendering[variantName] = rendering;
             _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
             _localization.Register(variantName, basePrefab.name);
             // Restored variants are never swapped to, so the copy cannot wait for TrySwap.
@@ -740,7 +746,7 @@ namespace Unsquare.Integration.Systems
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
             if (!_factory.TryCreate(extensionBase, variantName, box, buildingBox, extensionBase.m_Position, spec,
-                    !IsOverBuilding(extensionBase, buildingBox), _options, assets, out variant))
+                    !IsOverBuilding(extensionBase, buildingBox), _options, assets, out variant, out _))
                 return false;
             _localization.Register(variantName, extensionBase.name);
             if (_prefabSystem.TryGetEntity(variant, out var variantEntity))

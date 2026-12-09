@@ -42,9 +42,10 @@ namespace Unsquare.Integration.Prefabs
         /// <param name="options">Attachments, the coarse LOD twist limit and whether bones may bend the meshes.</param>
         public bool TryCreate(ObjectGeometryPrefab basePrefab, string variantName, CageBox box,
             CageBox buildingBox, float3 frameOrigin, DeformSpec spec, bool meshesFollowLot, PipelineOptions options,
-            ISet<string> usedAssets, out ObjectGeometryPrefab variant)
+            ISet<string> usedAssets, out ObjectGeometryPrefab variant, out MeshRendering rendering)
         {
             variant = null;
+            rendering = MeshRendering.Plain;
             var attachments = options.Attachments;
             var split = SplitDeformations.Create(box, buildingBox, spec);
             IDeformation building = meshesFollowLot ? split.Lot : split.Building;
@@ -82,6 +83,7 @@ namespace Unsquare.Integration.Prefabs
                 if (!TryDeformMeshes(basePrefab, building, DeformKey.Create(box, meshOffsets), bones, skipCoarsestLod,
                         usedAssets, out meshes))
                     return false;
+                rendering = bones != null ? MeshRendering.Bones : MeshRendering.Baked;
             }
 
             ObjectGeometryPrefab clone = null;

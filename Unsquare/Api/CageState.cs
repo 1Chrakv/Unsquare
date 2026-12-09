@@ -1,5 +1,6 @@
 using Unity.Entities;
 using Unity.Mathematics;
+using Unsquare.Core.Bones;
 using Unsquare.Core.Cage;
 
 namespace Unsquare.Api
@@ -13,8 +14,10 @@ namespace Unsquare.Api
     {
         public CageState(Entity building, CageTarget target, CageBox box, CageOffsets appliedOffsets,
             CageOffsets targetOffsets, DeformSpec appliedSpec, DeformSpec targetSpec, DeformStatus status,
-            CageBox lotBox, CageBox ghostBox, CageOffsets ghostOffsets, bool hasOwnBuildingBox, bool isOffGround)
+            CageBox lotBox, CageBox ghostBox, CageOffsets ghostOffsets, bool hasOwnBuildingBox, bool isOffGround,
+            MeshRendering rendering)
         {
+            Rendering = rendering;
             Building = building;
             Target = target;
             Box = box;
@@ -78,6 +81,15 @@ namespace Unsquare.Api
 
         /// <summary>Whether the target's lot terrain follows the lot cage (the default for deformed lots).</summary>
         public bool TerrainLift => LotDeformed && !TargetSpec.FlatTerrain;
+
+        /// <summary>Whether the building's meshes are always baked, even where bones could bend them.</summary>
+        public bool ForceBake => TargetSpec.ForceBake && !TargetSpec.BuildingOffsets.IsIdentity;
+
+        /// <summary>Whether the building's own meshes are deformed (always baking needs that).</summary>
+        public bool BuildingDeformed => !TargetSpec.BuildingOffsets.IsIdentity;
+
+        /// <summary>How the applied shape draws the meshes; follows the applied, not the requested, shape.</summary>
+        public MeshRendering Rendering { get; }
 
         /// <summary>The target's lot ground outline leaves the original lot (allowed, but may overlap neighbours).</summary>
         public bool ExceedsLot => LotBounds.ExceedsLot(LotBox, TargetSpec.LotOffsets);

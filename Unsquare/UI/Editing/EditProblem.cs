@@ -16,6 +16,7 @@ namespace Unsquare.UI.Editing
         TerrainUnavailable,
         AlreadyLinked,
         LotUndeformed,
+        BuildingUndeformed,
 
         /// <summary>Terrain lift belongs to the lot and does nothing in Building mode.</summary>
         TerrainOfLot,

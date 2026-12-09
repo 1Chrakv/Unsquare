@@ -27,5 +27,8 @@ namespace Unsquare.Api
 
         /// <summary>The lot is not deformed, so its terrain has nothing to follow.</summary>
         LotUndeformed,
+
+        /// <summary>The building's meshes are not deformed, so there is nothing to bake.</summary>
+        BuildingUndeformed,
     }
 }

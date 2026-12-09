@@ -424,6 +424,20 @@ namespace Unsquare.UI.Editing
             return RecordOneShot($"Terrain lift {(lift ? "on" : "off")}", result);
         }
 
+        /// <summary>
+        /// Switches whether the target's meshes are always baked instead of bent by bones; undoable like a cage edit.
+        /// Works in every edit mode: it belongs to the building, not to a cage.
+        /// </summary>
+        public DeformRequestResult ToggleForceBake()
+        {
+            if (!TryGetCage(out var state))
+                return Record("Always bake", DeformRequestResult.NotDeformable);
+            bool forceBake = !state.ForceBake;
+            var result = _service.SetForceBake(Target, forceBake);
+            RememberEdit(state.TargetSpec, result);
+            return RecordOneShot($"Always bake {(forceBake ? "on" : "off")}", result);
+        }
+
         /// <summary>Aligns one of the target's lot faces to its nearest neighbour (<see cref="AlignMode"/>).</summary>
         public DeformRequestResult AlignToNeighbour(AlignSide side)
         {
@@ -653,6 +667,7 @@ namespace Unsquare.UI.Editing
             DeformRequestResult.TerrainUnavailable => EditProblem.TerrainUnavailable,
             DeformRequestResult.AlreadyLinked => EditProblem.AlreadyLinked,
             DeformRequestResult.LotUndeformed => EditProblem.LotUndeformed,
+            DeformRequestResult.BuildingUndeformed => EditProblem.BuildingUndeformed,
             _ => EditProblem.NotDeformable,
         };
 

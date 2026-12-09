@@ -91,7 +91,8 @@ namespace Unsquare.Api
             return new CageState(building, target, BoxOf(description, target),
                 View(building, description, target, applied), View(building, description, target, requested),
                 applied, requested, status, description.LotBox, ghostBox, ghost, description.HasOwnBuildingBox,
-                BuildingSeat.IsOffGround(description.LotBox, description.BuildingBox, requested));
+                BuildingSeat.IsOffGround(description.LotBox, description.BuildingBox, requested),
+                description.Rendering);
         }
 
         // Flat or meshless lots (parks) have no building of their own: their only cage is the lot's.
@@ -201,6 +202,15 @@ namespace Unsquare.Api
             if (spec.LotOffsets.IsIdentity)
                 return DeformRequestResult.LotUndeformed;
             return Request(building, description, spec.WithFlatTerrain(!lift));
+        }
+
+        public DeformRequestResult SetForceBake(Entity building, bool forceBake)
+        {
+            if (!TryDescribeTarget(building, out var description, out var spec))
+                return DeformRequestResult.NotDeformable;
+            if (spec.BuildingOffsets.IsIdentity)
+                return DeformRequestResult.BuildingUndeformed;
+            return Request(building, description, spec.WithForceBake(forceBake));
         }
 
         public bool TryFitToGround(Entity building, CageTarget target, GroundFitMode mode,

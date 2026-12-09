@@ -19,6 +19,8 @@ import blendNoneIcon from "images/blend-none.svg";
 import cornerIcon from "images/pick-corner.svg";
 // Each link icon points at the cage that leads: the building follows the lot, the lot follows the building.
 import linkToBuildingIcon from "images/link-to-building.svg";
+import modelBakeIcon from "images/model-bake.svg";
+import modelBonesIcon from "images/model-bones.svg";
 import linkToLotIcon from "images/link-to-lot.svg";
 import modeBothIcon from "images/mode-both.svg";
 import modeBuildingIcon from "images/mode-building.svg";
@@ -64,6 +66,10 @@ const hasHandle$ = bindValue<boolean>(group, "hasHandle", false);
 const gizmoMode$ = bindValue<string>(group, "gizmoMode", "Move");
 const terrainLift$ = bindValue<boolean>(group, "terrainLift", false);
 const canLiftTerrain$ = bindValue<boolean>(group, "canLiftTerrain", false);
+const forceBake$ = bindValue<boolean>(group, "forceBake", false);
+const canForceBake$ = bindValue<boolean>(group, "canForceBake", false);
+// How the applied shape draws the model: a C# MeshRendering name.
+const meshRendering$ = bindValue<string>(group, "meshRendering", "Plain");
 const alignMode$ = bindValue<string>(group, "alignMode", "Angle");
 const groundFitMode$ = bindValue<string>(group, "groundFitMode", "BackOnly");
 const canUndo$ = bindValue<boolean>(group, "canUndo", false);
@@ -129,6 +135,18 @@ const terrainModes: ToggleEntry[] = [
     { value: "Flat", icon: terrainFlatIcon, fallback: "Keep a flat pad under the building (Alt+T)" },
 ];
 
+// Bake is the C# force-bake flag on; the toggle switches it with the toggleForceBake trigger.
+const modelModes: ToggleEntry[] = [
+    { value: "Bones", icon: modelBonesIcon, fallback: "Bend the model with bones where the shape allows" },
+    { value: "Bake", icon: modelBakeIcon, fallback: "Always bake new geometry for this building" },
+];
+
+const renderingFallbacks: Record<string, string> = {
+    Plain: "Model: original",
+    Baked: "Model: baked geometry",
+    Bones: "Model: bent with bones",
+};
+
 // Values are the C# GroundFitMode names.
 const groundFitModes: ToggleEntry[] = [
     { value: "BackOnly", icon: groundFitBackIcon, fallback: "Fit mode: back only, street side at road level (Alt+F)" },
@@ -187,6 +205,9 @@ const ToolWindow = () => {
     const gizmoMode = useValue(gizmoMode$);
     const terrainLift = useValue(terrainLift$);
     const canLiftTerrain = useValue(canLiftTerrain$);
+    const forceBake = useValue(forceBake$);
+    const canForceBake = useValue(canForceBake$);
+    const meshRendering = useValue(meshRendering$);
     const alignMode = useValue(alignMode$);
     const groundFitMode = useValue(groundFitMode$);
     const editMode = useValue(editMode$);
@@ -210,6 +231,11 @@ const ToolWindow = () => {
             tooltip: translate("Unsquare.ToolWindow.TerrainOfLot", terrainOfLot) ?? terrainOfLot,
         }))
         : toOptions(terrainModes, "Unsquare.ToolWindow.Terrain", translate);
+    const renderingFallback = renderingFallbacks[meshRendering] ?? renderingFallbacks.Plain;
+    const renderingText = translate(`Unsquare.ToolWindow.Rendering.${meshRendering}`, renderingFallback)
+        ?? renderingFallback;
+    const modelOptions = toOptions(modelModes, "Unsquare.ToolWindow.Model", translate)
+        .map(option => ({ ...option, tooltip: `${option.tooltip}. ${renderingText}` }));
     const levelling = alignKind === "Height";
     const sideButtons = levelling ? groundSides : alignSides;
     return (
@@ -228,6 +254,13 @@ const ToolWindow = () => {
                             options={toOptions(blendModes, "Unsquare.ToolWindow.BlendMode", translate)}
                             value={blendMode}
                             onSelect={mode => trigger(group, "selectBlendMode", mode)}
+                        />
+                        <div className={styles.spacer} />
+                        <SegmentedToggle
+                            options={modelOptions}
+                            value={forceBake ? "Bake" : "Bones"}
+                            disabled={!canForceBake}
+                            onSelect={() => trigger(group, "toggleForceBake")}
                         />
                     </>}
                     buttons={<ButtonGroup>
