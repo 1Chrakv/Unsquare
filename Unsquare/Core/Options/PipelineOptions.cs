@@ -5,18 +5,19 @@ namespace Unsquare.Core.Options
 {
     /// <summary>
     /// Tunable settings of the variant pipeline: cage limits, attachments, rebake delay, geometry cache size, source
-    /// mesh budget, lot sync tolerances and level-ups. Immutable; the UI builds a new instance from the options page.
+    /// mesh budget, lot sync tolerances, level-ups and bones. Immutable; the UI builds a new instance from the options
+    /// page.
     /// </summary>
     public sealed class PipelineOptions
     {
         public static readonly PipelineOptions Default = new(CageLimits.Default, AttachmentOptions.Default, 0.2, 2f, 1f,
-            1f, true, 1_000_000);
+            1f, true, 1_000_000, true, 0.05f);
 
         private const long BytesPerGigabyte = 1024L * 1024 * 1024;
 
         public PipelineOptions(CageLimits limits, AttachmentOptions attachments, double rebakeDelaySeconds,
             float geometryCacheGigabytes, float areaMatchMeters, float coarseLodTwistMeters, bool keepOnLevelUp,
-            long sourceMeshBudgetVertices)
+            long sourceMeshBudgetVertices, bool bendWithBones, float boneToleranceMeters)
         {
             if (!(rebakeDelaySeconds >= 0))
                 throw new ArgumentException("Rebake delay must not be negative.", nameof(rebakeDelaySeconds));
@@ -28,6 +29,8 @@ namespace Unsquare.Core.Options
                 throw new ArgumentException("Coarse LOD twist must not be negative.", nameof(coarseLodTwistMeters));
             if (sourceMeshBudgetVertices <= 0)
                 throw new ArgumentException("Source mesh budget must be positive.", nameof(sourceMeshBudgetVertices));
+            if (!(boneToleranceMeters > 0f))
+                throw new ArgumentException("Bone tolerance must be positive.", nameof(boneToleranceMeters));
             Limits = limits ?? throw new ArgumentNullException(nameof(limits));
             Attachments = attachments ?? throw new ArgumentNullException(nameof(attachments));
             RebakeDelaySeconds = rebakeDelaySeconds;
@@ -36,6 +39,8 @@ namespace Unsquare.Core.Options
             CoarseLodTwistMeters = coarseLodTwistMeters;
             KeepOnLevelUp = keepOnLevelUp;
             SourceMeshBudgetVertices = sourceMeshBudgetVertices;
+            BendWithBones = bendWithBones;
+            BoneToleranceMeters = boneToleranceMeters;
         }
 
         public CageLimits Limits { get; }
@@ -65,10 +70,20 @@ namespace Unsquare.Core.Options
         /// <remarks>Not a setting: it spares repeated edits a reload while bounding memory over many buildings.</remarks>
         public long SourceMeshBudgetVertices { get; }
 
+        /// <summary>
+        /// Whether shapes that bones can follow render the base mesh with bones instead of baking new geometry.
+        /// Read when a variant is created: existing variants keep how they render until the next load.
+        /// </summary>
+        public bool BendWithBones { get; }
+
+        /// <summary>Largest distance between the bone pieces and the exact deformation for a shape to use bones.</summary>
+        public float BoneToleranceMeters { get; }
+
         public override string ToString() =>
             $"limits [{Limits}], attachments [{Attachments}], rebake {RebakeDelaySeconds} s, " +
             $"geometry cache {GeometryCacheGigabytes} GB, match areas {AreaMatchMeters} m, " +
             $"coarse LOD twist {CoarseLodTwistMeters} m, keep on level-up {KeepOnLevelUp}, " +
-            $"source meshes {SourceMeshBudgetVertices} vertices";
+            $"source meshes {SourceMeshBudgetVertices} vertices, bones {BendWithBones} " +
+            $"(tolerance {BoneToleranceMeters} m)";
     }
 }

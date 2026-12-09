@@ -23,27 +23,31 @@ namespace Unsquare.Tests.Options
             Assert.That(options.CoarseLodTwistMeters, Is.EqualTo(1f));
             Assert.That(options.KeepOnLevelUp, Is.True);
             Assert.That(options.SourceMeshBudgetVertices, Is.EqualTo(1_000_000));
+            Assert.That(options.BendWithBones, Is.True);
+            Assert.That(options.BoneToleranceMeters, Is.EqualTo(0.05f));
         }
 
-        [TestCase(-0.1, 2f, 1f, 1f, 1000L)]
-        [TestCase(0.4, 0f, 1f, 1f, 1000L)]
-        [TestCase(0.4, float.NaN, 1f, 1f, 1000L)]
-        [TestCase(0.4, 2f, 0f, 1f, 1000L)]
-        [TestCase(0.4, 2f, 1f, -0.1f, 1000L)]
-        [TestCase(0.4, 2f, 1f, 1f, 0L)]
+        [TestCase(-0.1, 2f, 1f, 1f, 1000L, 0.05f)]
+        [TestCase(0.4, 0f, 1f, 1f, 1000L, 0.05f)]
+        [TestCase(0.4, float.NaN, 1f, 1f, 1000L, 0.05f)]
+        [TestCase(0.4, 2f, 0f, 1f, 1000L, 0.05f)]
+        [TestCase(0.4, 2f, 1f, -0.1f, 1000L, 0.05f)]
+        [TestCase(0.4, 2f, 1f, 1f, 0L, 0.05f)]
+        [TestCase(0.4, 2f, 1f, 1f, 1000L, 0f)]
+        [TestCase(0.4, 2f, 1f, 1f, 1000L, float.NaN)]
         public void Constructor_InvalidValues_Throw(double delay, float cacheGigabytes, float areaMatch, float lodTwist,
-            long sourceVertices)
+            long sourceVertices, float boneTolerance)
         {
             Assert.That(() => new PipelineOptions(CageLimits.Default, AttachmentOptions.Default, delay, cacheGigabytes,
-                areaMatch, lodTwist, true, sourceVertices), Throws.ArgumentException);
+                areaMatch, lodTwist, true, sourceVertices, true, boneTolerance), Throws.ArgumentException);
         }
 
         [Test]
         public void Constructor_NullParts_Throw()
         {
-            Assert.That(() => new PipelineOptions(null, AttachmentOptions.Default, 0.4, 2f, 1f, 1f, true, 1000),
+            Assert.That(() => new PipelineOptions(null, AttachmentOptions.Default, 0.4, 2f, 1f, 1f, true, 1000, true, 0.05f),
                 Throws.InstanceOf<ArgumentNullException>());
-            Assert.That(() => new PipelineOptions(CageLimits.Default, null, 0.4, 2f, 1f, 1f, true, 1000),
+            Assert.That(() => new PipelineOptions(CageLimits.Default, null, 0.4, 2f, 1f, 1f, true, 1000, true, 0.05f),
                 Throws.InstanceOf<ArgumentNullException>());
         }
     }

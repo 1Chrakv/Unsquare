@@ -155,6 +155,13 @@ namespace Unsquare.UI.Input
         [SettingsUISlider(min = 0.5f, max = 20f, step = 0.5f, unit = Unit.kFloatSingleFraction)]
         public float GeometryCacheGigabytes { get; set; }
 
+        [SettingsUISection(SettingsTab, PerformanceGroup)]
+        public bool BendWithBones { get; set; }
+
+        [SettingsUISection(SettingsTab, PerformanceGroup)]
+        [SettingsUISlider(min = 0.01f, max = 0.25f, step = 0.01f, unit = Unit.kFloatTwoFractions)]
+        public float BoneTolerance { get; set; }
+
         /// <summary>Hides the popups that ask to convert old saves; the one offering to restore archived shapes stays.</summary>
         [SettingsUISection(SettingsTab, OldSavesGroup)]
         public bool HideLegacySavesPrompt { get; set; }
@@ -243,7 +250,8 @@ namespace Unsquare.UI.Input
                 Clamped(GeometryCacheGigabytes, nameof(GeometryCacheGigabytes)),
                 Clamped(AreaMatchDistance, nameof(AreaMatchDistance)),
                 Clamped(CoarseLodTwist, nameof(CoarseLodTwist)), KeepOnLevelUp,
-                PipelineOptions.Default.SourceMeshBudgetVertices);
+                PipelineOptions.Default.SourceMeshBudgetVertices, BendWithBones,
+                Clamped(BoneTolerance, nameof(BoneTolerance)));
         }
 
         public CageEditOptions ToEditOptions() => new(Clamped(SmallStep, nameof(SmallStep)),
@@ -295,6 +303,8 @@ namespace Unsquare.UI.Input
             RebakeDelay = (float)pipeline.RebakeDelaySeconds;
             CoarseLodTwist = pipeline.CoarseLodTwistMeters;
             GeometryCacheGigabytes = pipeline.GeometryCacheGigabytes;
+            BendWithBones = pipeline.BendWithBones;
+            BoneTolerance = pipeline.BoneToleranceMeters;
 
             var style = CageOverlayStyle.Default;
             LineRadius = style.LineRadius;

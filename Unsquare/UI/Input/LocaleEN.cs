@@ -272,6 +272,13 @@ namespace Unsquare.UI.Input
             Option(entries, nameof(UnsquareSettings.GeometryCacheGigabytes), "Geometry cache size (GB)",
                 "At startup, deletes the least recently used deformed geometry beyond this size; it is rebuilt when " +
                 "needed. Geometry that saves from before version 1.2 still need is kept and doesn't count.");
+            Option(entries, nameof(UnsquareSettings.BendWithBones), "Bend with bones",
+                "Shapes that bones can follow (stretches, whole-building leans and changes to the ground plan) draw the " +
+                "original model bent by bones instead of new geometry: less memory and disk space, and faster to " +
+                "apply. Other shapes, and buildings set to always bake, still get new geometry." + NewDeformations);
+            Option(entries, nameof(UnsquareSettings.BoneTolerance), "Bone accuracy (m)",
+                "How far bones may stray from the exact shape before a building gets new geometry instead. Higher: " +
+                "more buildings on bones, slightly less exact shapes." + NewDeformations);
             Option(entries, nameof(UnsquareSettings.HideLegacySavesPrompt), "Hide the old-saves reminders",
                 "Don't show the popups asking to convert old saves (from before version 1.2): when one is loaded, " +
                 "and when a converted save is loaded while old saves still slow down every start. A save whose " +
