@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Colossal.IO.AssetDatabase;
 using Colossal.Mathematics;
 using Game.Prefabs;
+using Unsquare.Core.Bones;
 using Unsquare.Core.Deformation;
 using Unsquare.Core.Naming;
 using Unsquare.Core.Persistence;
@@ -13,12 +14,14 @@ using Object = UnityEngine.Object;
 namespace Unsquare.Integration.Prefabs
 {
     /// <summary>
-    /// Produces deformed clones of render prefabs (incl. LODs) backed by baked GeometryAssets.
-    /// Results are cached per asset name; failures are cached too so they are not retried every frame.
+    /// Produces deformed clones of render prefabs (incl. LODs): bent by bones on a shared rig asset when a bone plan
+    /// is given, otherwise backed by baked GeometryAssets. Results are cached per clone name; failures are cached too
+    /// so they are not retried every frame.
     /// </summary>
     internal sealed class RenderVariantBuilder
     {
         private const string SkippedLodSuffix = "-fine";
+        private const string BonesSuffix = "-b";
 
         private readonly GeometryAssetStore _store;
         private readonly SourceMeshCache _sources;
@@ -37,39 +40,51 @@ namespace Unsquare.Integration.Prefabs
         public int CreatedAssetCount { get; private set; }
 
         /// <summary>Returns the deformed clone or null; adds every asset name it relies on to <paramref name="usedAssets"/>.</summary>
+        /// <param name="bones">The variant's bone plan (one for the mesh and all its LODs), or null to bake.</param>
         /// <param name="skipCoarsestLod">Leaves out the coarsest LOD, whose large triangles can't follow a twist.</param>
         public RenderPrefab GetOrBuild(RenderPrefab source, in SubmeshTransform transform, IDeformation deformation,
-            string deformKey, bool skipCoarsestLod, ISet<string> usedAssets)
+            string deformKey, BonePlan bones, bool skipCoarsestLod, ISet<string> usedAssets)
         {
             var hash = AssetNaming.Hash(source.name, DeformKey.ForSubmesh(deformKey, transform));
             string assetName = AssetNaming.AssetName(hash);
             // Both LOD sets may exist in one session (threshold changed), so they need distinct prefab names.
             string cloneName = skipCoarsestLod ? assetName + SkippedLodSuffix : assetName;
-#if UNSQUARE_AUTOMATION
-            // Every LOD plans the same grid from the same cage, so they share the main mesh's bone layout.
-            BoneGrid grid = null;
-            string plan = null;
-            if (BoneSpike.Enabled && BoneSpike.CanRig(source) && BoneGrid.TryPlan(deformation, out grid, out plan))
-                cloneName += BoneSpike.CloneSuffix;
-            else if (plan != null && !_cache.ContainsKey(cloneName))
-                Mod.Log.Info($"Bone spike: baking {cloneName}, no grid within {BoneGrid.Tolerance} m ({plan}).");
-#endif
-            if (!_cache.TryGetValue(cloneName, out var built))
+            if (bones != null && BonedPrefab.CanRig(source))
             {
-#if UNSQUARE_AUTOMATION
-                if (grid != null)
-                    built = TryBuildBoned(source, transform, deformation, deformKey, skipCoarsestLod, cloneName,
-                        grid, plan);
-                else
-#endif
-                built = TryBuild(source, transform, deformation, deformKey, skipCoarsestLod, hash, assetName,
-                    cloneName);
-                _cache[cloneName] = built;
+                // A shape may be on bones and baked in one session (option changed), so they need distinct names.
+                string bonedName = cloneName + BonesSuffix + (int)bones.Tier;
+                if (!_cache.TryGetValue(bonedName, out var boned))
+                {
+                    boned = TryBuildBoned(source, transform, deformation, deformKey, bones, bonedName);
+                    if (boned.Prefab == null)
+                        boned = GetOrBuildBaked(source, transform, deformation, deformKey, skipCoarsestLod, hash,
+                            assetName, cloneName);
+                    _cache[bonedName] = boned;
+                }
+                return Use(boned, usedAssets);
             }
+            return Use(GetOrBuildBaked(source, transform, deformation, deformKey, skipCoarsestLod, hash, assetName,
+                cloneName), usedAssets);
+        }
+
+        private static RenderPrefab Use(Built built, ISet<string> usedAssets)
+        {
             if (built.Prefab == null)
                 return null;
             usedAssets.UnionWith(built.Assets);
             return built.Prefab;
+        }
+
+        private Built GetOrBuildBaked(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
+            string deformKey, bool skipCoarsestLod, StableHash hash, string assetName, string cloneName)
+        {
+            if (!_cache.TryGetValue(cloneName, out var built))
+            {
+                built = TryBuild(source, transform, deformation, deformKey, skipCoarsestLod, hash, assetName,
+                    cloneName);
+                _cache[cloneName] = built;
+            }
+            return built;
         }
 
         /// <summary>Forgets cached results, e.g. after assets were deleted.</summary>
@@ -88,7 +103,7 @@ namespace Unsquare.Integration.Prefabs
                 clone.geometryAsset = asset;
                 clone.bounds = new Bounds3(bounds.Min, bounds.Max);
 
-                if (!TryDeformLods(clone, source, transform, deformation, deformKey, skipCoarsestLod, assets))
+                if (!TryDeformLods(clone, source, transform, deformation, deformKey, null, skipCoarsestLod, assets))
                 {
                     Object.Destroy(clone);
                     return Built.Failed;
@@ -102,43 +117,24 @@ namespace Unsquare.Integration.Prefabs
             }
         }
 
-#if UNSQUARE_AUTOMATION
-        // Spike (BoneVariants.md): one rigged copy of the source per mesh and grid, shared by every shape.
+        // The rig is shared by every shape with the same plan layout; the clone only carries this shape's pose.
         private Built TryBuildBoned(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
-            string deformKey, bool skipCoarsestLod, string cloneName, BoneGrid grid, string plan)
+            string deformKey, BonePlan plan, string cloneName)
         {
+            RenderPrefab clone = null;
             try
             {
-                var rigHash = AssetNaming.Hash(source.name, BoneSpike.RigKeyFor(grid, transform));
-                string rigName = AssetNaming.AssetName(rigHash);
+                if (!BoneLayout.TryLocalPoses(plan, transform, out var poses))
+                    throw new InvalidOperationException($"The {plan} folds or needs too many bones.");
+                var asset = ObtainRig(source, transform, plan, out string rigName);
                 var assets = new HashSet<string>(StringComparer.Ordinal) { rigName };
-                if (!_store.TryGet(rigHash, out var asset))
-                {
-                    var sourceMeshes = _sources.Obtain(source)
-                                       ?? throw new InvalidOperationException($"{source.name} has no geometry.");
-                    var watch = System.Diagnostics.Stopwatch.StartNew();
-                    var rigged = BoneSpike.RigCopies(sourceMeshes, transform, grid);
-                    int before = 0, after = 0;
-                    for (int i = 0; i < rigged.Length; i++)
-                    {
-                        before += sourceMeshes[i].vertexCount;
-                        after += rigged[i].vertexCount;
-                    }
-                    asset = _store.Create(rigName, rigHash, rigged);
-                    CreatedAssetCount++;
-                    Mod.Log.Info($"Bone spike: rigged {source.name} as {rigName} (grid {grid.Size}, " +
-                                 $"{before} -> {after} vertices, {watch.ElapsedMilliseconds} ms).");
-                }
 
-                var bounds = BoneSpike.DeformedBounds(source.bounds, transform, deformation, grid);
-                var clone = (RenderPrefab)source.Clone(cloneName);
+                clone = (RenderPrefab)source.Clone(cloneName);
                 clone.Remove<ObsoleteIdentifiers>();
                 clone.geometryAsset = asset;
-                clone.bounds = new Bounds3(bounds.Min, bounds.Max);
-                BoneSpike.AddBones(clone, grid, transform);
-                Mod.Log.Info($"Bone spike: {cloneName} on {rigName}, {grid.Pieces.Length} pieces ({plan}).");
-
-                if (!TryDeformLods(clone, source, transform, deformation, deformKey, skipCoarsestLod, assets))
+                clone.bounds = BonedPrefab.DeformedBounds(source.bounds, transform, deformation, plan.Error);
+                BonedPrefab.AddBones(clone, poses);
+                if (!TryDeformLods(clone, source, transform, deformation, deformKey, plan, false, assets))
                 {
                     Object.Destroy(clone);
                     return Built.Failed;
@@ -147,11 +143,41 @@ namespace Unsquare.Integration.Prefabs
             }
             catch (Exception e)
             {
-                Mod.Log.Error(e, $"Bone spike: rigging {source.name} failed.");
+                Mod.Log.Warn($"Bending {source.name} with bones failed, baking it instead: {e.Message}");
+                if (clone != null)
+                    Object.Destroy(clone);
                 return Built.Failed;
             }
         }
-#endif
+
+        private GeometryAsset ObtainRig(RenderPrefab source, SubmeshTransform transform, BonePlan plan,
+            out string rigName)
+        {
+            var rigHash = RigNaming.Hash(source.name, RigNaming.Key(plan.Tier, plan.BoxMin, plan.BoxMax, transform));
+            rigName = AssetNaming.AssetName(rigHash);
+            if (!_store.TryGet(rigHash, out var asset))
+            {
+                var sourceMeshes = _sources.Obtain(source)
+                                   ?? throw new InvalidOperationException($"{source.name} has no geometry to rig.");
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var rigged = RigMeshBuilder.Build(sourceMeshes, transform, plan);
+                int before = 0, after = 0;
+                for (int i = 0; i < rigged.Length; i++)
+                {
+                    before += sourceMeshes[i].vertexCount;
+                    after += rigged[i].vertexCount;
+                }
+                asset = _store.Create(rigName, rigHash, rigged); // asset owns the meshes now
+                CreatedAssetCount++;
+                Mod.Log.Info($"Rigged {source.name} as {rigName} ({plan.Tier}, {before} -> {after} vertices, " +
+                             $"{watch.ElapsedMilliseconds} ms).");
+            }
+            // Rigs are cache entries like baked geometry: evicted when unused, rebuilt on demand.
+            if (!BoundsCache.TryGet(rigName, out _))
+                BoundsCache.Set(rigName, new MinMaxBounds(source.bounds.min, source.bounds.max));
+            BoundsCache.Touch(rigName, DateTime.UtcNow);
+            return asset;
+        }
 
         private GeometryAsset ObtainAsset(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
             StableHash hash, string assetName, out MinMaxBounds bounds)
@@ -180,7 +206,7 @@ namespace Unsquare.Integration.Prefabs
 
         // Without deformed LODs the original shape pops back at a distance.
         private bool TryDeformLods(RenderPrefab clone, RenderPrefab source, SubmeshTransform transform,
-            IDeformation deformation, string deformKey, bool skipCoarsestLod, ISet<string> assets)
+            IDeformation deformation, string deformKey, BonePlan bones, bool skipCoarsestLod, ISet<string> assets)
         {
             var lod = PrefabCloning.GetOwnedComponent<LodProperties>(clone, source);
             if (lod == null || lod.m_LodMeshes == null)
@@ -193,7 +219,7 @@ namespace Unsquare.Integration.Prefabs
                 var lodSource = lod.m_LodMeshes[i];
                 if (lodSource == null || i == skipped)
                     continue;
-                var deformed = GetOrBuild(lodSource, transform, deformation, deformKey, false, assets);
+                var deformed = GetOrBuild(lodSource, transform, deformation, deformKey, bones, false, assets);
                 if (deformed == null)
                     return false;
                 lods.Add(deformed);

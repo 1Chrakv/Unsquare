@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using Game.Prefabs;
 using Unity.Mathematics;
+using Unsquare.Core.Bones;
 using Unsquare.Core.Cage;
 using Unsquare.Core.Deformation;
 using Unsquare.Core.Naming;
+using Unsquare.Core.Options;
 using Unsquare.Integration.Prefabs.Attachments;
 using Object = UnityEngine.Object;
 
@@ -37,13 +39,13 @@ namespace Unsquare.Integration.Prefabs
         /// zero for the building itself, the extension's position for an upgrade extension.</param>
         /// <param name="meshesFollowLot">Bake the meshes (and what hangs on them) with the lot cage, e.g. a car park
         /// extension beside the building.</param>
-        /// <param name="coarseLodTwistMeters">Cages twisting more than this drop the coarsest LOD.</param>
+        /// <param name="options">Attachments, the coarse LOD twist limit and whether bones may bend the meshes.</param>
         public bool TryCreate(ObjectGeometryPrefab basePrefab, string variantName, CageBox box,
-            CageBox buildingBox, float3 frameOrigin, DeformSpec spec, bool meshesFollowLot,
-            AttachmentOptions attachments, float coarseLodTwistMeters, ISet<string> usedAssets,
-            out ObjectGeometryPrefab variant)
+            CageBox buildingBox, float3 frameOrigin, DeformSpec spec, bool meshesFollowLot, PipelineOptions options,
+            ISet<string> usedAssets, out ObjectGeometryPrefab variant)
         {
             variant = null;
+            var attachments = options.Attachments;
             var split = SplitDeformations.Create(box, buildingBox, spec);
             IDeformation building = meshesFollowLot ? split.Lot : split.Building;
             IDeformation ground = split.Ground, lot = split.Lot;
@@ -72,10 +74,12 @@ namespace Unsquare.Integration.Prefabs
             }
             else
             {
-                bool skipCoarsestLod = twist > coarseLodTwistMeters;
+                var bones = PlanBones(variantName, building, spec, options);
+                // Bones keep the coarsest LOD: its cut pieces follow the shape like the finer ones.
+                bool skipCoarsestLod = bones == null && twist > options.CoarseLodTwistMeters;
                 Mod.Log.Info($"LODs of {variantName}: twist {twist:0.00} m, coarsest LOD " +
                     (skipCoarsestLod ? "dropped" : "kept"));
-                if (!TryDeformMeshes(basePrefab, building, DeformKey.Create(box, meshOffsets), skipCoarsestLod,
+                if (!TryDeformMeshes(basePrefab, building, DeformKey.Create(box, meshOffsets), bones, skipCoarsestLod,
                         usedAssets, out meshes))
                     return false;
             }
@@ -116,8 +120,30 @@ namespace Unsquare.Integration.Prefabs
             }
         }
 
+        // One plan per variant, from the cage and the tolerance only, so every machine bends a shape the same way.
+        private static BonePlan PlanBones(string variantName, IDeformation deformation, DeformSpec spec,
+            PipelineOptions options)
+        {
+            string reason;
+            if (spec.ForceBake)
+                reason = "always baked";
+            else if (!options.BendWithBones)
+                reason = "bones off";
+            else if (!CageKernel.TryFrom(deformation, out var kernel))
+                reason = "not a plain cage";
+            else if (BonePlanner.TryPlan(kernel, options.BoneToleranceMeters, out var plan, out string report))
+            {
+                Mod.Log.Info($"Meshes of {variantName}: bones, {plan} ({report})");
+                return plan;
+            }
+            else
+                reason = $"no bone plan within {options.BoneToleranceMeters} m ({report})";
+            Mod.Log.Info($"Meshes of {variantName}: baked, {reason}");
+            return null;
+        }
+
         private bool TryDeformMeshes(ObjectGeometryPrefab basePrefab, IDeformation deformation, string deformKey,
-            bool skipCoarsestLod, ISet<string> usedAssets, out ObjectMeshInfo[] meshes)
+            BonePlan bones, bool skipCoarsestLod, ISet<string> usedAssets, out ObjectMeshInfo[] meshes)
         {
             meshes = new ObjectMeshInfo[basePrefab.m_Meshes.Length];
             for (int i = 0; i < meshes.Length; i++)
@@ -127,8 +153,8 @@ namespace Unsquare.Integration.Prefabs
                 if (!(info.m_Mesh is RenderPrefab render))
                     continue;
                 var transform = new SubmeshTransform(info.m_Position, info.m_Rotation);
-                var deformed = _renderBuilder.GetOrBuild(render, transform, deformation, deformKey, skipCoarsestLod,
-                    usedAssets);
+                var deformed = _renderBuilder.GetOrBuild(render, transform, deformation, deformKey, bones,
+                    skipCoarsestLod, usedAssets);
                 if (deformed == null)
                     return false;
                 info.m_Mesh = deformed;

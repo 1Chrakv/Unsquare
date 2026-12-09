@@ -512,8 +512,8 @@ namespace Unsquare.Integration.Systems
             }
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
-            if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false,
-                    _options.Attachments, _options.CoarseLodTwistMeters, assets, out variant))
+            if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false, _options,
+                    assets, out variant))
                 return false;
             _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
             _localization.Register(variantName, basePrefab.name);
@@ -740,8 +740,7 @@ namespace Unsquare.Integration.Systems
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
             if (!_factory.TryCreate(extensionBase, variantName, box, buildingBox, extensionBase.m_Position, spec,
-                    !IsOverBuilding(extensionBase, buildingBox), _options.Attachments, _options.CoarseLodTwistMeters,
-                    assets, out variant))
+                    !IsOverBuilding(extensionBase, buildingBox), _options, assets, out variant))
                 return false;
             _localization.Register(variantName, extensionBase.name);
             if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
