@@ -153,8 +153,41 @@ namespace Unsquare.Automation.Commands
                     worst = math.max(worst, math.cmax(math.abs(have.m_Scale - want.m_Scale)));
                     worst = math.max(worst, 1f - math.abs(math.dot(have.m_Rotation.value, want.m_Rotation.value)));
                 }
-                return new JObject { ["registered"] = boneCount, ["matches"] = worst < 1e-4f, ["worst"] = worst };
+                float skinWorst = SkinWorst(poses, building, prefab, bones);
+                return new JObject
+                {
+                    ["registered"] = boneCount, ["matches"] = worst < 1e-4f && skinWorst < 1e-3f, ["worst"] = worst,
+                    ["skinWorst"] = skinWorst,
+                };
             }
+        }
+
+        // Chains the building's bones through the game's hierarchy, as its skinning does, and compares each bone's
+        // map with the one the layout intends for its bind index: catches bones written in the wrong order.
+        private float SkinWorst(Integration.Systems.BonePoseSystem poses, Entity building, Entity prefab,
+            DynamicBuffer<Bone> bones)
+        {
+            if (!poses.TryGetRegistration(prefab, out var segments))
+                return float.MaxValue;
+            float worst = 0f;
+            foreach (var segment in segments)
+            {
+                if (!Entities.TryGetBuffer<ProceduralBone>(segment.Mesh, true, out var meshBones) ||
+                    segment.BoneOffset + meshBones.Length > bones.Length)
+                    return float.MaxValue;
+                var chain = new float4x4[meshBones.Length];
+                for (int i = 0; i < meshBones.Length; i++)
+                {
+                    var bone = bones[segment.BoneOffset + i];
+                    chain[i] = float4x4.TRS(bone.m_Position, bone.m_Rotation, bone.m_Scale);
+                    if (meshBones[i].m_ParentIndex >= 0)
+                        chain[i] = math.mul(chain[meshBones[i].m_ParentIndex], chain[i]);
+                    var want = segment.SkinByBind[meshBones[i].m_BindIndex];
+                    for (int c = 0; c < 4; c++)
+                        worst = math.max(worst, math.cmax(math.abs(chain[i][c] - want[c])));
+                }
+            }
+            return worst;
         }
 
         // Bone variants carry two bones per piece (RigMeshBuilder, BonedPrefab): 2 = affine, 18 = 3x3, 72 = 6x6.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { pieces, trapezoid } from "../src/bones.js";
 import { bridge, type Vec3 } from "../src/bridge.js";
-import { corner, Face, sameBounds } from "../src/expect.js";
+import { corner, Face } from "../src/expect.js";
 import { building, skip } from "../src/fixture.js";
 import { move, refused, target, useCity } from "../src/setup.js";
 
@@ -42,7 +42,9 @@ describe("BONES – bone variants", () => {
     expect(second.prefab).not.toBe(first.prefab);
     expect(second.meshes[0].pieces).toBe(first.meshes[0].pieces);
     expect(second.boneBuffer, "same bones, rewritten in place").toBe(first.boneBuffer);
-    expect(sameBounds(second.meshes, first.meshes), "the new shape's bounds").toBe(false);
+    expect(second.meshes.map((m) => m.name), "the same rig render prefabs").toEqual(first.meshes.map((m) => m.name));
+    expect(first.pose?.matches, "the first pose").toBe(true);
+    expect(second.pose?.matches, "the second pose").toBe(true);
   });
 
   it("BONES-005 a shape bones can't follow is baked, also coming from bones", async (context) => {
@@ -92,6 +94,7 @@ describe("BONES – bone variants", () => {
     const b = await building(context, "sameTypeB");
     await target(a);
     await trapezoid(1.5);
+    await bridge.stepBack();
     await target(b);
     await trapezoid(1.2);
     await bridge.frames(10);
@@ -111,11 +114,12 @@ describe("BONES – bone variants", () => {
     await bridge.frames(10);
     expect((await bridge.meshes(house)).pose?.matches).toBe(true);
     const near = await bridge.camera();
-    const away: Vec3 = [near.pivot[0] + 4000, near.pivot[1], near.pivot[2] + 4000];
-    await bridge.setCamera({ point: away, distance: 200, pitch: 30 });
+    await bridge.mode(false); // a selected building stays drawn (overlay)
+    // Low and looking down far away: a high camera keeps much of the map, shadows included, in culling.
+    await bridge.setCamera({ point: [near.pivot[0] + 3000, near.pivot[1], near.pivot[2] - 3000] as Vec3, distance: 20, pitch: 89, yaw: -180 });
     let left = false;
-    for (let i = 0; i < 60 && !left; i++) {
-      await bridge.frames(30);
+    for (let i = 0; i < 30 && !left; i++) {
+      await bridge.frames(60);
       left = (await bridge.meshes(house)).skeletons === 0;
     }
     expect(left, "the game freed the skeleton out of view").toBe(true);

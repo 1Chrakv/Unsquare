@@ -115,8 +115,8 @@ export interface MeshesJson {
   /** Bones in the building's bone buffer; -1 without one, 0 while the game has its skeleton freed (out of view). */
   boneBuffer: number;
   skeletons: number;
-  /** The shape's poses registered for the prefab (BonePoseSystem) and whether the building's bones hold them. */
-  pose: { registered: number; matches: boolean; worst?: number } | null;
+  /** The poses registered for the prefab (BonePoseSystem); matches if the bones hold them and skin each piece right. */
+  pose: { registered: number; matches: boolean; worst?: number; skinWorst?: number } | null;
   geometry?: { min: Vec3; max: Vec3; size: Vec3 };
   terraformFlat?: { x0: Vec3; z0: Vec3; x1: Vec3; z1: Vec3 };
 }
