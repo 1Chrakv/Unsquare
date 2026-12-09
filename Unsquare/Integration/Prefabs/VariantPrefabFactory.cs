@@ -139,7 +139,7 @@ namespace Unsquare.Integration.Prefabs
                 return plan;
             }
             else
-                reason = $"no bone plan within {options.BoneToleranceMeters} m ({report})";
+                reason = FormattableString.Invariant($"no bone plan within {options.BoneToleranceMeters} m") + $" ({report})";
             Mod.Log.Info($"Meshes of {variantName}: baked, {reason}");
             return null;
         }
