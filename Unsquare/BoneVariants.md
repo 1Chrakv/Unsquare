@@ -41,7 +41,8 @@ What the real version needed:
   tolerance only affects variants created afterwards in the session.
 - [x] Settings: Bend with bones (on) and the bone accuracy (5 cm); tool-window toggle Always bake, undoable.
 - [x] Measure the cost (BONES-011, below): as built, bones cost more GPU memory per shape than a bake.
-- [ ] One shared render prefab per rig with per-instance poses (the only route to real memory savings).
+- [x] One shared render prefab per rig with per-instance poses (`BonePoseSystem`, `VariantBoneSetup`; HowTo.md
+  section 3). Measurement pending (BONES-011).
 - [ ] Tier 4 anchors.
 
 **Measurement (BONES-011, 9 Dec 2026, Debug build, fixture):** 40 residential houses of mixed types, each with two

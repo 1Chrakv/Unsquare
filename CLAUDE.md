@@ -82,10 +82,12 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
 - Game meshes pack normals (SNorm16×2) and tangents (Float32×1, sign bit = handedness) octahedrally. Never use
   `mesh.normals`/`tangents` on them; go through `PackedVertexChannel` + `OctahedralPacking` (see `HowTo.md`).
 - **Bone variants** (`BoneVariants.md`, `HowTo.md` section 3): shapes `BonePlanner` (Core/Bones) can follow within
-  `PipelineOptions.BoneToleranceMeters` draw a shared rig asset (`RigNaming`, `RigMeshBuilder`) bent by the clone's
-  bones (`BonedPrefab`, identity bind poses: LOD caches are shared per mesh); the rest is baked. Plan once per
-  variant from the cage and tolerance only. Every swap goes through `PrefabSwapper` (`BoneBuffers.Apply`); never
-  remove bone buffers (that leaks the game's skeleton heap). `DeformSpec.ForceBake` (tool window) always bakes.
+  `PipelineOptions.BoneToleranceMeters` draw a shared rig asset (`RigNaming`, `RigMeshBuilder`) through one render
+  prefab per rig at rest (`BonedPrefab`, identity poses); the rest is baked. The shape is never in the render prefab:
+  `BonePoseSystem` writes each building's pose after the game refills its bones, and `VariantBoneSetup` gives the
+  variant the bent height and terraform area after init. Plan once per variant from the cage and tolerance only.
+  Every swap goes through `PrefabSwapper` (`BoneBuffers.Apply`); never remove bone buffers (that leaks the game's
+  skeleton heap). `DeformSpec.ForceBake` (tool window) always bakes.
 - Mesh vertices are deformed by the Burst job `VertexDeformJob` (`VertexBufferDeformer`), completed in the same
   frame. Code it calls (`CageKernel`, `VertexDeformer.DeformVertex`, `OctahedralPacking`) must stay Burst-friendly:
   structs and static methods only, no managed arrays, classes, interfaces or exceptions.

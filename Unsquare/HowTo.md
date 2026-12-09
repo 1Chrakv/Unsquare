@@ -96,13 +96,22 @@ or a 6×6 plan grid whose error stays within `BoneToleranceMeters`. With a plan,
 mesh and LOD from a **rig asset**: the base mesh cut along the plan's piece borders (`TriangleCutter`,
 `RigMeshBuilder`; raycasts drop triangles whose vertices name different bones), each vertex weighted to its piece's
 child bone. A rig depends only on the mesh, the tier and (for grids) the box and placement (`RigNaming`), so every
-shape with that layout shares it. The clone (`<asset>-b<tier>`) holds the shape in its bones' default pose
-(`BonedPrefab`: per piece a parent bone t·U·Σ and a child bone Vᵀ from `AffineSplit`); bind poses stay identity
-because the game's LOD caches are shared per mesh. Bones keep the coarsest LOD. Any failure bakes that mesh.
+shape with that layout shares it, and so does **one render prefab per rig** (`<rig>-rig`, `BonedPrefab`): rest
+bounds, identity bind and default poses. The game uploads the main mesh once per render prefab (only LODs above 0
+are shared by asset), so sharing the render prefab is what saves GPU memory and lets shapes instance together.
+Bones keep the coarsest LOD. Any failure bakes that mesh.
 
-Instances get bone buffers only when created: `PrefabSwapper` calls `BoneBuffers.Apply` (add them, or write the
-new default pose when their size matches). A swap away keeps them: the game's bone init frees their heap blocks.
-Buildings loaded on a boned variant get them through `VariantInstanceRepair`.
+The shape lives in each building's bones. `VariantPrefabFactory` returns per rigged mesh the shape's bone values
+(`BoneLayout.Values`: per piece a parent bone t·U·Σ and a child bone Vᵀ from `AffineSplit`) and its bent bounds
+(`VariantBones`). Once the variant prefab is initialized, `VariantBoneSetup` registers the values with
+`BonePoseSystem` and gives the prefab the bent height and terraform flat area (the game took both from the rest
+bounds; for buildings it sets the plan extent to the lot anyway). `BonePoseSystem` runs in the Rendering phase
+right after the game's `InitializeBonesSystem` refills bones from the render prefab (a building entering view or
+updated) and writes the pose into those buildings' `Bone` buffers; raycasts read them, so clicks stay exact.
+
+Instances get bone buffers only when created: `PrefabSwapper` calls `BoneBuffers.Apply` to add them; the swap's
+update makes the game refill them and the pose system write the new pose. A swap away keeps them: the game's bone
+init frees their heap blocks. Buildings loaded on a boned variant get them through `VariantInstanceRepair`.
 
 ---
 
