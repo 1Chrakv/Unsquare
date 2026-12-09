@@ -820,7 +820,12 @@ namespace Unsquare.Integration.Systems
             SimDataCopier.CopyMissing(EntityManager, donor, variant);
             UpgradeRegistration.RemoveFromBuildings(EntityManager, variant);
             bool completed = VariantArchetype.TryComplete(EntityManager, donor, variant, _addedTypes);
-            if (completed)
+            if (!completed)
+                _addedTypes.Clear();
+            // Buildings loaded on a variant that is now drawn with bones (legacy saves) need the bone buffers.
+            if (BoneBuffers.PrefabHasBones(EntityManager, variant))
+                _addedTypes.AddRange(BoneBuffers.Types);
+            if (_addedTypes.Count > 0)
                 _archetypeGaps[variant] = _addedTypes.ToArray();
             UpgradeOwnership.Share(EntityManager, _prefabSystem, donor, variant);
             return completed;
