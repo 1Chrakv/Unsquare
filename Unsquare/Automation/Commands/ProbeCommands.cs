@@ -5,11 +5,14 @@ using Game.Buildings;
 using Game.Common;
 using Game.Net;
 using Game.Prefabs;
+using Game.Rendering;
 using Game.Simulation;
 using Game.UI;
 using Newtonsoft.Json.Linq;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using UnityEngine.Profiling;
 using Unsquare.Api;
 using Unsquare.Core.Automation;
 using Unsquare.Integration.Saves;
@@ -33,6 +36,7 @@ namespace Unsquare.Automation.Commands
         public ProbeCommands(BridgeContext context) => _context = context;
 
         private EntityManager Entities => _context.EntityManager;
+        private EntityQuery _skeletons;
 
         public void Register(RouteTable<BridgeHandler> routes)
         {
@@ -44,6 +48,38 @@ namespace Unsquare.Automation.Commands
             routes.Add("POST terrain/heights", TerrainHeights);
             routes.Add("GET buildings/{ref}/meshes", Meshes);
             routes.Add("GET overlay", Overlay);
+            routes.Add("GET stats/render", RenderStats);
+        }
+
+        /// <summary>
+        /// Costs of drawing the city, for comparing bones with bakes: buildings with bone buffers and their bones,
+        /// graphics and heap memory (0 where the player build doesn't report it) and the frame time.
+        /// </summary>
+        private CommandRun RenderStats(BridgeArgs args)
+        {
+            if (_skeletons == default)
+                _skeletons = Entities.CreateEntityQuery(ComponentType.ReadOnly<Building>(),
+                    ComponentType.ReadOnly<Skeleton>());
+            int bones = 0;
+            using (var entities = _skeletons.ToEntityArray(Allocator.Temp))
+            {
+                foreach (var entity in entities)
+                {
+                    if (Entities.TryGetBuffer<Bone>(entity, true, out var buffer))
+                        bones += buffer.Length;
+                }
+            }
+            return CommandRun.Done(new JObject
+            {
+                ["buildingsWithBones"] = _skeletons.CalculateEntityCount(),
+                ["bones"] = bones,
+                ["graphicsDriverBytes"] = Profiler.GetAllocatedMemoryForGraphicsDriver(),
+                ["allocatedBytes"] = Profiler.GetTotalAllocatedMemoryLong(),
+                ["reservedBytes"] = Profiler.GetTotalReservedMemoryLong(),
+                ["monoUsedBytes"] = Profiler.GetMonoUsedSizeLong(),
+                ["frameMs"] = UnityEngine.Time.unscaledDeltaTime * 1000f,
+                ["smoothFrameMs"] = UnityEngine.Time.smoothDeltaTime * 1000f,
+            });
         }
 
         /// <summary>
@@ -69,17 +105,30 @@ namespace Unsquare.Automation.Commands
                     json["lods"] = lods;
                     list.Add(json);
                 }
-            return new JObject { ["prefab"] = _context.PrefabName(building), ["meshes"] = list };
+            return new JObject
+            {
+                ["prefab"] = _context.PrefabName(building),
+                ["meshes"] = list,
+                ["boneBuffer"] = Entities.TryGetBuffer<Bone>(building, true, out var bones) ? bones.Length : -1,
+            };
         });
 
-        private static JObject MeshJson(RenderPrefab render) => new()
+        // Bone variants carry two bones per piece (RigMeshBuilder, BonedPrefab): 2 = affine, 18 = 3x3, 72 = 6x6.
+        private static JObject MeshJson(RenderPrefab render)
         {
-            ["name"] = render.name,
-            ["asset"] = render.geometryAsset != null ? render.geometryAsset.name : null,
-            ["min"] = BridgeContext.Json(render.bounds.min),
-            ["max"] = BridgeContext.Json(render.bounds.max),
-            ["vertices"] = render.vertexCount,
-        };
+            var animation = render.GetComponent<ProceduralAnimationProperties>();
+            int bones = animation != null && animation.m_Bones != null ? animation.m_Bones.Length : 0;
+            return new JObject
+            {
+                ["name"] = render.name,
+                ["asset"] = render.geometryAsset != null ? render.geometryAsset.name : null,
+                ["min"] = BridgeContext.Json(render.bounds.min),
+                ["max"] = BridgeContext.Json(render.bounds.max),
+                ["vertices"] = render.vertexCount,
+                ["bones"] = bones,
+                ["pieces"] = bones / 2,
+            };
+        }
 
         /// <summary>Sizes the cage overlay draws with now (from the options).</summary>
         private CommandRun Overlay(BridgeArgs args)
