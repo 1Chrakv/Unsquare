@@ -40,8 +40,30 @@ What the real version needed:
   part of the spec (`DeformSpec.ForceBake`, names hash `|baked`, `SavedCageCodec` v2). Changing the option or the
   tolerance only affects variants created afterwards in the session.
 - [x] Settings: Bend with bones (on) and the bone accuracy (5 cm); tool-window toggle Always bake, undoable.
-- [ ] Measure GPU cost (BONES-011 logs assets, memory and frame time for forty shapes, bones vs bake).
+- [x] Measure the cost (BONES-011, below).
 - [ ] Tier 4 anchors.
+
+**Measurement (BONES-011, 9 Dec 2026, Debug build, fixture):** 40 residential houses of mixed types, each with two
+random front edges moved 1–3.5 m (plan trapezoids), once on bones and once with Always bake:
+
+| | Bones | Baked |
+|---|---|---|
+| On bones | 40 | 0 |
+| Distinct mesh assets drawn | 72 | 87 |
+| Distinct vertices drawn (GPU vertex memory) | 1.17 M | 1.85 M |
+| New geometry on disk | 15.3 MB | 13.4 MB |
+| Mean bake | 87 ms | 18 ms |
+| Frame time (smoothed, paused city) | 61.6 ms | 61.4 ms |
+
+- Cutting grows meshes: 6×6 rigs ×1.73 vertices (56 ms each), 3×3 ×1.44 (23 ms). A rig plus its weight stream is
+  bigger than one bake, so bones win once two shapes share a rig (same prefab, tier, box and placement), and the
+  gain grows with repeats: row houses of one type pay one rig for all their shapes.
+- Over mostly distinct prefabs, bones drew 36 % fewer vertices but wrote slightly more to disk; the first rig of a
+  mesh makes that bake slower. 144-bone skeletons on 40 buildings (5,772 bones) left the frame time unchanged.
+- `Profiler.GetAllocatedMemoryForGraphicsDriver` returns 0 in the player build, so GPU memory is judged by the
+  vertices drawn, not read directly.
+- Ideas: prefer 3×3 where it is within the tolerance (already the order), cut affine-only meshes never (already), or
+  skip bones for a prefab's first shape and switch once a second appears.
 
 ## 1. What changed since BakeSpeed.md ("Replacing the bake with bones")
 

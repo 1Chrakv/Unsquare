@@ -5,6 +5,9 @@ import { move } from "./setup.js";
 /** The vertical edge at +X on the street side: moving it outwards makes a plan trapezoid. */
 export const FrontRightEdge = edge(corner(1, 0, 1), corner(1, 1, 1));
 
+/** The vertical edge at −X on the street side. */
+export const FrontLeftEdge = edge(corner(0, 0, 1), corner(0, 1, 1));
+
 /** Moves the target's street-side +X edge outwards: a plan trapezoid bones can follow. */
 export const trapezoid = (meters: number) => move("Edge", FrontRightEdge, [meters, 0, 0]);
 

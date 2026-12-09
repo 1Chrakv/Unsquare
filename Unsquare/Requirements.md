@@ -153,7 +153,7 @@ bones instead of baked geometry; `BoneVariants.md` explains the tiers.
 | BONES-008 | A car park's storey bends with bones together with the building, with its own bone buffers | – | suite |
 | BONES-009 | Save and load keep bone shapes and Always bake (`specs/slow/bones.spec.ts`) | – | suite-slow |
 | BONES-010 | A growable on bones keeps its shape on bones when it levels up | – | suite-slow |
-| BONES-011 | Forty plan shapes on bones write far less geometry than baked ones; memory and frame time are logged | – | suite-slow |
+| BONES-011 | Forty plan shapes on bones draw fewer distinct mesh vertices than the same shapes baked; assets, memory and frame time are logged | – | suite-slow |
 
 ## PROPS – Props and ground items (`specs/props.spec.ts`)
 

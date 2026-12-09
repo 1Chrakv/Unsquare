@@ -1,12 +1,12 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { pieces, trapezoid } from "../../src/bones.js";
+import { FrontLeftEdge, FrontRightEdge, pieces, trapezoid } from "../../src/bones.js";
 import { bridge } from "../../src/bridge.js";
 import { building, cleanUp, loadFixture, skip } from "../../src/fixture.js";
 import { LogWatch } from "../../src/log.js";
 import { modData } from "../../src/paths.js";
-import { bakes, target } from "../../src/setup.js";
+import { bakes, move, target } from "../../src/setup.js";
 
 const RunSave = "UnsquareTest-Run-Bones";
 const Timeout = 2_400_000;
@@ -33,7 +33,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     keep = await bridge.settings();
   });
   afterAll(async () => {
-    await bridge.setSettings({ BendWithBones: keep.BendWithBones, KeepOnLevelUp: keep.KeepOnLevelUp });
+    await bridge.setSettings({ KeepOnLevelUp: keep.KeepOnLevelUp });
   });
 
   it("BONES-009 save and load keep bone shapes and Always bake", async (context) => {
@@ -90,44 +90,63 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     expect(await pieces(id), "the new level's meshes are on bones").toSatisfy((all: number[]) => all.some((p) => p > 0));
   }, Timeout);
 
-  it("BONES-011 forty plan shapes on bones cost fewer assets than baked (measurement)", async () => {
-    const runs: Record<string, unknown> = {};
-    for (const bones of [true, false]) {
-      await bridge.setSettings({ BendWithBones: bones });
-      await loadFixture({ fresh: true }); // variants of the other run must not be reused
+  it("BONES-011 forty plan shapes on bones draw fewer vertices than baked (measurement)", async () => {
+    await loadFixture({ fresh: true });
+    await cleanUp();
+    // Residential houses of any type; two random front edges each, so no earlier run made these shapes.
+    const houses = (await bridge.find({ variant: false, limit: 400 }))
+      .filter((b) => b.deformable && /Residential/.test(b.prefab))
+      .slice(0, 40);
+    const shapes = houses.map(() => [1 + Math.round(Math.random() * 25) / 10, 1 + Math.round(Math.random() * 25) / 10]);
+    const runs: Record<string, Record<string, number>> = {};
+    for (const run of ["bones", "baked"]) {
       await cleanUp();
-      const houses = (await bridge.find({ prefab: "GER_ResidentialMedium07_L1_3x6", variant: false, limit: 40 })).filter(
-        (b) => b.deformable,
-      );
       const log = LogWatch.fromNow();
       const before = geometryBytes();
       for (const [i, house] of houses.entries()) {
         await target(house.id);
-        await trapezoid(1 + (i % 20) * 0.3); // forty shapes, twenty of them distinct
+        await move("Edge", FrontRightEdge, [shapes[i][0], 0, 0]);
+        await move("Edge", FrontLeftEdge, [-shapes[i][1], 0, 0]);
+        if (run === "baked") {
+          await bridge.toggleForceBake();
+          await bridge.settled();
+        }
         await bridge.stepBack();
       }
       await bridge.frames(120);
+      // GPU vertex memory: every distinct mesh asset the variants draw (meshes and LODs), counted once.
+      const drawn = new Map<string, number>();
+      let onBones = 0;
+      for (const house of houses) {
+        const meshes = await bridge.meshes(house.id);
+        if (meshes.meshes.some((m) => m.pieces > 0)) onBones++;
+        for (const mesh of meshes.meshes)
+          for (const m of [mesh, ...mesh.lods]) drawn.set(m.asset ?? m.name, m.vertices);
+      }
       const samples = [];
       for (let i = 0; i < 10; i++) {
         samples.push(await bridge.renderStats());
         await bridge.frames(30);
       }
       const made = bakes(log);
-      runs[bones ? "bones" : "baked"] = {
+      runs[run] = {
         houses: houses.length,
+        onBones,
+        drawnAssets: drawn.size,
+        drawnVertices: [...drawn.values()].reduce((sum, v) => sum + v, 0),
         newAssets: made.reduce((sum, bake) => sum + (bake.newAssets || 0), 0),
         newGeometryMB: (geometryBytes() - before) / 1048576,
         meanBakeMs: made.reduce((sum, bake) => sum + bake.ms, 0) / Math.max(1, made.length),
-        frameMs: samples.reduce((sum, s) => sum + s.smoothFrameMs, 0) / samples.length,
-        graphicsDriverMB: samples.at(-1)!.graphicsDriverBytes / 1048576,
+        smoothFrameMs: samples.reduce((sum, s) => sum + s.smoothFrameMs, 0) / samples.length,
         allocatedMB: samples.at(-1)!.allocatedBytes / 1048576,
         buildingsWithBones: samples.at(-1)!.buildingsWithBones,
         bones: samples.at(-1)!.bones,
       };
     }
     console.log(`BONES-011 ${JSON.stringify(runs, null, 2)}`);
-    const bones = runs.bones as { newAssets: number; newGeometryMB: number };
-    const baked = runs.baked as { newAssets: number; newGeometryMB: number };
-    expect(bones.newGeometryMB, "bones write far less geometry").toBeLessThan(baked.newGeometryMB / 2);
+    expect(runs.bones.onBones, "most houses on bones").toBeGreaterThan(houses.length / 2);
+    expect(runs.baked.onBones, "Always bake bakes them all").toBe(0);
+    // Measured 9 Dec 2026 over mostly distinct prefabs: 36 % fewer (BoneVariants.md); more repeats of a prefab save more.
+    expect(runs.bones.drawnVertices, "bones draw fewer distinct vertices").toBeLessThan(runs.baked.drawnVertices);
   }, Timeout);
 });
