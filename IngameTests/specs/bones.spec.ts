@@ -3,7 +3,6 @@ import { pieces, trapezoid } from "../src/bones.js";
 import { bridge } from "../src/bridge.js";
 import { corner, Face, sameBounds } from "../src/expect.js";
 import { building, skip } from "../src/fixture.js";
-import { LogWatch } from "../src/log.js";
 import { move, refused, target, useCity } from "../src/setup.js";
 
 describe("BONES – bone variants", () => {
@@ -24,12 +23,11 @@ describe("BONES – bone variants", () => {
   it("BONES-002 a plan trapezoid picks the cheapest grid within the tolerance", async (context) => {
     const house = await building(context, "sameTypeA");
     await target(house);
-    const log = LogWatch.fromNow();
     expect((await trapezoid(1.5)).meshRendering).toBe("Bones");
     expect(new Set(await pieces(house)), "3x3: 18 pieces").toEqual(new Set([18]));
     await trapezoid(4.5); // 6 m in all
+    // Pieces, not the plan's log line: a shape made earlier in the session is reused without one.
     expect(new Set(await pieces(house)), "6x6: 72 pieces").toEqual(new Set([72]));
-    await log.waitFor(/Meshes of .*: bones, 6x6 grid/);
   });
 
   it("BONES-004 a bone shape changed into another one of the same grid gets the new pose", async (context) => {
