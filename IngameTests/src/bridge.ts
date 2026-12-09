@@ -120,6 +120,9 @@ export interface MeshJson {
 }
 
 export interface RenderStatsJson {
+  /** Vertex and index bytes of the meshes the game has loaded for drawing (BatchMeshSystem). */
+  meshMemoryBytes: number;
+  loadedMeshes: number;
   buildingsWithBones: number;
   bones: number;
   /** 0 where the player build doesn't report it. */

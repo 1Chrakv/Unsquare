@@ -40,30 +40,31 @@ What the real version needed:
   part of the spec (`DeformSpec.ForceBake`, names hash `|baked`, `SavedCageCodec` v2). Changing the option or the
   tolerance only affects variants created afterwards in the session.
 - [x] Settings: Bend with bones (on) and the bone accuracy (5 cm); tool-window toggle Always bake, undoable.
-- [x] Measure the cost (BONES-011, below).
+- [x] Measure the cost (BONES-011, below): as built, bones cost more GPU memory per shape than a bake.
+- [ ] One shared render prefab per rig with per-instance poses (the only route to real memory savings).
 - [ ] Tier 4 anchors.
 
 **Measurement (BONES-011, 9 Dec 2026, Debug build, fixture):** 40 residential houses of mixed types, each with two
-random front edges moved 1–3.5 m (plan trapezoids), once on bones and once with Always bake:
+random front edges moved 1–3.5 m (plan trapezoids), once on bones and once with Always bake. The first run counted
+distinct vertices by geometry asset and showed bones 36 % lower (1.17 M against 1.85 M); **that was a counting
+artefact**. The game shares a mesh between render prefabs by geometry asset only for LODs above 0
+(`ManagedBatchSystem.CreateBatch`, `m_LodIndex > 0`); LOD 0 is uploaded once per render prefab. Every bone clone
+(`<asset>-b<tier>`) is its own render prefab, so each shape holds its own GPU copy of the rig's main mesh, which is
+bigger than the bake: cutting adds vertices (6×6 ×1.73, 3×3 ×1.44 in that run) and the bone stream 20 bytes per
+vertex. Only the LODs are shared per rig.
 
-| | Bones | Baked |
-|---|---|---|
-| On bones | 40 | 0 |
-| Distinct mesh assets drawn | 72 | 87 |
-| Distinct vertices drawn (GPU vertex memory) | 1.17 M | 1.85 M |
-| New geometry on disk | 15.3 MB | 13.4 MB |
-| Mean bake | 87 ms | 18 ms |
-| Frame time (smoothed, paused city) | 61.6 ms | 61.4 ms |
-
-- Cutting grows meshes: 6×6 rigs ×1.73 vertices (56 ms each), 3×3 ×1.44 (23 ms). A rig plus its weight stream is
-  bigger than one bake, so bones win once two shapes share a rig (same prefab, tier, box and placement), and the
-  gain grows with repeats: row houses of one type pay one rig for all their shapes.
-- Over mostly distinct prefabs, bones drew 36 % fewer vertices but wrote slightly more to disk; the first rig of a
-  mesh makes that bake slower. 144-bone skeletons on 40 buildings (5,772 bones) left the frame time unchanged.
-- `Profiler.GetAllocatedMemoryForGraphicsDriver` returns 0 in the player build, so GPU memory is judged by the
-  vertices drawn, not read directly.
-- Ideas: prefer 3×3 where it is within the tolerance (already the order), cut affine-only meshes never (already), or
-  skip bones for a prefab's first shape and switch once a second appears.
+- **As built, bones save no GPU memory per shape;** they cost more. What they do give: no per-shape geometry for
+  the LODs, and pieces that follow the shape at every distance (the coarsest LOD is kept).
+- Bake time: the first rig of a mesh is slower (6×6 about 56 ms, 3×3 about 23 ms); 40 buildings with 144-bone
+  skeletons (5,772 bones) left the paused frame time unchanged. From reading the game code, not measured: bone
+  render prefabs get motion vectors (an extra pass with TAA/DLSS), and `Bone` and `BoneHistory` add about 104 bytes
+  per bone and instance.
+- BONES-011 now counts bytes, LOD 0 per render prefab, and logs `BatchMeshSystem.totalSizeInMemory` (works in the
+  player build; `Profiler.GetAllocatedMemoryForGraphicsDriver` returns 0 there).
+- Real savings need **one shared render prefab per rig**, the shape in per-instance poses: the game reinitialises
+  instance bones from the prefab's default pose when a building leaves near-camera range, so the poses would have to
+  be written again after every reinit. Smaller steps: a 4-byte bone stream (one UInt8 index, no weights) instead
+  of 20 bytes, and preferring 3×3 where it is within the tolerance (already the order).
 
 ## 1. What changed since BakeSpeed.md ("Replacing the bake with bones")
 

@@ -28,10 +28,9 @@ angled streets and slopes.
 - **The lot follows.** Props, sub-buildings, ground areas (paving, grass), lanes and paths on the lot move with the
   cage. Props stay rigid but follow position and rotation, and turn with the nearest facade; ground props stay upright.
   Path ends at the road slide along it and stay connected.
-- **Bones instead of new geometry.** Stretches, whole-building leans and changes to the ground plan bend the
-  original model with bones, so they need no new geometry on disk or in memory and apply faster. Other shapes are
-  baked into new geometry as before. The tool window can force baking per building (Always bake), and the options
-  switch bones off or set how exact they must be.
+- **Bones.** Stretches, whole-building leans and changes to the ground plan are drawn by bending a copy of the
+  original model with bones; other shapes are baked into new geometry as before. The tool window can force baking
+  per building (Always bake), and the options switch bones off or set how exact they must be.
 - **Terrain lift.** When the bottom of the cage is raised or lowered, the ground under the lot follows. It can be
   switched off per building to keep a flat pad.
 - **Fit to ground.** Moves the bottom corners onto the original terrain: the back follows the slope and the street

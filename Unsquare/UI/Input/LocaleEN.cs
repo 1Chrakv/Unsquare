@@ -279,9 +279,9 @@ namespace Unsquare.UI.Input
                 "At startup, deletes the least recently used deformed geometry beyond this size; it is rebuilt when " +
                 "needed. Geometry that saves from before version 1.2 still need is kept and doesn't count.");
             Option(entries, nameof(UnsquareSettings.BendWithBones), "Bend with bones",
-                "Shapes that bones can follow (stretches, whole-building leans and changes to the ground plan) draw the " +
-                "original model bent by bones instead of new geometry: less memory and disk space, and faster to " +
-                "apply. Other shapes, and buildings set to always bake, still get new geometry." + NewDeformations);
+                "Shapes that bones can follow (stretches, whole-building leans and changes to the ground plan) are " +
+                "drawn by bending a copy of the original model with bones; its pieces follow the shape at every " +
+                "distance. Other shapes, and buildings set to always bake, get new geometry." + NewDeformations);
             Option(entries, nameof(UnsquareSettings.BoneTolerance), "Bone accuracy (m)",
                 "How far bones may stray from the exact shape before a building gets new geometry instead. Higher: " +
                 "more buildings on bones, slightly less exact shapes." + NewDeformations);

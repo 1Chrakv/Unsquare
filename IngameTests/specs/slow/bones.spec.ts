@@ -19,13 +19,17 @@ async function entityAt(ref: string) {
   return found.id;
 }
 
-/** Bytes of Unsquare's geometry assets on disk (baked meshes and rigs). */
-function geometryBytes() {
-  let bytes = 0;
-  for (const file of fs.readdirSync(modData, { recursive: true }) as string[])
-    if (/UQ_[0-9a-f]{16}/.test(file)) bytes += fs.statSync(path.join(modData, file)).size;
-  return bytes;
+/** Sizes of Unsquare's geometry asset files (baked meshes and rigs) by asset name. */
+function assetSizes() {
+  const sizes = new Map<string, number>();
+  for (const file of fs.readdirSync(modData, { recursive: true }) as string[]) {
+    const name = /UQ_[0-9a-f]{16}/.exec(file)?.[0];
+    if (name) sizes.set(name, (sizes.get(name) ?? 0) + fs.statSync(path.join(modData, file)).size);
+  }
+  return sizes;
 }
+
+const geometryBytes = () => [...assetSizes().values()].reduce((sum, size) => sum + size, 0);
 
 describe("BONES – bone variants across saves, level-ups and many buildings", () => {
   let keep: Record<string, unknown>;
@@ -90,7 +94,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     expect(await pieces(id), "the new level's meshes are on bones").toSatisfy((all: number[]) => all.some((p) => p > 0));
   }, Timeout);
 
-  it("BONES-011 forty plan shapes on bones draw fewer vertices than baked (measurement)", async () => {
+  it("BONES-011 forty plan shapes measured on bones and baked: mesh memory, disk, bake and frame time", async () => {
     await loadFixture({ fresh: true });
     await cleanUp();
     // Residential houses of any type; two random front edges each, so no earlier run made these shapes.
@@ -114,14 +118,18 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
         await bridge.stepBack();
       }
       await bridge.frames(120);
-      // GPU vertex memory: every distinct mesh asset the variants draw (meshes and LODs), counted once.
+      // GPU mesh memory: the game shares a mesh between render prefabs only for LOD > 0 (by geometry asset); LOD 0
+      // is uploaded once per render prefab, i.e. once per bone clone. Bytes are the asset files' sizes.
+      const sizes = assetSizes();
       const drawn = new Map<string, number>();
       let onBones = 0;
       for (const house of houses) {
         const meshes = await bridge.meshes(house.id);
         if (meshes.meshes.some((m) => m.pieces > 0)) onBones++;
-        for (const mesh of meshes.meshes)
-          for (const m of [mesh, ...mesh.lods]) drawn.set(m.asset ?? m.name, m.vertices);
+        for (const mesh of meshes.meshes) {
+          drawn.set(`lod0:${mesh.name}`, sizes.get(mesh.asset ?? "") ?? 0);
+          for (const lod of mesh.lods) drawn.set(lod.asset ?? lod.name, sizes.get(lod.asset ?? "") ?? 0);
+        }
       }
       const samples = [];
       for (let i = 0; i < 10; i++) {
@@ -132,8 +140,10 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
       runs[run] = {
         houses: houses.length,
         onBones,
-        drawnAssets: drawn.size,
-        drawnVertices: [...drawn.values()].reduce((sum, v) => sum + v, 0),
+        drawnMeshes: drawn.size,
+        drawnMeshMB: [...drawn.values()].reduce((sum, v) => sum + v, 0) / 1048576,
+        loadedMeshMB: samples.at(-1)!.meshMemoryBytes / 1048576,
+        loadedMeshes: samples.at(-1)!.loadedMeshes,
         newAssets: made.reduce((sum, bake) => sum + (bake.newAssets || 0), 0),
         newGeometryMB: (geometryBytes() - before) / 1048576,
         meanBakeMs: made.reduce((sum, bake) => sum + bake.ms, 0) / Math.max(1, made.length),
@@ -146,7 +156,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     console.log(`BONES-011 ${JSON.stringify(runs, null, 2)}`);
     expect(runs.bones.onBones, "most houses on bones").toBeGreaterThan(houses.length / 2);
     expect(runs.baked.onBones, "Always bake bakes them all").toBe(0);
-    // Measured 9 Dec 2026 over mostly distinct prefabs: 36 % fewer (BoneVariants.md); more repeats of a prefab save more.
-    expect(runs.bones.drawnVertices, "bones draw fewer distinct vertices").toBeLessThan(runs.baked.drawnVertices);
+    // A measurement: bones only win where clones share their render prefab, which they don't yet (BoneVariants.md).
+    expect(runs.bones.drawnMeshMB, "every drawn mesh has a size").toBeGreaterThan(0);
   }, Timeout);
 });

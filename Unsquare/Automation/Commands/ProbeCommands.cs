@@ -52,8 +52,8 @@ namespace Unsquare.Automation.Commands
         }
 
         /// <summary>
-        /// Costs of drawing the city, for comparing bones with bakes: buildings with bone buffers and their bones,
-        /// graphics and heap memory (0 where the player build doesn't report it) and the frame time.
+        /// Costs of drawing the city, for comparing bones with bakes: mesh data the game holds for drawing (vertex and
+        /// index bytes of loaded meshes), buildings with bone buffers and their bones, heap memory and frame time.
         /// </summary>
         private CommandRun RenderStats(BridgeArgs args)
         {
@@ -69,8 +69,11 @@ namespace Unsquare.Automation.Commands
                         bones += buffer.Length;
                 }
             }
+            var batchMeshes = _context.World.GetOrCreateSystemManaged<BatchMeshSystem>();
             return CommandRun.Done(new JObject
             {
+                ["meshMemoryBytes"] = batchMeshes.totalSizeInMemory,
+                ["loadedMeshes"] = batchMeshes.loadedMeshCount,
                 ["buildingsWithBones"] = _skeletons.CalculateEntityCount(),
                 ["bones"] = bones,
                 ["graphicsDriverBytes"] = Profiler.GetAllocatedMemoryForGraphicsDriver(),
