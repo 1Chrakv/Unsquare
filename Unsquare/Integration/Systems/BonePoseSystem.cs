@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game;
 using Game.Prefabs;
 using Game.Rendering;
@@ -5,6 +6,7 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
+using Unity.Mathematics;
 
 namespace Unsquare.Integration.Systems
 {
@@ -20,6 +22,7 @@ namespace Unsquare.Integration.Systems
         private NativeList<PoseSegment> _segments;
         private NativeList<Bone> _values;
         private JobHandle _lastJob;
+        private readonly Dictionary<Entity, PoseSegmentData[]> _registered = new();
 
         /// <summary>Variant prefabs whose buildings get poses.</summary>
         public int RegisteredCount => _ranges.Count();
@@ -61,6 +64,7 @@ namespace Unsquare.Integration.Systems
                     _values.Add(new Bone { m_Position = value.Position, m_Rotation = value.Rotation, m_Scale = value.Scale });
             }
             _ranges[prefab] = range; // a repeated registration leaves its old values unused
+            _registered[prefab] = segments;
             Enabled = true;
         }
 
@@ -111,16 +115,28 @@ namespace Unsquare.Integration.Systems
             Dependency = job;
         }
 
+        /// <summary>What was registered for <paramref name="prefab"/>, for checks; false if nothing.</summary>
+        internal bool TryGetRegistration(Entity prefab, out PoseSegmentData[] segments) =>
+            _registered.TryGetValue(prefab, out segments);
+
+        /// <summary>
+        /// One mesh's bones from <see cref="BoneOffset"/> on, in the game's bone order; <see cref="SkinByBind"/> is
+        /// the map each bone should end up with (by bind index), worked out from the layout, for checks.
+        /// </summary>
         internal readonly struct PoseSegmentData
         {
-            public PoseSegmentData(int boneOffset, Core.Bones.BoneValue[] values)
+            public PoseSegmentData(int boneOffset, Entity mesh, Core.Bones.BoneValue[] values, float4x4[] skinByBind)
             {
                 BoneOffset = boneOffset;
+                Mesh = mesh;
                 Values = values;
+                SkinByBind = skinByBind;
             }
 
             public int BoneOffset { get; }
+            public Entity Mesh { get; }
             public Core.Bones.BoneValue[] Values { get; }
+            public float4x4[] SkinByBind { get; }
         }
 
         private struct PoseRange
