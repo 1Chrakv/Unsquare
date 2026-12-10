@@ -85,7 +85,8 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
   `PipelineOptions.BoneToleranceMeters` draw a shared rig asset (`RigNaming`, `RigMeshBuilder`) through one render
   prefab per rig at rest (`BonedPrefab`, identity poses); the rest is baked. The shape is never in the render prefab:
   `BonePoseSystem` writes each building's pose after the game refills its bones, and `VariantBoneSetup` gives the
-  variant the bent height and terraform area after init. Plan once per variant from the cage and tolerance only.
+  variant the bent height and terraform area after init. The game sorts mesh bones by depth: poses go by
+  `m_BindIndex`, never in layout order. Plan once per variant from the cage and tolerance only.
   Every swap goes through `PrefabSwapper` (`BoneBuffers.Apply`); never remove bone buffers (that leaks the game's
   skeleton heap). `DeformSpec.ForceBake` (tool window) always bakes.
 - Mesh vertices are deformed by the Burst job `VertexDeformJob` (`VertexBufferDeformer`), completed in the same

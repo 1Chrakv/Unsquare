@@ -108,6 +108,9 @@ The shape lives in each building's bones. `VariantPrefabFactory` returns per rig
 bounds; for buildings it sets the plan extent to the lot anyway). `BonePoseSystem` runs in the Rendering phase
 right after the game's `InitializeBonesSystem` refills bones from the render prefab (a building entering view or
 updated) and writes the pose into those buildings' `Bone` buffers; raycasts read them, so clicks stay exact.
+The game sorts a mesh's bones by depth (unstably) when it loads the prefab, so a building's bones are not in our
+layout order: `VariantBoneSetup` puts each slot's value by its `ProceduralBone.m_BindIndex`. Layout order tears
+every grid shape (pieces get other pieces' bones); the meshes probe's `skinWorst` catches it.
 
 Instances get bone buffers only when created: `PrefabSwapper` calls `BoneBuffers.Apply` to add them; the swap's
 update makes the game refill them and the pose system write the new pose. A swap away keeps them: the game's bone
