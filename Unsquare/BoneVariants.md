@@ -40,9 +40,9 @@ What the real version needed:
   part of the spec (`DeformSpec.ForceBake`, names hash `|baked`, `SavedCageCodec` v2). Changing the option or the
   tolerance only affects variants created afterwards in the session.
 - [x] Settings: Bend with bones (on) and the bone accuracy (5 cm); tool-window toggle Always bake, undoable.
-- [x] Measure the cost (BONES-011, below): as built, bones cost more GPU memory per shape than a bake.
+- [x] Measure the cost (BONES-011, below): with a render prefab per shape, bones cost more GPU memory than a bake.
 - [x] One shared render prefab per rig with per-instance poses (`BonePoseSystem`, `VariantBoneSetup`; HowTo.md
-  section 3). Measurement pending (BONES-011).
+  section 3). Bones now draw 77 % less mesh data than the bake (BONES-011, 10 Dec, below).
 - [ ] Tier 4 anchors.
 
 **Measurement (BONES-011, 9 Dec 2026, Debug build, fixture):** 40 residential houses of mixed types, each with two
@@ -71,6 +71,25 @@ vertex. Only the LODs are shared per rig.
   instance bones from the prefab's default pose when a building leaves near-camera range, so the poses would have to
   be written again after every reinit. Smaller steps: a 4-byte bone stream (one UInt8 index, no weights) instead
   of 20 bytes, and preferring 3×3 where it is within the tolerance (already the order).
+
+**Measurement with the shared render prefab per rig (BONES-011, 10 Dec 2026, Debug build, fixture):** 40 houses
+of the 7 most common residential types, random plan trapezoids, all 40 on bones in the bone run.
+
+| | Bones | Baked |
+|---|---|---|
+| Meshes the shapes draw (LOD 0 per render prefab, all LODs) | 21, 3.6 MB | 97, 15.9 MB |
+| Game's loaded meshes (`BatchMeshSystem`) | 738, 74.1 MB | 776, 85.2 MB |
+| New geometry on disk | 0 MB (rigs existed from earlier runs) | 15.9 MB |
+| Mean bake | 27 ms | 17 ms |
+| Paused frame time | 61.2 ms | 61.1 ms |
+
+- Shapes of one rig now draw one mesh: −77 % drawn mesh data where the per-shape clones gave +37 %. The saving grows
+  with shapes per rig (here 40 shapes on 7 types).
+- The rigs (and so the bake time) are paid once per mesh, tier and box; later shapes on a rig only plan and pose.
+- **Bug found by eye and fixed:** the game sorts a mesh's bones by depth (unstably), so poses written in layout
+  order paired the wrong bones and tore every grid shape; one-piece leans looked right. Poses now go by
+  `m_BindIndex`, and the meshes probe compares the skinned result per bind index (`skinWorst`), so the BONES specs
+  catch it.
 
 ## 1. What changed since BakeSpeed.md ("Replacing the bake with bones")
 
