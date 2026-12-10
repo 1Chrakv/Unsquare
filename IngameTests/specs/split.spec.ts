@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { bends } from "../src/bones.js";
 import { bridge } from "../src/bridge.js";
 import { corner, distanceXZ, Face, offsets, sameBounds } from "../src/expect.js";
 import { building, readFixture, skip, skipAfterChanges } from "../src/fixture.js";
@@ -137,7 +138,7 @@ describe("SPLIT – edit modes and split cages", () => {
     expect(cage.lotDeformed, "the lot stays").toBe(false);
     await bridge.frames(10);
     expect((await bridge.info(storey.id)).prefab).toMatch(/__uq/);
-    expect(sameBounds((await bridge.meshes(storey.id)).meshes, before), "the storey leans").toBe(false);
+    expect(bends(await bridge.meshes(storey.id), before), "the storey leans").toBe(true);
     if (!(await flatExtension())) await skipAfterChanges(context, "storey checked; no ground-level extension beside a building in the fixture");
   });
 
@@ -160,7 +161,7 @@ describe("SPLIT – edit modes and split cages", () => {
     expect(cage.lotDeformed, "the lot cage stays").toBe(false);
     await bridge.frames(10);
     expect((await bridge.info(ward.id)).prefab).toMatch(/__uq/);
-    expect(sameBounds((await bridge.meshes(ward.id)).meshes, wardMeshes), "the wing bends").toBe(false);
+    expect(bends(await bridge.meshes(ward.id), wardMeshes), "the wing bends").toBe(true);
     const after = (await bridge.nets(hospital)).nodes;
     nodes.forEach((node, i) => expect(distanceXZ(after[i].local, node.local), `path node ${node.id}`).toBeLessThan(0.05));
 
