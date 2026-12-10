@@ -1,12 +1,17 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { pieces, trapezoid } from "../src/bones.js";
 import { bridge, type Vec3 } from "../src/bridge.js";
 import { corner, Face } from "../src/expect.js";
-import { building, skip } from "../src/fixture.js";
+import { building, readFixture, skip } from "../src/fixture.js";
 import { move, refused, target, useCity } from "../src/setup.js";
 
 describe("BONES – bone variants", () => {
   useCity();
+  // Only buildings near the camera have bones: start every test with the fixture houses in view.
+  beforeEach(async () => {
+    const houses = readFixture().buildings.sameTypeA;
+    if (houses) await bridge.setCamera({ focus: houses, distance: 120, pitch: 30, yaw: 0 });
+  });
 
   it("BONES-001 a lean is drawn with bones: one piece per mesh, bone buffers on the building", async (context) => {
     const house = await building(context, "sameTypeA");
@@ -115,8 +120,9 @@ describe("BONES – bone variants", () => {
     expect((await bridge.meshes(house)).pose?.matches).toBe(true);
     const near = await bridge.camera();
     await bridge.mode(false); // a selected building stays drawn (overlay)
-    // Low and looking down far away: a high camera keeps much of the map, shadows included, in culling.
-    await bridge.setCamera({ point: [near.pivot[0] + 3000, near.pivot[1], near.pivot[2] - 3000] as Vec3, distance: 20, pitch: 89, yaw: -180 });
+    // Low, looking down and 8.5 km away (towards the map centre): at 3 km a house stays in culling.
+    const away = (v: number) => (v > 0 ? -6000 : 6000);
+    await bridge.setCamera({ point: [near.pivot[0] + away(near.pivot[0]), near.pivot[1], near.pivot[2] + away(near.pivot[2])] as Vec3, distance: 20, pitch: 89, yaw: -180 });
     let left = false;
     for (let i = 0; i < 30 && !left; i++) {
       await bridge.frames(60);
