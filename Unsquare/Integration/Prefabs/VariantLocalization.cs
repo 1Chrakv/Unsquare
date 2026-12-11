@@ -50,7 +50,9 @@ namespace Unsquare.Integration.Prefabs
                     return;
                 foreach (var (variantKey, baseKey) in VariantLocaleKeys.Aliases(variantName, baseName))
                 {
-                    if (!dictionary.ContainsID(variantKey) && dictionary.TryGetValue(baseKey, out string text))
+                    // A language switch copies the old aliases in as English fallback entries: overwrite them.
+                    if (dictionary.TryGetValue(baseKey, out string text)
+                        && !(dictionary.TryGetValue(variantKey, out string current) && current == text))
                         dictionary.Add(variantKey, text);
                 }
             }
