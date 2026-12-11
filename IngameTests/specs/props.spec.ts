@@ -3,7 +3,7 @@ import { bridge, type CageJson, type SubObjectJson, type Vec3 } from "../src/bri
 import { angleDiff, cageMap, corner, expectSamePlan, Face, yaw } from "../src/expect.js";
 import { building } from "../src/fixture.js";
 import { LogWatch } from "../src/log.js";
-import { move, rebuildProps, target, useCity } from "../src/setup.js";
+import { bakes, move, rebuildProps, target, useCity } from "../src/setup.js";
 
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -116,7 +116,10 @@ describe("PROPS – props and ground items", () => {
     const before = await bridge.areas(house);
     const log = LogWatch.fromNow();
     await move("Corner", corner(1, 0, 1), [-1.3, 0, 0]);
-    await log.waitFor(/Attachments of .*Areas off/);
+    // A variant is created once per game session; a rerun reuses it, so look for its creation in the whole log.
+    const variant = bakes(log).at(-1)?.variant;
+    expect(variant, "a bake").toBeDefined();
+    expect(LogWatch.fromStart().matching(new RegExp(`Attachments of ${variant}: .*Areas off`))).not.toHaveLength(0);
     expectSamePlan(await bridge.areas(house), before);
   });
 });
