@@ -39,7 +39,7 @@ function write(name: string, data: unknown) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const file = path.join(outDir, `${stamp}-${name}.json`);
   fs.writeFileSync(file, JSON.stringify(data, null, 2));
-  console.log(`→ ${file}`);
+  console.log(`-> ${file}`);
 }
 
 const ms = (start: number) => Date.now() - start;
@@ -86,7 +86,7 @@ async function survey() {
   fs.mkdirSync(outDir, { recursive: true });
   fs.writeFileSync(surveyFile, JSON.stringify(data, null, 2));
   console.log(`${all.length} buildings, ${deformable.length} deformable, ${prefabs.length} prefabs; load ${loadMs} ms`);
-  console.log(`Top prefabs: ${prefabs.slice(0, 8).map((p) => `${p.prefab} ×${p.count}`).join(", ")}`);
+  console.log(`Top prefabs: ${prefabs.slice(0, 8).map((p) => `${p.prefab} x${p.count}`).join(", ")}`);
   write("survey", { loadMs, buildings: all.length, deformable: deformable.length, prefabs: prefabs.slice(0, 40), stats: await bridge.renderStats() });
 }
 
@@ -112,7 +112,7 @@ function plans(scenario: string, method: MeshMethod, max: number): Plan[] {
       return deformable.filter((b) => b.prefab === top).slice(0, max).map((b) => plan(b, "trapezoid", 2));
     }
     case "same-prefab": {
-      // Every instance a shape of its own: four plan kinds × sizes 0.5, 0.6, … m.
+      // Every instance a shape of its own: four plan kinds x sizes 0.5, 0.6, ... m.
       const top = prefabs[0].prefab;
       const kinds: ShapeKind[] = ["trapezoid", "taper", "taller", "lean"];
       return deformable
@@ -246,6 +246,8 @@ function summary(values: number[]) {
 async function measure(save: string) {
   const label = option("label", save)!;
   const tours = Number(option("tours", "3"));
+  const frames = Number(option("frames", "600"));
+  const tourFrames = Number(option("tourFrames", "1800"));
   const { tour, closeView, overview } = readSurvey();
   const guard = AutosaveGuard.start();
   try {
@@ -258,20 +260,20 @@ async function measure(save: string) {
     await bridge.load(save);
     const loadMs = ms(loadStart);
     await bridge.speed(0);
-    await bridge.frames(600);
+    await bridge.frames(frames);
     const afterLoad = { stats: await bridge.renderStats(), process: processStats() };
     await bridge.setCamera({ point: closeView.point, yaw: closeView.yaw, pitch: closeView.pitch, distance: closeView.distance });
-    await bridge.frames(300);
-    const close = await bridge.frameStats(600);
+    await bridge.frames(frames / 2);
+    const close = await bridge.frameStats(frames);
     await bridge.setCamera({ point: overview.point, yaw: overview.yaw, pitch: overview.pitch, distance: overview.distance });
-    await bridge.frames(300);
-    const far = await bridge.frameStats(600);
+    await bridge.frames(frames / 2);
+    const far = await bridge.frameStats(frames);
     const tourRuns = [];
-    for (let i = 0; i < tours; i++) tourRuns.push(await bridge.tour(tour, 1800));
+    for (let i = 0; i < tours; i++) tourRuns.push(await bridge.tour(tour, tourFrames));
     const afterTour = { stats: await bridge.renderStats(), process: processStats() };
     await bridge.setCamera({ point: closeView.point, yaw: closeView.yaw, pitch: closeView.pitch, distance: closeView.distance });
     await bridge.speed(3);
-    const running = await bridge.frameStats(900);
+    const running = await bridge.frameStats(frames);
     await bridge.speed(0);
     write(`measure-${label}`, {
       save, label, startMs, loadMs, afterLoad, close, far, tours: tourRuns, afterTour, running,
