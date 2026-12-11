@@ -38,11 +38,12 @@ namespace Unsquare.Core.Editing
         public bool CanUndo => _undo.Count > 0;
         public bool CanRedo => _redo.Count > 0;
 
-        /// <summary>Adds an edit unless it changed nothing.</summary>
-        public void Record(TKey building, DeformSpec before, DeformSpec after)
+        /// <summary>Adds an edit unless it changed nothing, neither the spec nor the view (if given).</summary>
+        public void Record(TKey building, DeformSpec before, DeformSpec after, CageOffsets beforeView = null,
+            CageOffsets afterView = null)
         {
-            var edit = new CageEdit<TKey>(building, before, after);
-            if (before.Equals(after))
+            var edit = new CageEdit<TKey>(building, before, after, beforeView, afterView);
+            if (before.Equals(after) && Equals(beforeView, afterView))
                 return;
             _redo.Clear();
             _undo.Add(edit);

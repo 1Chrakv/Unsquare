@@ -20,6 +20,27 @@ namespace Unsquare.Tests.Editing
         }
 
         [Test]
+        public void Record_SameSpecOtherView_IsRecordedWithViews()
+        {
+            var history = new EditHistory<int>(10);
+            var shown = Up(0.1f).LotOffsets;
+            var next = Up(0.2f).LotOffsets;
+            history.Record(1, Up(0.1f), Up(0.1f), shown, next);
+            Assert.That(history.TryUndo(out var edit), Is.True);
+            Assert.That(edit.BeforeView, Is.EqualTo(shown));
+            Assert.That(edit.AfterView, Is.EqualTo(next));
+        }
+
+        [Test]
+        public void Record_SameSpecSameView_IsIgnored()
+        {
+            var history = new EditHistory<int>(10);
+            var shown = Up(0.1f).LotOffsets;
+            history.Record(1, Up(0.1f), Up(0.1f), shown, Up(0.1f).LotOffsets);
+            Assert.That(history.CanUndo, Is.False);
+        }
+
+        [Test]
         public void Record_FlagOnlyChange_IsRecorded()
         {
             var history = new EditHistory<int>(10);

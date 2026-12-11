@@ -78,7 +78,9 @@ namespace Unsquare.Api
             NeighbourAlignOptions options);
 
         /// <summary>Requests both cages and the terrain flag as given on the lot box, e.g. to replay an undo step.</summary>
-        DeformRequestResult Apply(Entity building, DeformSpec spec);
+        /// <param name="editView">Edit-cage offsets shown when the spec was made (undo history); kept for display when
+        /// they convert to the spec on the lot box, so a raised cage shows the step the user saw.</param>
+        DeformRequestResult Apply(Entity building, DeformSpec spec, CageOffsets editView = null);
 
         /// <summary>Nudges a handle of the target cage relative to its current view, e.g. for +/- buttons.</summary>
         DeformRequestResult MoveHandle(Entity building, CageTarget target, CageHandle handle, float3 delta);

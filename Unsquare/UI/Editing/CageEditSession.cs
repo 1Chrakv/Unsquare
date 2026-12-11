@@ -149,7 +149,7 @@ namespace Unsquare.UI.Editing
             if (!IsEnabled || !TryGetCage(out var state))
                 return Record(command, DeformRequestResult.NotDeformable);
             var result = _service.Link(Target, follower);
-            RememberEdit(state.TargetSpec, result);
+            RememberEdit(state, result);
             return RecordOneShot(command, result);
         }
 
@@ -162,7 +162,7 @@ namespace Unsquare.UI.Editing
             if (mode == state.BlendMode)
                 return DeformRequestResult.Accepted;
             var result = _service.SetBlendMode(Target, mode);
-            RememberEdit(state.TargetSpec, result);
+            RememberEdit(state, result);
             return RecordOneShot(command, result);
         }
 
@@ -334,7 +334,8 @@ namespace Unsquare.UI.Editing
                 return;
             var handle = ActiveDrag.Handle;
             if (TryGetCage(out var state))
-                _history.Record(Target, _dragStart.TargetSpec, state.TargetSpec);
+                _history.Record(Target, _dragStart.TargetSpec, state.TargetSpec, _dragStart.TargetOffsets,
+                    state.TargetOffsets);
             ActiveDrag = null;
             DragAxis = -1;
             _service.BakeNow(Target);
@@ -359,7 +360,7 @@ namespace Unsquare.UI.Editing
             if (!TryGetCage(out var state))
                 return Record("Reset", DeformRequestResult.NotDeformable);
             var result = _service.Reset(Target, EditMode);
-            RememberEdit(state.TargetSpec, result);
+            RememberEdit(state, result);
             return RecordOneShot($"Reset ({EditMode})", result);
         }
 
@@ -377,7 +378,7 @@ namespace Unsquare.UI.Editing
             var building = Target;
             bool started = _service.TryFitToGround(building, EditMode, mode, (before, result) =>
             {
-                RememberEdit(building, before, result);
+                RememberEdit(building, before, null, result);
                 _service.BakeNow(building);
                 Record($"{command} on {building}", result);
             });
@@ -420,7 +421,7 @@ namespace Unsquare.UI.Editing
             }
             bool lift = !state.TerrainLift;
             var result = _service.SetTerrainLift(Target, lift);
-            RememberEdit(state.TargetSpec, result);
+            RememberEdit(state, result);
             return RecordOneShot($"Terrain lift {(lift ? "on" : "off")}", result);
         }
 
@@ -434,7 +435,7 @@ namespace Unsquare.UI.Editing
                 return Record("Always bake", DeformRequestResult.NotDeformable);
             bool forceBake = !state.ForceBake;
             var result = _service.SetForceBake(Target, forceBake);
-            RememberEdit(state.TargetSpec, result);
+            RememberEdit(state, result);
             return RecordOneShot($"Always bake {(forceBake ? "on" : "off")}", result);
         }
 
@@ -445,7 +446,7 @@ namespace Unsquare.UI.Editing
             if (!TryGetCage(out var state))
                 return Record(command, DeformRequestResult.NotDeformable);
             var result = _service.AlignToNeighbour(Target, EditMode, side, AlignMode, Options.Align);
-            RememberEdit(state.TargetSpec, result);
+            RememberEdit(state, result);
             return RecordOneShot(command, result);
         }
 
@@ -456,7 +457,7 @@ namespace Unsquare.UI.Editing
             if (!TryGetCage(out var state))
                 return Record(command, DeformRequestResult.NotDeformable);
             var result = _service.AlignGroundToNeighbour(Target, EditMode, side, Options.Align);
-            RememberEdit(state.TargetSpec, result);
+            RememberEdit(state, result);
             return RecordOneShot(command, result);
         }
 
@@ -571,7 +572,8 @@ namespace Unsquare.UI.Editing
                 }
                 SetTarget(edit.Building);
                 Record($"{(undo ? "Undo" : "Redo")} on {edit.Building}",
-                    _service.Apply(edit.Building, undo ? edit.Before : edit.After));
+                    _service.Apply(edit.Building, undo ? edit.Before : edit.After,
+                        undo ? edit.BeforeView : edit.AfterView));
                 return;
             }
             if (undo)
@@ -591,7 +593,7 @@ namespace Unsquare.UI.Editing
             if (!TryGetCage(out var state))
                 return Record(command, DeformRequestResult.NotDeformable);
             var result = _service.SetOffsets(Target, state, change(state.TargetOffsets));
-            RememberEdit(state.TargetSpec, result);
+            RememberEdit(state, result);
             return Record(command, result);
         }
 
@@ -602,15 +604,17 @@ namespace Unsquare.UI.Editing
             return Record(command, result);
         }
 
-        private void RememberEdit(DeformSpec before, DeformRequestResult result) =>
-            RememberEdit(Target, before, result);
+        private void RememberEdit(CageState before, DeformRequestResult result) =>
+            RememberEdit(Target, before.TargetSpec, before.TargetOffsets, result);
 
-        // The request is read back, so clamping is part of the edit.
-        private void RememberEdit(Entity building, DeformSpec before, DeformRequestResult result)
+        // The request is read back, so clamping is part of the edit. Views are kept only when the one before is known.
+        private void RememberEdit(Entity building, DeformSpec before, CageOffsets beforeView,
+            DeformRequestResult result)
         {
             if ((result is DeformRequestResult.Accepted or DeformRequestResult.Clamped) &&
                 _service.TryGetCage(building, EditMode, out var state))
-                _history.Record(building, before, state.TargetSpec);
+                _history.Record(building, before, state.TargetSpec, beforeView,
+                    beforeView == null ? null : state.TargetOffsets);
         }
 
         private void SetPickKind(HandleSelection selection)
