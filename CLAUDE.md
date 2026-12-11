@@ -141,7 +141,8 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
 - With deformed on-lot upgrades (e.g. a storey), the cage shown and edited (`BuildingDescription.EditBox`,
   `CageState.Box`) is raised to their top. Variants are still named and baked on the lot box; `DeformService`
   converts offsets between the two (`ExtendedCage.Convert`, exact up to the 0.1 m grid) and keeps the last edit
-  offsets per building, so converting back never swallows a nudge.
+  offsets per building, so converting back never swallows a nudge. History entries carry the offsets shown
+  (`CageEdit.BeforeView`/`AfterView`), so undo returns to the step the user saw even when the lot spec didn't change.
 - The building's mesh box (`TryMeasureMeshes`) is only used as the facade-alignment box for props. Flat or
   meshless lots (parks) fall back to the lot box. The Unsquare tool raycasts building lots, so parks are pickable.
 - All attachments (`IAttachmentDeformer`, per kind switchable in `AttachmentOptions`) are deformed in the clone's

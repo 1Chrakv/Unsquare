@@ -330,13 +330,19 @@ namespace Unsquare.Api
         }
 
         /// <summary>Requests both cages as given on the lot box (what <see cref="CageState.TargetSpec"/> holds).</summary>
-        public DeformRequestResult Apply(Entity building, DeformSpec spec)
+        public DeformRequestResult Apply(Entity building, DeformSpec spec, CageOffsets editView = null)
         {
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
             if (!_pipeline.TryDescribe(building, out var description))
                 return DeformRequestResult.NotDeformable;
-            return Request(building, description, spec);
+            var result = Request(building, description, spec, out var requested);
+            var editBox = description.EditBox;
+            if (editView != null && !editBox.Equals(description.LotBox) &&
+                (result == DeformRequestResult.Accepted || result == DeformRequestResult.Clamped) &&
+                ExtendedCage.Convert(editBox, editView, description.LotBox).Equals(requested.LotOffsets))
+                _editOffsets[building] = new EditOffsets(editBox, requested.LotOffsets, editView);
+            return result;
         }
 
         private DeformRequestResult Request(Entity building, in BuildingDescription description, DeformSpec spec) =>
