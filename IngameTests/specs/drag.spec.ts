@@ -3,7 +3,7 @@ import { bridge, type Vec3 } from "../src/bridge.js";
 import { corner, edge, expectApplied, expectNear, Face, offsets } from "../src/expect.js";
 import { building } from "../src/fixture.js";
 import { LogWatch } from "../src/log.js";
-import { bakes, target, useCity } from "../src/setup.js";
+import { bakes, rebuildProps, target, useCity } from "../src/setup.js";
 
 const Top = [2, 3, 6, 7];
 
@@ -85,7 +85,9 @@ describe("DRAG – dragging", () => {
 
   it("DRAG-010 dragging the whole cage shifts building, props and lot together", async (context) => {
     const house = await building(context, "plainHouse");
-    await target(house, "Cage");
+    await target(house);
+    await rebuildProps(); // the fixture's garden benches and lights differ from the ones the game picks now
+    await bridge.handle("Cage");
     // Road utility hook-ups are placed by the game at the building's origin, which a deformation never moves.
     const props = (await bridge.subObjects(house)).filter((p) => !p.secondary);
     await bridge.drag({ translate: [3, 0, 0], frames: 10 });
