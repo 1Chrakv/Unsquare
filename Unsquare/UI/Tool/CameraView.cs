@@ -25,9 +25,13 @@ namespace Unsquare.UI.Tool
         {
             view = default;
             var camera = Camera.main;
-            if (camera == null || Screen.height <= 0 || !(camera.fieldOfView > 0f && camera.fieldOfView < 180f))
+            if (camera == null || Screen.height <= 0)
                 return false;
-            view = new CameraView(camera, camera.transform.position, new ViewScale(camera.fieldOfView, Screen.height));
+            // The projection, not fieldOfView: it is what renders and what screen points and rays use.
+            float yScale = camera.projectionMatrix.m11;
+            if (!(yScale > 0f) || float.IsInfinity(yScale))
+                return false;
+            view = new CameraView(camera, camera.transform.position, ViewScale.FromProjection(yScale, Screen.height));
             return true;
         }
     }
