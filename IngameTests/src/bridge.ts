@@ -166,6 +166,8 @@ export interface InfoJson {
 export interface SubObjectJson {
   id: string;
   prefab: string;
+  /** Placed by the game, not the prefab (road utility hook-ups at the building's origin); never deformed. */
+  secondary: boolean;
   world: Vec3;
   local: Vec3;
   forward: Vec3;

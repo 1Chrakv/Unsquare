@@ -86,7 +86,8 @@ describe("DRAG – dragging", () => {
   it("DRAG-010 dragging the whole cage shifts building, props and lot together", async (context) => {
     const house = await building(context, "plainHouse");
     await target(house, "Cage");
-    const props = await bridge.subObjects(house);
+    // Road utility hook-ups are placed by the game at the building's origin, which a deformation never moves.
+    const props = (await bridge.subObjects(house)).filter((p) => !p.secondary);
     await bridge.drag({ translate: [3, 0, 0], frames: 10 });
     const cage = await bridge.settled();
     for (const c of offsets(cage.targetOffsets)) expect(c).toEqual([3, 0, 0]);

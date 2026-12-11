@@ -20,6 +20,7 @@ using Unsquare.UI.Overlay;
 using AreaNode = Game.Areas.Node;
 using AreaSubArea = Game.Areas.SubArea;
 using NetSubNet = Game.Net.SubNet;
+using Secondary = Game.Objects.Secondary;
 using SubObject = Game.Objects.SubObject;
 using Transform = Game.Objects.Transform;
 
@@ -271,6 +272,8 @@ namespace Unsquare.Automation.Commands
                     {
                         ["id"] = BridgeContext.Id(sub.m_SubObject),
                         ["prefab"] = _context.PrefabName(sub.m_SubObject),
+                        // Made by the game, not the prefab: e.g. road utility hook-ups at the building's origin.
+                        ["secondary"] = Entities.HasComponent<Secondary>(sub.m_SubObject),
                         ["world"] = BridgeContext.Json(own.m_Position),
                         ["local"] = BridgeContext.Json(BuildingSpace.PointToBuilding(transform, own.m_Position)),
                         ["forward"] = BridgeContext.Json(BuildingSpace.DirectionToBuilding(transform,
