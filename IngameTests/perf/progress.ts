@@ -1,5 +1,5 @@
 // One progress line per minute for a perf campaign: current step, total progress, deformed buildings in the city.
-// Usage: tsx perf/progress.ts <campaign start ISO time>
+// Usage: tsx perf/progress.ts <campaign start ISO time> build:mix:Auto:500,measure:mix-Auto-500,…
 // Steps mirror the campaign script and count as done once their result file exists. Bridge stats are read only
 // during builds: during measurements they would disturb the frame times.
 import fs from "node:fs";
@@ -25,21 +25,19 @@ const build = (scenario: string, method: string, count: number, from = 0, extra 
   from,
   count,
 });
-const measure = (label: string): Step => ({ file: `measure-${label}`, label: `measure ${label}`, seconds: 330 });
-const steps: Step[] = [
-  build("mix", "Auto", 500, 250, 10),
-  build("same-shape", "Bake", 100),
-  build("same-shape", "Bones", 100),
-  build("distinct", "Bake", 100),
-  build("distinct", "Bones", 100),
-  measure("plain"),
-  measure("mix-Auto-500"),
-  measure("same-shape-Bake"),
-  measure("same-shape-Bones"),
-  measure("distinct-Bake"),
-  measure("distinct-Bones"),
-];
+const measure = (label: string): Step => ({ file: `measure-${label}`, label: `measure ${label}`, seconds: 450 });
 
+// Steps as "build:<scenario>:<method>:<count>" or "measure:<label>", comma-separated (third argument).
+function parse(text: string): Step[] {
+  return text.split(",").map((item) => {
+    const [kind, ...rest] = item.split(":");
+    if (kind === "build") return build(rest[0], rest[1], Number(rest[2]));
+    if (kind === "measure") return measure(rest[0]);
+    throw new Error(`Unknown step '${item}'.`);
+  });
+}
+
+const steps = parse(process.argv[3] ?? "measure:plain");
 const since = new Date(process.argv[2] ?? 0).getTime();
 const dir = path.join(runsDir, "perf");
 const total = steps.reduce((sum, s) => sum + s.seconds, 0);
