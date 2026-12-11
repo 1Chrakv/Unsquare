@@ -8,8 +8,10 @@ compare with bakes for one building repeated and for many different buildings?
 (no rebakes) and about +84 MB of loaded mesh memory after a camera tour (+36 % on 231 MB), +0.4 GB process memory and
 +0.2 GB VRAM. Auto drew 89 % of them with bones. One building type repeated 100× with one shape costs nothing extra
 with either method (one variant prefab, +1 batch group). 100 different buildings cost +15 MB loaded mesh baked
-and +31 MB on bones: one-off rigs cost about twice their bake, as BonePerformance.md predicted for k = 1. Frame
-times showed no difference in any scenario at this sample size.
+and +31 MB on bones: one-off rigs cost about twice their bake, as BonePerformance.md predicted for k = 1. One
+building type with 76 different shapes is where bones win: baked +76 batch groups, +100 loaded meshes, +4 MB mesh
+and +19 MB VRAM; bones +2 batch groups, +8 meshes and nothing measurable in memory. Frame times showed no difference
+in any scenario at this sample size.
 
 ## Setup
 
@@ -34,9 +36,10 @@ times showed no difference in any scenario at this sample size.
 | mix | 100 / 250 / 500 random buildings across the city | trapezoid 35 %, taller 20 %, lean 15 %, taper 15 %, twist 15 %; 1–4 m | Auto |
 | same-shape | 100 instances of `EU_ResidentialLow01_L3_2x6` | one identical trapezoid | Bake vs Bones |
 | distinct | 100 buildings, each a different prefab | trapezoid 2 m each | Bake vs Bones |
+| same-prefab (run afterwards, 22:37) | 100 instances of `EU_ResidentialLow01_L3_2x6` | trapezoid, taper, taller, lean, 0.5–2.9 m (76 distinct on the 0.1 m grid) | Bake vs Bones |
 
-Not run (dropped for time): mix with forced Bake, 1,000/2,000 sweep points, same prefab with different shapes, tiers,
-edit latency with many variants, cold-cache load, graphics settings, several tours per condition.
+Not run (dropped for time): mix with forced Bake, 1,000/2,000 sweep points, tiers, edit latency with many variants,
+cold-cache load, graphics settings, several tours per condition.
 
 ## Build results (in the running session)
 
@@ -49,6 +52,8 @@ edit latency with many variants, cold-cache load, graphics settings, several tou
 | same-shape-Bones | 100 | 100 / 0 | 1 (1) | 884 / 933 | 0.1 | 0 | 2.8 | 100 | 3947 / 787 |
 | distinct-Bake | 100 | 0 / 100 | 100 (0) | 972 / 1118 | 43 | 75 | 2.7 | 100 | 4268 / 804 |
 | distinct-Bones | 100 | 99 / 1 | 100 (99) | 887 / 922 | 15 | 0 | 2.7 | 100 | 4268 / 804 |
+| same-prefab-Bake | 100 | 0 / 100 | 76 (0) | 967 / 1432 | 26 | 0 | 2.7 | 100 | 4490 / 808 |
+| same-prefab-Bones | 100 | 100 / 0 | 76 (76) | 916 / 1353 | 11 | 0 | 2.8 | 100 | 4490 / 808 |
 
 The cache started at 3,361 files / 746 MB (earlier sessions). Save size and save time don't change with deformations
 (the save stores the base prefab plus a small `SavedCage` per building).
@@ -74,6 +79,8 @@ The cache started at 3,361 files / 746 MB (earlier sessions). Save size and save
 | same-shape-Bones | 89.6 | 81 / 233 | 1,910 | 2,015 | 100 | 8,621 | 17,958 | 100 | 83 | 83 | 6 | 183 |
 | distinct-Bake | 75.0 | 83 / 246 | 2,014 | 2,108 | 0 | 8,521 | 17,733 | 83 | 83 | 83 | 5 | 183 |
 | distinct-Bones | 75.7 | 88 / **262** | 2,013 | 2,108 | 99 | 8,525 | 17,792 | 83 | 83 | 83 | 5 | 150 |
+| same-prefab-Bake | 75.1 | 81 / 235 | **2,004** | **2,090** | 0 | 8,509 | 17,835 | 83 | 83 | 83 | 5 | 133 |
+| same-prefab-Bones | 73.9 | 81 / 230 | **1,912** | **2,016** | 100 | 8,491 | 17,918 | 133 | 67 | 83 | 4 | 150 |
 
 Medians were 66.7 ms (15 fps) in every run and view. Skeleton heap buffer stayed at its initial 8 MB in all runs
 (in use: 4.1 MB plain, 4.4–5.3 MB with bones). No variant was rebaked on any load (all from the geometry cache).
@@ -99,9 +106,16 @@ frames over 100 ms in the tour are within noise (the plain run's tour had the mo
    or rig). This is the k = 1 case of BonePerformance.md 4.3 (predicted ×1.5–2.3, measured ×2.1). In the random mix,
    475 prefabs for 500 buildings and 420 boned: the realistic city leans to one-off rigs, so improvements 1 (4 B bone
    stream) and 3 (bones from the second shape) of BonePerformance.md matter more than the row case.
-5. **Edits stay fast in a large city:** bakes 43–56 ms on average, edits ~0.9 s each through the bridge at 15 fps (frame
+5. **Many shapes of one building type: bones win.** 76 shapes of one small house: baked, each shape is a mesh and a
+   batch group of its own (+100 loaded meshes, +76 groups, +760 batches, +4 MB mesh, +19 MB VRAM); on bones they
+   share two rigs (+8 meshes, +2 groups, +20 batches, mesh and VRAM equal to the plain city, +1,492 bones). The
+   absolute bytes are small because this house is small (low-density 2×6); the ratio is what scales with larger
+   meshes and with more shapes per rig. Ruston has 1,763 of this house and its top eight types cover ~5,200
+   buildings, so rows and streets of growables are this case. One close-up p99 was one VSync step higher (133 vs
+   83 ms) on bones; the tour and far view were not: repeat before reading anything into it.
+6. **Edits stay fast in a large city:** bakes 43–56 ms on average, edits ~0.9 s each through the bridge at 15 fps (frame
    bound), constant from 5 to 500 existing variants; no errors in 1,200 edits.
-6. **Load and save:** +15 s load for 500 deformed buildings (88 vs 73 s), nothing rebaked; saves 2.7–2.8 s and
+7. **Load and save:** +15 s load for 500 deformed buildings (88 vs 73 s), nothing rebaked; saves 2.7–2.8 s and
    100–101 MB regardless of deformations. The geometry cache grew 41 MB for the 500 mix shapes.
 
 ## Next steps
