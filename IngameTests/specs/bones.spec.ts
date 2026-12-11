@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { pieces, trapezoid } from "../src/bones.js";
+import { pieces, trapezoid, useSpecBoneTolerance } from "../src/bones.js";
 import { bridge, type Vec3 } from "../src/bridge.js";
 import { corner, Face } from "../src/expect.js";
 import { building, readFixture, skip } from "../src/fixture.js";
@@ -7,6 +7,7 @@ import { move, refused, target, useCity } from "../src/setup.js";
 
 describe("BONES – bone variants", () => {
   useCity();
+  useSpecBoneTolerance();
   // Only buildings near the camera have bones: start every test with the fixture houses in view.
   beforeEach(async () => {
     const houses = readFixture().buildings.sameTypeA;

@@ -159,7 +159,7 @@ namespace Unsquare.UI.Input
         public bool BendWithBones { get; set; }
 
         [SettingsUISection(SettingsTab, PerformanceGroup)]
-        [SettingsUISlider(min = 0.01f, max = 0.25f, step = 0.01f, unit = Unit.kFloatTwoFractions)]
+        [SettingsUISlider(min = 0.01f, max = 1f, step = 0.01f, unit = Unit.kFloatTwoFractions)]
         public float BoneTolerance { get; set; }
 
         /// <summary>Hides the popups that ask to convert old saves; the one offering to restore archived shapes stays.</summary>

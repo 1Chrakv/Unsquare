@@ -24,7 +24,7 @@ namespace Unsquare.Tests.Options
             Assert.That(options.KeepOnLevelUp, Is.True);
             Assert.That(options.SourceMeshBudgetVertices, Is.EqualTo(1_000_000));
             Assert.That(options.BendWithBones, Is.True);
-            Assert.That(options.BoneToleranceMeters, Is.EqualTo(0.05f));
+            Assert.That(options.BoneToleranceMeters, Is.EqualTo(0.25f));
         }
 
         [TestCase(-0.1, 2f, 1f, 1f, 1000L, 0.05f)]

@@ -11,7 +11,7 @@ namespace Unsquare.Core.Options
     public sealed class PipelineOptions
     {
         public static readonly PipelineOptions Default = new(CageLimits.Default, AttachmentOptions.Default, 0.2, 2f, 1f,
-            1f, true, 1_000_000, true, 0.05f);
+            1f, true, 1_000_000, true, 0.25f);
 
         private const long BytesPerGigabyte = 1024L * 1024 * 1024;
 

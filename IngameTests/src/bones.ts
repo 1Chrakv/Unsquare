@@ -1,6 +1,22 @@
+import { afterAll, beforeAll } from "vitest";
 import { bridge, type MeshJson, type MeshesJson } from "./bridge.js";
 import { corner, edge, sameBounds } from "./expect.js";
 import { move } from "./setup.js";
+
+/** Bone accuracy the BONES specs were measured at: which shapes fit which grid depends on it, not on the default. */
+export const SpecBoneTolerance = 0.05;
+
+/** Pins the bone accuracy for a spec file and restores the player's value afterwards. */
+export function useSpecBoneTolerance() {
+  let keep: unknown;
+  beforeAll(async () => {
+    keep = (await bridge.settings()).BoneTolerance;
+    await bridge.setSettings({ BoneTolerance: SpecBoneTolerance });
+  });
+  afterAll(async () => {
+    if (keep !== undefined) await bridge.setSettings({ BoneTolerance: keep });
+  });
+}
 
 /** The vertical edge at +X on the street side: moving it outwards makes a plan trapezoid. */
 export const FrontRightEdge = edge(corner(1, 0, 1), corner(1, 1, 1));

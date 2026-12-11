@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FrontLeftEdge, FrontRightEdge, pieces, trapezoid } from "../../src/bones.js";
+import { FrontLeftEdge, FrontRightEdge, pieces, trapezoid, useSpecBoneTolerance } from "../../src/bones.js";
 import { bridge } from "../../src/bridge.js";
 import { building, cleanUp, loadFixture, skip } from "../../src/fixture.js";
 import { LogWatch } from "../../src/log.js";
@@ -32,6 +32,7 @@ function assetSizes() {
 const geometryBytes = () => [...assetSizes().values()].reduce((sum, size) => sum + size, 0);
 
 describe("BONES – bone variants across saves, level-ups and many buildings", () => {
+  useSpecBoneTolerance();
   let keep: Record<string, unknown>;
   beforeAll(async () => {
     keep = await bridge.settings();
