@@ -155,6 +155,8 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
     the game splits prefab curves at junctions. Path ends side-connected to a road (the road edge's
     `ConnectedNode` buffer) slide along it (`LotRemap.TryRemapAlong`, distance to the road kept) and get their
     curve position updated; nodes that are the start or end of an outside edge never move.
+- Road utility hook-ups (`Secondary` utility objects of `RoadConnectionSystem`, e.g. `Sewage Pipe Node`) are placed
+  by the game at the building entity's origin and stay there when its shape moves; they are not prefab props (#24).
 - Ground items keep their heights (the game projects them on the terrain). Lot size, zone cells and the terrain
   flattening outline stay rectangular; a lot outline leaving its plot only warns (`LotBounds`). Deforming the
   terraform footprint was researched and tried without success: see `Unsquare/LotFootprint.md` before retrying.
