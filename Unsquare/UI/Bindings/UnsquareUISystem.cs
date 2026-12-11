@@ -82,13 +82,13 @@ namespace Unsquare.UI.Bindings
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "canSelectGroundFitMode",
                 () => _editor.Session.EditMode != CageTarget.Building));
             AddBinding(new TriggerBinding(Group, "toggleTerrainLift", () => _editor.Session.ToggleTerrainLift()));
-            AddUpdateBinding(new GetterValueBinding<bool>(Group, "forceBake",
-                () => _editor.Session.TryGetCage(out var cage) && cage.ForceBake));
-            AddUpdateBinding(new GetterValueBinding<bool>(Group, "canForceBake",
+            AddUpdateBinding(new GetterValueBinding<string>(Group, "meshMethod",
+                () => _editor.Session.TryGetCage(out var cage) ? cage.Method.ToString() : nameof(MeshMethod.Auto)));
+            AddUpdateBinding(new GetterValueBinding<bool>(Group, "canChooseMesh",
                 () => _editor.Session.TryGetCage(out var cage) && cage.BuildingDeformed));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "meshRendering",
                 () => _editor.Session.TryGetCage(out var cage) ? cage.Rendering.ToString() : nameof(MeshRendering.Plain)));
-            AddBinding(new TriggerBinding(Group, "toggleForceBake", () => _editor.Session.ToggleForceBake()));
+            AddBinding(new TriggerBinding<string>(Group, "selectMeshMethod", SelectMeshMethod));
             AddBinding(new TriggerBinding(Group, "fitToGround", () => _editor.Session.FitToGround()));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "groundFitMode",
                 () => _editor.Session.GroundFitMode.ToString()));
@@ -111,7 +111,7 @@ namespace Unsquare.UI.Bindings
         /// <summary>Hooks up the options read by the UI module (button position).</summary>
         internal void Bind(UnsquareSettings settings) => _settings = settings;
 
-        // The latest failure for a few seconds (as long as a drag keeps pushing into it), else a failed bake.
+        // The latest failure for a few seconds (as long as a drag keeps pushing into it), else a failed or refused bake.
         private string GetProblem()
         {
             var session = _editor.Session;
@@ -123,7 +123,14 @@ namespace Unsquare.UI.Bindings
             }
             if (session.Problem is { } problem && now - _problemShownAt < ProblemSeconds)
                 return problem.ToString();
-            return session.TryGetCage(out var cage) && cage.Status == DeformStatus.Failed ? "BakeFailed" : string.Empty;
+            if (!session.TryGetCage(out var cage))
+                return string.Empty;
+            return cage.Status switch
+            {
+                DeformStatus.Failed => "BakeFailed",
+                DeformStatus.BonesRefused => "BonesRefused",
+                _ => string.Empty,
+            };
         }
 
         private void SelectEditMode(string mode)
@@ -140,6 +147,14 @@ namespace Unsquare.UI.Bindings
                 _editor.Session.SetBlendMode(parsed);
             else
                 Mod.Log.Warn($"[UI] Unknown blend mode '{mode}'.");
+        }
+
+        private void SelectMeshMethod(string method)
+        {
+            if (Enum.TryParse(method, out MeshMethod parsed) && Enum.IsDefined(typeof(MeshMethod), parsed))
+                _editor.Session.SelectMeshMethod(parsed);
+            else
+                Mod.Log.Warn($"[UI] Unknown mesh method '{method}'.");
         }
 
         private void SelectGroundFitMode(string mode)

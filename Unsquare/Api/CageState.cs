@@ -82,10 +82,10 @@ namespace Unsquare.Api
         /// <summary>Whether the target's lot terrain follows the lot cage (the default for deformed lots).</summary>
         public bool TerrainLift => LotDeformed && !TargetSpec.FlatTerrain;
 
-        /// <summary>Whether the building's meshes are always baked, even where bones could bend them.</summary>
-        public bool ForceBake => TargetSpec.ForceBake && !TargetSpec.BuildingOffsets.IsIdentity;
+        /// <summary>The requested mesh method; Auto while the building's own meshes are undeformed.</summary>
+        public MeshMethod Method => TargetSpec.BuildingOffsets.IsIdentity ? MeshMethod.Auto : TargetSpec.Method;
 
-        /// <summary>Whether the building's own meshes are deformed (always baking needs that).</summary>
+        /// <summary>Whether the building's own meshes are deformed (choosing a mesh method needs that).</summary>
         public bool BuildingDeformed => !TargetSpec.BuildingOffsets.IsIdentity;
 
         /// <summary>How the applied shape draws the meshes; follows the applied, not the requested, shape.</summary>

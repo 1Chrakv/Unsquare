@@ -274,7 +274,7 @@ namespace Unsquare.Integration.Systems
                 if (slash > 0 && _resolver.TryFind(key.Substring(0, slash), key.Substring(slash + 1), out var found) &&
                     found is BuildingExtensionPrefab extensionBase &&
                     TryGetOrCreateExtensionVariant(ownerBase, spec, ownerVariantName, extensionBase,
-                        VariantOrigin.Legacy, out _))
+                        VariantOrigin.Legacy, out _, out _))
                     restored++;
                 else
                     Mod.Log.Warn($"Restoring upgrade extension {key} of {entry.Key} failed.");

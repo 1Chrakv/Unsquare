@@ -90,16 +90,19 @@ to the culling distance. Affine cages keep it: moving vertices reproduces them e
 
 Deformed render prefabs are cached per asset name; many building prefabs share render prefabs.
 
-**Bones instead of a bake** (`BoneVariants.md`): unless the spec is `ForceBake` or the option `BendWithBones` is
-off, `VariantPrefabFactory` plans once per variant (`BonePlanner`, Core): the cheapest of one affine piece, a 3×3
-or a 6×6 plan grid whose error stays within `BoneToleranceMeters`. With a plan, `RenderVariantBuilder` draws each
+**Bones instead of a bake** (`BoneVariants.md`): `DeformSpec.Method` (tool window Model section) decides. Auto
+(unless the option `BendWithBones` is off) plans once per variant (`BonePlanner.TryPlan`, Core): the cheapest of one
+affine piece, a 3×3 or a 6×6 plan grid whose error stays within `BoneToleranceMeters`. Bake always bakes. Bones takes
+Auto's tier, else the one closest to the cage however far off (`TryPlanForced`), and never bakes: a plan that
+folds, or a mesh or LOD with its own bones, refuses the variant (`VariantStatus.BonesRefused`, also when an
+extension can't take bones) and the building keeps its shape. With a plan, `RenderVariantBuilder` draws each
 mesh and LOD from a **rig asset**: the base mesh cut along the plan's piece borders (`TriangleCutter`,
 `RigMeshBuilder`; raycasts drop triangles whose vertices name different bones), each vertex weighted to its piece's
 child bone. A rig depends only on the mesh, the tier and (for grids) the box and placement (`RigNaming`), so every
 shape with that layout shares it, and so does **one render prefab per rig** (`<rig>-rig`, `BonedPrefab`): rest
 bounds, identity bind and default poses. The game uploads the main mesh once per render prefab (only LODs above 0
 are shared by asset), so sharing the render prefab is what saves GPU memory and lets shapes instance together.
-Bones keep the coarsest LOD. Any failure bakes that mesh.
+Bones keep the coarsest LOD. In Auto any failure bakes that mesh; forced bones refuse instead.
 
 The shape lives in each building's bones. `VariantPrefabFactory` returns per rigged mesh the shape's bone values
 (`BoneLayout.Values`: per piece a parent bone t·U·Σ and a child bone Vᵀ from `AffineSplit`) and its bent bounds

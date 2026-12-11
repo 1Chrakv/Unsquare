@@ -38,7 +38,7 @@ describe("BONES – clicks on bone variants", () => {
     await bridge.stepBack();
     await target(twin);
     await trapezoid(6);
-    await bridge.toggleForceBake();
+    await bridge.setMeshMethod("Bake");
     expect((await bridge.settled()).meshRendering).toBe("Baked");
     await bridge.stepBack();
 

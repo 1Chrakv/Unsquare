@@ -36,10 +36,12 @@ What the real version needed:
   them would leak the skeleton's heap blocks, and the game's bone init empties them.
 - [x] Rig asset names (confirmed): `UQ_` + 16 hex from `Unsquare:rig:v1:` + mesh name + tier, box and placement in cm
   (`RigNaming`); cache entries like baked assets.
-- [x] Bone or bake as a function of the spec: the plan depends only on the cage and the tolerance. Always bake is
-  part of the spec (`DeformSpec.ForceBake`, names hash `|baked`, `SavedCageCodec` v2). Changing the option or the
-  tolerance only affects variants created afterwards in the session.
-- [x] Settings: Bend with bones (on) and the bone accuracy (5 cm); tool-window toggle Always bake, undoable.
+- [x] Bone or bake as a function of the spec: the plan depends only on the cage, the method and the tolerance. The
+  method is part of the spec (`DeformSpec.Method`: Auto, Bake, Bones; names hash `|baked` or `|bones`,
+  `SavedCageCodec` v2 flags 4 and 8). Forced bones take Auto's tier, else the closest one beyond the tolerance, and never bake.
+  Changing the option or the tolerance only affects variants created afterwards in the session.
+- [x] Settings: Bend with bones (on) and the bone accuracy (25 cm, up to 1 m); tool-window Model section (Auto/Force,
+  Bones/Baked), undoable.
 - [x] Measure the cost (BONES-011, below): with a render prefab per shape, bones cost more GPU memory than a bake.
 - [x] One shared render prefab per rig with per-instance poses (`BonePoseSystem`, `VariantBoneSetup`; HowTo.md
   section 3). Bones now draw 77 % less mesh data than the bake (BONES-011, 10 Dec, below).

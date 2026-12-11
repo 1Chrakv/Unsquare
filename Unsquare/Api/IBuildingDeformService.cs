@@ -48,10 +48,10 @@ namespace Unsquare.Api
         DeformRequestResult SetTerrainLift(Entity building, bool lift);
 
         /// <summary>
-        /// Switches whether the building's meshes are always baked instead of bent by bones; saved with the building.
+        /// Sets whether bones or a bake draw the building's meshes, or the planner picks; saved with the building.
         /// BuildingUndeformed while its own meshes are not deformed.
         /// </summary>
-        DeformRequestResult SetForceBake(Entity building, bool forceBake);
+        DeformRequestResult SetMeshMethod(Entity building, MeshMethod method);
 
         /// <summary>
         /// Lot and Both: moves the bottom corners onto the original terrain, before lots and roads flattened it (see

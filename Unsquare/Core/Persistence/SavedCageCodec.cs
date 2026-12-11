@@ -19,12 +19,13 @@ namespace Unsquare.Core.Persistence
         private const int LinkedFlag = 1;
         private const int FlatTerrainFlag = 2;
         private const int ForceBakeFlag = 4;
+        private const int ForceBonesFlag = 8;
         private const int KnownFlagsV1 = LinkedFlag | FlatTerrainFlag;
-        private const int KnownFlags = KnownFlagsV1 | ForceBakeFlag;
+        private const int KnownFlags = KnownFlagsV1 | ForceBakeFlag | ForceBonesFlag;
 
         /// <summary>
-        /// v2: flags (linked, flat terrain, force bake), blend mode, the lot cage and, unless linked, the building cage.
-        /// v1 was the same without the force-bake flag.
+        /// v2: flags (linked, flat terrain, force bake or force bones), blend mode, the lot cage and, unless linked, the
+        /// building cage. v1 was the same without the mesh method flags.
         /// </summary>
         public static void Encode(DeformSpec spec, List<int> values)
         {
@@ -34,7 +35,7 @@ namespace Unsquare.Core.Persistence
                 throw new ArgumentNullException(nameof(values));
             values.Clear();
             int flags = (spec.IsLinked ? LinkedFlag : 0) | (spec.FlatTerrain ? FlatTerrainFlag : 0) |
-                        (spec.ForceBake ? ForceBakeFlag : 0);
+                        MethodFlag(spec.Method);
             values.Add(flags);
             values.Add((int)spec.BlendMode);
             values.AddRange(spec.LotOffsets.ToArray());
@@ -51,6 +52,8 @@ namespace Unsquare.Core.Persistence
             int flags = values[0];
             if ((flags & ~(format == 1 ? KnownFlagsV1 : KnownFlags)) != 0 || !IsDefined(values[1]))
                 return false;
+            if ((flags & ForceBakeFlag) != 0 && (flags & ForceBonesFlag) != 0)
+                return false;
             bool linked = (flags & LinkedFlag) != 0;
             int expected = 2 + (linked ? 1 : 2) * CageOffsets.ValueCount;
             if (values.Count != expected)
@@ -59,9 +62,21 @@ namespace Unsquare.Core.Persistence
             var lot = CageOffsets.FromArray(Slice(values, 2));
             var building = linked ? lot : CageOffsets.FromArray(Slice(values, 2 + CageOffsets.ValueCount));
             spec = new DeformSpec(lot, building, (flags & FlatTerrainFlag) != 0, (BlendMode)values[1],
-                (flags & ForceBakeFlag) != 0).ForVariant();
+                MethodOf(flags)).ForVariant();
             return true;
         }
+
+        private static int MethodFlag(MeshMethod method) => method switch
+        {
+            MeshMethod.Bake => ForceBakeFlag,
+            MeshMethod.Bones => ForceBonesFlag,
+            _ => 0,
+        };
+
+        private static MeshMethod MethodOf(int flags) =>
+            (flags & ForceBakeFlag) != 0 ? MeshMethod.Bake
+            : (flags & ForceBonesFlag) != 0 ? MeshMethod.Bones
+            : MeshMethod.Auto;
 
         private static bool IsDefined(int mode) => mode == (int)BlendMode.All || mode == (int)BlendMode.None;
 

@@ -474,24 +474,40 @@ namespace Unsquare.Integration.Systems
             }
             var stopwatch = Stopwatch.StartNew();
             int createdBefore = _renderBuilder.CreatedAssetCount;
-            bool created = TryGetOrCreateVariant(description.BasePrefab, spec, VariantOrigin.Edit, out var variant);
+            bool created = TryGetOrCreateVariant(description.BasePrefab, spec, VariantOrigin.Edit, out var variant,
+                out bool bonesRefused);
+            // Forced bones refuse the whole building if an extension can't take them, rather than leave it plain.
+            List<(Entity Extension, Entity Target)> extensionTargets = null;
+            if (created)
+            {
+                extensionTargets = PlanExtensionTargets(building, description.BasePrefab, spec, variant.name,
+                    VariantOrigin.Edit, out bool extensionRefused);
+                bonesRefused = extensionRefused;
+            }
             stopwatch.Stop();
             // 0 new assets means everything was reused (existing prefab or cached geometry).
-            Mod.Log.Info($"Bake for building {building}: {(created ? variant.name : "failed")}, " +
+            string outcome = bonesRefused ? "forced bones refused" : created ? variant.name : "failed";
+            Mod.Log.Info($"Bake for building {building}: {outcome}, " +
                          $"{stopwatch.ElapsedMilliseconds} ms, {_renderBuilder.CreatedAssetCount - createdBefore} new assets, " +
                          $"sources held {_sourceMeshes.Count} ({_sourceMeshes.HeldVertices} vertices)");
 
-            if (created && _prefabSystem.TryGetEntity(variant, out var variantEntity))
-                QueueSwap(building, variantEntity, description.BasePrefab, spec,
-                    PlanExtensionTargets(building, description.BasePrefab, spec, variant.name));
+            if (bonesRefused)
+                SetStatus(building, VariantStatus.BonesRefused);
+            else if (created && _prefabSystem.TryGetEntity(variant, out var variantEntity))
+                QueueSwap(building, variantEntity, description.BasePrefab, spec, extensionTargets);
             else
                 SetStatus(building, VariantStatus.Failed);
         }
 
         private bool TryGetOrCreateVariant(ObjectGeometryPrefab basePrefab, DeformSpec spec, VariantOrigin origin,
-            out ObjectGeometryPrefab variant)
+            out ObjectGeometryPrefab variant) =>
+            TryGetOrCreateVariant(basePrefab, spec, origin, out variant, out _);
+
+        private bool TryGetOrCreateVariant(ObjectGeometryPrefab basePrefab, DeformSpec spec, VariantOrigin origin,
+            out ObjectGeometryPrefab variant, out bool bonesRefused)
         {
             variant = null;
+            bonesRefused = false;
             string typeName = basePrefab.GetType().Name;
             string variantName = VariantNaming.VariantName(basePrefab.name, spec);
             if (_resolver.TryFind(typeName, variantName, out var existing))
@@ -522,7 +538,7 @@ namespace Unsquare.Integration.Systems
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
             if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false, _options,
-                    assets, out variant, out var rendering, out var bones))
+                    assets, out variant, out var rendering, out var bones, out bonesRefused))
                 return false;
             _meshRendering[variantName] = rendering;
             _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
@@ -678,8 +694,14 @@ namespace Unsquare.Integration.Systems
         // Base targets when ownerVariantName is null; an extension that can't be deformed goes back to its base.
         private List<(Entity Extension, Entity Target)> PlanExtensionTargets(Entity building,
             ObjectGeometryPrefab ownerBase, DeformSpec spec, string ownerVariantName,
-            VariantOrigin origin = VariantOrigin.Edit)
+            VariantOrigin origin = VariantOrigin.Edit) =>
+            PlanExtensionTargets(building, ownerBase, spec, ownerVariantName, origin, out _);
+
+        private List<(Entity Extension, Entity Target)> PlanExtensionTargets(Entity building,
+            ObjectGeometryPrefab ownerBase, DeformSpec spec, string ownerVariantName, VariantOrigin origin,
+            out bool bonesRefused)
         {
+            bonesRefused = false;
             var targets = new List<(Entity, Entity)>();
             InstalledExtensions.Collect(EntityManager, building, _extensions);
             foreach (var extension in _extensions)
@@ -693,8 +715,10 @@ namespace Unsquare.Integration.Systems
                         Mod.Log.Warn($"Extension {extensionBase.name} of building {building} was moved (at {offset}, " +
                                      $"prefab {extensionBase.m_Position}); it stays undeformed.");
                     else if (TryGetOrCreateExtensionVariant(ownerBase, spec, ownerVariantName, extensionBase, origin,
-                                 out var variant))
+                                 out var variant, out bool refused))
                         target = variant;
+                    else
+                        bonesRefused |= refused;
                 }
                 if (_prefabSystem.TryGetEntity(target, out var targetEntity))
                     targets.Add((extension, targetEntity));
@@ -736,9 +760,10 @@ namespace Unsquare.Integration.Systems
         /// <summary>Bakes an upgrade extension with its owner's cage, in its own frame on the owner's lot.</summary>
         private bool TryGetOrCreateExtensionVariant(ObjectGeometryPrefab ownerBase, DeformSpec spec,
             string ownerVariantName, BuildingExtensionPrefab extensionBase, VariantOrigin origin,
-            out ObjectGeometryPrefab variant)
+            out ObjectGeometryPrefab variant, out bool bonesRefused)
         {
             variant = null;
+            bonesRefused = false;
             string typeName = extensionBase.GetType().Name;
             string variantName = VariantNaming.ExtensionVariantName(extensionBase.name, ownerVariantName);
             if (_resolver.TryFind(typeName, variantName, out var existing))
@@ -753,7 +778,8 @@ namespace Unsquare.Integration.Systems
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
             if (!_factory.TryCreate(extensionBase, variantName, box, buildingBox, extensionBase.m_Position, spec,
-                    !IsOverBuilding(extensionBase, buildingBox), _options, assets, out variant, out _, out var bones))
+                    !IsOverBuilding(extensionBase, buildingBox), _options, assets, out variant, out _, out var bones,
+                    out bonesRefused))
                 return false;
             _localization.Register(variantName, extensionBase.name);
             if (_prefabSystem.TryGetEntity(variant, out var variantEntity))

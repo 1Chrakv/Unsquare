@@ -20,30 +20,59 @@ namespace Unsquare.Core.Bones
         /// <summary>False if no tier is close enough or a piece folds; the report lists each tier's error.</summary>
         public static bool TryPlan(in CageKernel kernel, float tolerance, out BonePlan plan, out string report)
         {
+            Validate(tolerance);
+            return TryPick(kernel, tolerance, false, out plan, out report);
+        }
+
+        /// <summary>
+        /// Forced bones: the plan <see cref="TryPlan"/> picks if a tier is close enough, else the unfolded tier closest
+        /// to the cage however far off (the cheaper wins a tie). False only if every tier folds.
+        /// </summary>
+        public static bool TryPlanForced(in CageKernel kernel, float tolerance, out BonePlan plan, out string report)
+        {
+            Validate(tolerance);
+            return TryPick(kernel, tolerance, true, out plan, out report);
+        }
+
+        private static void Validate(float tolerance)
+        {
             if (!(tolerance > 0f))
                 throw new ArgumentException("The tolerance must be positive.", nameof(tolerance));
+        }
+
+        // The first (cheapest) tier within the tolerance; with closestBeyond, else the lowest error of all tiers.
+        private static bool TryPick(in CageKernel kernel, float tolerance, bool closestBeyond, out BonePlan plan,
+            out string report)
+        {
             float3 min = kernel.BoxMin, max = kernel.BoxMax;
             var text = new StringBuilder();
+            BonePlan closest = null;
+            plan = null;
             foreach (var tier in Tiers)
             {
                 var pieces = tier == BoneTier.Affine
                     ? new[] { CentreAffine(min, max, kernel) }
                     : new PlanGrid(min, max, (int)tier).FitPieces(kernel);
-                var candidate = new BonePlan(tier, min, max, pieces, 0f);
-                float error = MeasureError(candidate, kernel);
+                float error = MeasureError(new BonePlan(tier, min, max, pieces, 0f), kernel);
                 if (text.Length > 0)
                     text.Append("; ");
                 text.Append(FormattableString.Invariant($"{Name(tier)} {error:0.000} m"));
-                if (error <= tolerance && IsUnfolded(pieces))
+                if (!IsUnfolded(pieces))
+                {
+                    text.Append(" folded");
+                    continue;
+                }
+                if (error <= tolerance)
                 {
                     plan = new BonePlan(tier, min, max, pieces, error);
-                    report = text.ToString();
-                    return true;
+                    break;
                 }
+                if (closestBeyond && (closest == null || error < closest.Error))
+                    closest = new BonePlan(tier, min, max, pieces, error);
             }
-            plan = null;
+            plan ??= closest;
             report = text.ToString();
-            return false;
+            return plan != null;
         }
 
         /// <summary>The largest distance between plan and cage over a 13×13 plan grid at bottom, middle and top.</summary>

@@ -149,12 +149,15 @@ bones instead of baked geometry; `BoneVariants.md` explains the tiers.
 | BONES-004 | Changing a bone shape into another one of the same grid gives the building the new pose | – | suite |
 | BONES-005 | A shape bones can't follow (columns of different heights) is baked, also coming from bones | – | suite |
 | BONES-006 | With Bend with bones off, new shapes are baked | – | suite |
-| BONES-007 | Always bake (tool window) bakes the building and is undoable; refused while its meshes are undeformed | – | suite |
+| BONES-007 | Force + Baked (tool window) bakes the building and is undoable; refused while its meshes are undeformed | – | suite |
 | BONES-008 | A car park's storey bends with bones together with the building, with its own bone buffers | – | suite |
 | BONES-012 | Two shapes on the same rig draw the same render prefab, each building with its own pose | – | suite |
 | BONES-013 | A bone shape comes back when the building returns into the camera's range (the game frees and refills its bones) | – | suite |
 | BONES-014 | A bone variant gets the bent height and terraform area, the same as its baked twin | – | suite |
-| BONES-009 | Save and load keep bone shapes and Always bake (`specs/slow/bones.spec.ts`) | – | suite-slow |
+| BONES-015 | Force + Bones bends a shape beyond the bone accuracy (one column taller, baked in Auto) on bones; undoable back to Auto | – | suite |
+| BONES-016 | In Auto the tool window's Model section shows the method the planner chose; forcing that method keeps the look | – | suite |
+| BONES-017 | Force + Bones never bakes: a building with an animated mesh is refused (BonesRefused hint) and keeps its shape; Auto bakes it again | – | suite |
+| BONES-009 | Save and load keep bone shapes, forced bake and forced bones (`specs/slow/bones.spec.ts`) | – | suite-slow |
 | BONES-010 | A growable on bones keeps its shape on bones when it levels up | – | suite-slow |
 | BONES-011 | Forty plan shapes on a few house types draw less mesh data on bones than baked (one copy per rig); loaded mesh memory, disk, bake and frame time are logged | – | suite-slow |
 

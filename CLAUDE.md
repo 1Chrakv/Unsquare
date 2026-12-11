@@ -88,7 +88,8 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
   variant the bent height and terraform area after init. The game sorts mesh bones by depth: poses go by
   `m_BindIndex`, never in layout order. Plan once per variant from the cage and tolerance only.
   Every swap goes through `PrefabSwapper` (`BoneBuffers.Apply`); never remove bone buffers (that leaks the game's
-  skeleton heap). `DeformSpec.ForceBake` (tool window) always bakes.
+  skeleton heap). `DeformSpec.Method` (tool window Model: Auto/Force, Bones/Baked): Auto plans within the tolerance,
+  Bake always bakes, Bones takes Auto's tier or else the closest and never bakes (refused: `DeformStatus.BonesRefused`).
 - Mesh vertices are deformed by the Burst job `VertexDeformJob` (`VertexBufferDeformer`), completed in the same
   frame. Code it calls (`CageKernel`, `VertexDeformer.DeformVertex`, `OctahedralPacking`) must stay Burst-friendly:
   structs and static methods only, no managed arrays, classes, interfaces or exceptions.

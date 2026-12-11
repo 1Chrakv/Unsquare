@@ -91,21 +91,48 @@ namespace Unsquare.Tests.Persistence
         public void TryDecode_UnknownFlag_ReturnsFalse()
         {
             var values = Encode(new DeformSpec(Lot, false));
-            values[0] |= 8;
+            values[0] |= 16;
 
             Assert.That(SavedCageCodec.TryDecode(SavedCageCodec.FormatVersion, values, out _), Is.False);
         }
 
-        [TestCase(true)]
-        [TestCase(false)]
-        public void Encode_ForceBake_RoundTrips(bool linked)
+        [TestCase(true, MeshMethod.Bake)]
+        [TestCase(false, MeshMethod.Bake)]
+        [TestCase(true, MeshMethod.Bones)]
+        [TestCase(false, MeshMethod.Bones)]
+        public void Encode_ForcedMethod_RoundTrips(bool linked, MeshMethod method)
         {
-            var spec = (linked ? new DeformSpec(Lot, true) : new DeformSpec(Lot, Building, true)).WithForceBake(true);
+            var spec = (linked ? new DeformSpec(Lot, true) : new DeformSpec(Lot, Building, true)).WithMethod(method);
 
             var decoded = RoundTrip(spec);
 
-            Assert.That(decoded.ForceBake, Is.True);
+            Assert.That(decoded.Method, Is.EqualTo(method));
             Assert.That(decoded, Is.EqualTo(spec.ForVariant()));
+        }
+
+        [Test]
+        public void Encode_ForcedMethod_WritesTheirFlags()
+        {
+            Assert.That(Encode(new DeformSpec(Lot, false).WithMethod(MeshMethod.Bake))[0], Is.EqualTo(1 | 4));
+            Assert.That(Encode(new DeformSpec(Lot, false).WithMethod(MeshMethod.Bones))[0], Is.EqualTo(1 | 8));
+        }
+
+        [Test]
+        public void TryDecode_BakeAndBonesFlags_ReturnsFalse()
+        {
+            var values = new List<int> { 1 | 4 | 8, 0 };
+            values.AddRange(Lot.ToArray());
+
+            Assert.That(SavedCageCodec.TryDecode(SavedCageCodec.FormatVersion, values, out _), Is.False);
+        }
+
+        [Test]
+        public void TryDecode_Version1WithForceBonesFlag_ReturnsFalse()
+        {
+            var values = new List<int> { 1 | 8, 0 };
+            values.AddRange(Lot.ToArray());
+
+            Assert.That(SavedCageCodec.TryDecode(1, values, out _), Is.False);
         }
 
         [Test]
@@ -117,7 +144,7 @@ namespace Unsquare.Tests.Persistence
 
             Assert.That(SavedCageCodec.TryDecode(1, values, out var spec), Is.True);
             Assert.That(spec, Is.EqualTo(new DeformSpec(Lot, true)));
-            Assert.That(spec.ForceBake, Is.False);
+            Assert.That(spec.Method, Is.EqualTo(MeshMethod.Auto));
         }
 
         [Test]

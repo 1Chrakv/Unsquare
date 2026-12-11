@@ -77,22 +77,70 @@ describe("BONES – bone variants", () => {
     }
   });
 
-  it("BONES-007 Always bake bakes the building, is undoable and needs a deformed building", async (context) => {
+  it("BONES-007 Force + Baked bakes the building, is undoable and needs a deformed building", async (context) => {
     const house = await building(context, "sameTypeA");
     await target(house);
-    expect(await refused(bridge.toggleForceBake()), "nothing to bake yet").toBe("BuildingUndeformed");
+    expect(await refused(bridge.setMeshMethod("Bake")), "nothing to bake yet").toBe("BuildingUndeformed");
     const bones = await trapezoid(6);
     expect(bones.meshRendering).toBe("Bones");
-    await bridge.toggleForceBake();
+    await bridge.setMeshMethod("Bake");
     const baked = await bridge.settled();
-    expect(baked.forceBake).toBe(true);
+    expect(baked.meshMethod).toBe("Bake");
     expect(baked.meshRendering).toBe("Baked");
     expect(baked.appliedSpec).toMatch(/\(baked\)/);
     expect(await pieces(house)).toSatisfy((all: number[]) => all.every((p) => p === 0));
     await bridge.undo();
     const back = await bridge.settled();
-    expect(back.forceBake).toBe(false);
+    expect(back.meshMethod).toBe("Auto");
     expect(back.meshRendering).toBe("Bones");
+  });
+
+  it("BONES-015 Force + Bones bends a shape beyond the bone accuracy and is undoable", async (context) => {
+    const house = await building(context, "sameTypeA");
+    await target(house);
+    await trapezoid(2.2);
+    const auto = await move("Corner", corner(1, 1, 1), [0, 3.5, 0]); // one column taller: not a plan shape
+    expect(auto.meshRendering, "Auto bakes it").toBe("Baked");
+    await bridge.setMeshMethod("Bones");
+    const forced = await bridge.settled();
+    expect(forced.status).toBe("Applied");
+    expect(forced.meshMethod).toBe("Bones");
+    expect(forced.meshRendering).toBe("Bones");
+    expect(forced.appliedSpec).toMatch(/\(bones\)/);
+    expect(await pieces(house), "every mesh on bones").toSatisfy((all: number[]) => all.every((p) => p > 0));
+    await bridge.undo();
+    const back = await bridge.settled();
+    expect(back.meshMethod).toBe("Auto");
+    expect(back.meshRendering).toBe("Baked");
+  });
+
+  it("BONES-016 in Auto the model shows the chosen method; forcing keeps it", async (context) => {
+    const house = await building(context, "sameTypeA");
+    await target(house);
+    const bones = await trapezoid(1.5);
+    expect(bones.meshMethod).toBe("Auto");
+    expect(bones.meshRendering).toBe("Bones");
+    expect(new Set(await pieces(house)), "Auto: 3x3").toEqual(new Set([18]));
+    // The tool window's Force forces what is drawn: the same shape stays on the same grid.
+    await bridge.setMeshMethod("Bones");
+    const forced = await bridge.settled();
+    expect(forced.meshMethod).toBe("Bones");
+    expect(forced.meshRendering).toBe("Bones");
+    expect(new Set(await pieces(house)), "forced: still 3x3").toEqual(new Set([18]));
+  });
+
+  it("BONES-017 Force + Bones never bakes: a mesh bones can't bend is refused", async (context) => {
+    const house = await building(context, "animatedBuilding");
+    await target(house);
+    const before = await move("Face", Face.plusX, [2, 0, 0]);
+    expect(before.status).toBe("Applied");
+    await bridge.setMeshMethod("Bones");
+    const refusedCage = await bridge.settled();
+    expect(refusedCage.status).toBe("BonesRefused");
+    expect(refusedCage.appliedSpec, "keeps its last shape").toBe(before.appliedSpec);
+    expect(refusedCage.meshRendering, "nothing baked in its place").toBe(before.meshRendering);
+    await bridge.setMeshMethod("Auto");
+    expect((await bridge.settled()).status).toBe("Applied");
   });
 
   it("BONES-012 two shapes on the same rig draw one render prefab, each with its own pose", async (context) => {
@@ -148,7 +196,7 @@ describe("BONES – bone variants", () => {
       await target(house);
       await move("Face", Face.top, [0, 3, 0]);
       await move("Face", Face.plusX, [2, 0, 0]);
-      if (house === baked) await bridge.toggleForceBake();
+      if (house === baked) await bridge.setMeshMethod("Bake");
       await bridge.settled();
       await bridge.stepBack();
     }

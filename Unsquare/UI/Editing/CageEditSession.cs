@@ -426,17 +426,21 @@ namespace Unsquare.UI.Editing
         }
 
         /// <summary>
-        /// Switches whether the target's meshes are always baked instead of bent by bones; undoable like a cage edit.
-        /// Works in every edit mode: it belongs to the building, not to a cage.
+        /// Sets whether bones or a bake draw the target's meshes, or Auto lets the planner pick; undoable like a cage
+        /// edit. Works in every edit mode: it belongs to the building, not to a cage.
         /// </summary>
-        public DeformRequestResult ToggleForceBake()
+        public DeformRequestResult SelectMeshMethod(MeshMethod method)
         {
+            string command = $"Mesh method {method}";
             if (!TryGetCage(out var state))
-                return Record("Always bake", DeformRequestResult.NotDeformable);
-            bool forceBake = !state.ForceBake;
-            var result = _service.SetForceBake(Target, forceBake);
+                return Record(command, DeformRequestResult.NotDeformable);
+            if (!state.BuildingDeformed)
+                return Record(command, DeformRequestResult.BuildingUndeformed);
+            if (state.Method == method)
+                return Record(command, DeformRequestResult.Accepted);
+            var result = _service.SetMeshMethod(Target, method);
             RememberEdit(state, result);
-            return RecordOneShot($"Always bake {(forceBake ? "on" : "off")}", result);
+            return RecordOneShot(command, result);
         }
 
         /// <summary>Aligns one of the target's lot faces to its nearest neighbour (<see cref="AlignMode"/>).</summary>

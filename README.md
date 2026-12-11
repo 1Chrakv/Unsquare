@@ -29,8 +29,9 @@ angled streets and slopes.
   cage. Props stay rigid but follow position and rotation, and turn with the nearest facade; ground props stay upright.
   Path ends at the road slide along it and stay connected.
 - **Bones.** Stretches, whole-building leans and changes to the ground plan are drawn by bending a copy of the
-  original model with bones; other shapes are baked into new geometry as before. The tool window can force baking
-  per building (Always bake), and the options switch bones off or set how exact they must be.
+  original model with bones; other shapes are baked into new geometry as before. The tool window can force either
+  per building (Force with Bones or Baked; forced bones never bake and refuse shapes they can't bend), and the
+  options switch bones off or set how exact they must be.
 - **Terrain lift.** When the bottom of the cage is raised or lowered, the ground under the lot follows. It can be
   switched off per building to keep a flat pad.
 - **Fit to ground.** Moves the bottom corners onto the original terrain: the back follows the slope and the street
@@ -130,8 +131,8 @@ ground. The mode is remembered.
 ### Tool window
 
 While a building is selected, a small window floats above its roof, in labelled sections with toggles in the top
-row and buttons below: the edit mode (building, lot, both), blending, bones or Always bake (its tooltip says how
-the model is drawn now) and Link; the pick mode (corners, edges, faces) with the
+row and buttons below: the edit mode (building, lot, both), blending and Link; the model, Auto or Force over Bones or
+Baked (in Auto the lower toggle shows what was chosen, and the tooltips say how the model is drawn now); the pick mode (corners, edges, faces) with the
 move/rotate gizmo toggle under it; terrain lift (follow or flat) and fit to ground with its mode (back only or all
 corners); four side buttons that align the sides to their neighbours or level them with their ground (toggles pick
 which, and the align mode: angle, flush or full); reset the selected handle or the whole building, and undo/redo.

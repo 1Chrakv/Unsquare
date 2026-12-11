@@ -3,7 +3,7 @@ import { tokenFile } from "./paths.js";
 
 /** A cage as the bridge reports it (building space, metres). */
 export interface CageJson {
-  status: "Undeformed" | "Applied" | "Pending" | "Applying" | "Failed";
+  status: "Undeformed" | "Applied" | "Pending" | "Applying" | "Failed" | "BonesRefused";
   settled: boolean;
   target: "Both" | "Building" | "Lot";
   box: { min: Vec3; max: Vec3 };
@@ -18,8 +18,8 @@ export interface CageJson {
   split: boolean;
   blendMode: string;
   terrainLift: boolean;
-  /** The building's meshes are always baked, even where bones could bend them. */
-  forceBake: boolean;
+  /** The requested mesh method (C# MeshMethod); Auto while the building's meshes are undeformed. */
+  meshMethod: MeshMethod;
   /** How the applied shape draws the model (C# MeshRendering). */
   meshRendering: "Plain" | "Baked" | "Bones";
   offGround: boolean;
@@ -28,6 +28,9 @@ export interface CageJson {
 }
 
 export type Vec3 = [number, number, number];
+
+/** Auto lets the planner pick bones or a bake; Bake and Bones force one (tool window). */
+export type MeshMethod = "Auto" | "Bake" | "Bones";
 
 export interface SessionJson {
   mode: boolean;
@@ -342,8 +345,8 @@ export class Bridge {
   resetAll = () => this.call<{ result: string }>("POST", "session/resetAll", {});
   clearHistory = () => this.call("POST", "session/clearHistory", {});
   toggleTerrain = () => this.call<{ result: string }>("POST", "session/terrain", {});
-  /** Switches the target's always-bake flag (tool window toggle). */
-  toggleForceBake = () => this.call<{ result: string }>("POST", "session/forceBake", {});
+  /** Sets how the target's meshes are drawn (tool window Model toggles). */
+  setMeshMethod = (method: MeshMethod) => this.call<{ result: string }>("POST", "session/meshMethod", { method });
   fit = () => this.call<{ result: string }>("POST", "session/fit", {});
   fitMode = (mode: "BackOnly" | "AllCorners") => this.call("POST", "session/fitMode", { mode });
   align = (side: Side) => this.call<{ result: string }>("POST", "session/align", { side });

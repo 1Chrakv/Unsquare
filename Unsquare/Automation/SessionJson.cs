@@ -70,7 +70,7 @@ namespace Unsquare.Automation
                 ["split"] = cage.IsSplit,
                 ["blendMode"] = cage.BlendMode.ToString(),
                 ["terrainLift"] = cage.TerrainLift,
-                ["forceBake"] = cage.ForceBake,
+                ["meshMethod"] = cage.Method.ToString(),
                 ["meshRendering"] = cage.Rendering.ToString(),
                 ["offGround"] = cage.IsOffGround,
                 ["exceedsLot"] = cage.ExceedsLot,
@@ -80,7 +80,7 @@ namespace Unsquare.Automation
 
         /// <summary>The pipeline is done with the building: nothing pending and the applied shape is the requested one.</summary>
         public static bool IsSettled(in CageState cage) =>
-            cage.Status == DeformStatus.Failed ||
+            cage.Status is DeformStatus.Failed or DeformStatus.BonesRefused ||
             cage.Status is DeformStatus.Applied or DeformStatus.Undeformed && cage.AppliedSpec.Equals(cage.TargetSpec);
     }
 }

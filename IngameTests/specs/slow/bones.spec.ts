@@ -3,6 +3,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { FrontLeftEdge, FrontRightEdge, pieces, trapezoid, useSpecBoneTolerance } from "../../src/bones.js";
 import { bridge } from "../../src/bridge.js";
+import { corner } from "../../src/expect.js";
 import { building, cleanUp, loadFixture, skip } from "../../src/fixture.js";
 import { LogWatch } from "../../src/log.js";
 import { modData } from "../../src/paths.js";
@@ -41,7 +42,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     await bridge.setSettings({ KeepOnLevelUp: keep.KeepOnLevelUp });
   });
 
-  it("BONES-009 save and load keep bone shapes and Always bake", async (context) => {
+  it("BONES-009 save and load keep bone shapes, forced bake and forced bones", async (context) => {
     await loadFixture({ fresh: true });
     await cleanUp();
     const bent = await building(context, "sameTypeA");
@@ -51,8 +52,16 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     await bridge.stepBack();
     await target(baked);
     await trapezoid(3);
-    await bridge.toggleForceBake();
+    await bridge.setMeshMethod("Bake");
     const bakedSpec = (await bridge.settled()).targetSpec;
+    await bridge.stepBack();
+    // Columns of different heights: baked in Auto, so only the forced method keeps it on bones.
+    const forced = await building(context, "plainHouse");
+    await target(forced);
+    await move("Corner", corner(1, 1, 1), [0, 3, 0]);
+    await bridge.setMeshMethod("Bones");
+    const forcedCage = await bridge.settled();
+    expect(forcedCage.meshRendering, "forced onto bones before the save").toBe("Bones");
     await bridge.stepBack();
 
     await bridge.save(RunSave);
@@ -70,8 +79,14 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     await target(baked);
     cage = await bridge.settled();
     expect(cage.appliedSpec).toBe(bakedSpec);
-    expect(cage.forceBake).toBe(true);
+    expect(cage.meshMethod).toBe("Bake");
     expect(cage.meshRendering).toBe("Baked");
+    await bridge.stepBack();
+    await target(forced);
+    cage = await bridge.settled();
+    expect(cage.appliedSpec).toBe(forcedCage.targetSpec);
+    expect(cage.meshMethod).toBe("Bones");
+    expect(cage.meshRendering).toBe("Bones");
   }, Timeout);
 
   it("BONES-010 a growable levelling up keeps its bone shape", async (context) => {
@@ -115,7 +130,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
         await move("Edge", FrontRightEdge, [shapes[i][0], 0, 0]);
         await move("Edge", FrontLeftEdge, [-shapes[i][1], 0, 0]);
         if (run === "baked") {
-          await bridge.toggleForceBake();
+          await bridge.setMeshMethod("Bake");
           await bridge.settled();
         }
         await bridge.stepBack();
@@ -159,7 +174,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     }
     console.log(`BONES-011 ${JSON.stringify(runs, null, 2)}`);
     expect(runs.bones.onBones, "most houses on bones").toBeGreaterThan(houses.length / 2);
-    expect(runs.baked.onBones, "Always bake bakes them all").toBe(0);
+    expect(runs.baked.onBones, "Force + Baked bakes them all").toBe(0);
     expect(runs.bones.drawnMeshMB, "every drawn mesh has a size").toBeGreaterThan(0);
     expect(runs.bones.drawnMeshMB, "shapes sharing a rig draw one copy of it").toBeLessThan(runs.baked.drawnMeshMB);
   }, Timeout);

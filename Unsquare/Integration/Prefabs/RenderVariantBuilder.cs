@@ -42,9 +42,11 @@ namespace Unsquare.Integration.Prefabs
         /// <summary>Returns the deformed clone or null; adds every asset name it relies on to <paramref name="usedAssets"/>.</summary>
         /// <param name="bones">The variant's bone plan (one for the mesh and all its LODs), or null to bake.</param>
         /// <param name="skipCoarsestLod">Leaves out the coarsest LOD, whose large triangles can't follow a twist.</param>
+        /// <param name="mustRig">Forced bones: return null instead of baking when the mesh can't be rigged.</param>
         /// <param name="rigged">True for a rig render prefab: the building's bones must then carry the shape.</param>
         public RenderPrefab GetOrBuild(RenderPrefab source, in SubmeshTransform transform, IDeformation deformation,
-            string deformKey, BonePlan bones, bool skipCoarsestLod, ISet<string> usedAssets, out bool rigged)
+            string deformKey, BonePlan bones, bool mustRig, bool skipCoarsestLod, ISet<string> usedAssets,
+            out bool rigged)
         {
             rigged = false;
             if (bones != null && BonedPrefab.CanRig(source))
@@ -56,6 +58,8 @@ namespace Unsquare.Integration.Prefabs
                     return Use(rig, usedAssets);
                 }
             }
+            if (mustRig)
+                return null;
             var hash = AssetNaming.Hash(source.name, DeformKey.ForSubmesh(deformKey, transform));
             string assetName = AssetNaming.AssetName(hash);
             // Both LOD sets may exist in one session (threshold changed), so they need distinct prefab names.
@@ -253,7 +257,8 @@ namespace Unsquare.Integration.Prefabs
                 var lodSource = lod.m_LodMeshes[i];
                 if (lodSource == null || i == skipped)
                     continue;
-                var deformed = GetOrBuild(lodSource, transform, deformation, deformKey, null, false, assets, out _);
+                var deformed = GetOrBuild(lodSource, transform, deformation, deformKey, null, false, false, assets,
+                    out _);
                 if (deformed == null)
                     return false;
                 lods.Add(deformed);

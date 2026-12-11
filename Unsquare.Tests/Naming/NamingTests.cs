@@ -103,21 +103,32 @@ namespace Unsquare.Tests.Naming
             Assert.That(VariantNaming.VariantName("Base", flat.WithBlendMode(BlendMode.All)), Is.EqualTo(Seed("")));
         }
 
-        [Test]
-        public void VariantName_ForceBake_AppendsSuffixToEverySeed()
+        [TestCase(MeshMethod.Bake, "|baked")]
+        [TestCase(MeshMethod.Bones, "|bones")]
+        public void VariantName_ForcedMethod_AppendsSuffixToEverySeed(MeshMethod method, string suffix)
         {
             var building = Offsets.Move(CageHandle.Corner(7), new float3(0.5f, 0, 0));
             var split = new DeformSpec(Offsets, building, true, BlendMode.All);
 
             // Saves reference names from these exact seeds.
             string linked = "Base__uq" + StableHash.Compute("Unsquare:lot-offsets:v1:" + Offsets.ToCanonicalString() +
-                                                           "|baked").ToHex(6);
+                                                           suffix).ToHex(6);
             string splitName = "Base__uq" + StableHash.Compute("Unsquare:split:v1:" + Offsets.ToCanonicalString() +
-                "|" + building.ToCanonicalString() + "|flat-terrain|baked").ToHex(6);
-            Assert.That(VariantNaming.VariantName("Base", new DeformSpec(Offsets, false).WithForceBake(true)),
+                "|" + building.ToCanonicalString() + "|flat-terrain" + suffix).ToHex(6);
+            Assert.That(VariantNaming.VariantName("Base", new DeformSpec(Offsets, false).WithMethod(method)),
                 Is.EqualTo(linked));
-            Assert.That(VariantNaming.VariantName("Base", split.WithForceBake(true)), Is.EqualTo(splitName));
+            Assert.That(VariantNaming.VariantName("Base", split.WithMethod(method)), Is.EqualTo(splitName));
             Assert.That(VariantNaming.VariantName("Base", split), Is.Not.EqualTo(splitName));
+        }
+
+        [Test]
+        public void VariantName_AutoMethod_KeepsUnforcedName()
+        {
+            var spec = new DeformSpec(Offsets, false);
+            Assert.That(VariantNaming.VariantName("Base", spec.WithMethod(MeshMethod.Auto)),
+                Is.EqualTo(VariantNaming.VariantName("Base", Offsets)));
+            Assert.That(VariantNaming.VariantName("Base", spec.WithMethod(MeshMethod.Bake)),
+                Is.Not.EqualTo(VariantNaming.VariantName("Base", spec.WithMethod(MeshMethod.Bones))));
         }
 
         [Test]

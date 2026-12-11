@@ -106,6 +106,60 @@ namespace Unsquare.Tests.Bones
             Assert.That(math.distance(plan.BoxMin, Box.Min - new float3(5f, 0f, -3f)), Is.LessThan(1e-4f));
         }
 
+        [Test]
+        public void TryPlanForced_TopEdgeMoved_PicksLowestErrorBeyondTolerance()
+        {
+            var lean = new CageKernel(Box, CageOffsets.Identity
+                .Move(CageHandle.Corner(3), new float3(3f, 0f, 0f))
+                .Move(CageHandle.Corner(7), new float3(3f, 0f, 0f)));
+            Assert.That(BonePlanner.TryPlanForced(lean, Tolerance, out var plan, out string report), Is.True);
+            Assert.That(plan.Error, Is.GreaterThan(Tolerance));
+            foreach (var tier in new[] { BoneTier.Affine, BoneTier.Grid3, BoneTier.Grid6 })
+            {
+                var pieces = tier == BoneTier.Affine ? null : new PlanGrid(Box.Min, Box.Max, (int)tier).FitPieces(lean);
+                if (pieces == null)
+                    continue;
+                float error = BonePlanner.MeasureError(new BonePlan(tier, Box.Min, Box.Max, pieces, 0f), lean);
+                Assert.That(plan.Error, Is.LessThanOrEqualTo(error + 1e-5f), report);
+            }
+        }
+
+        [Test]
+        public void TryPlanForced_WithinTolerance_PicksTheSameTierAsTryPlan()
+        {
+            BonePlanner.TryPlan(Trapezoid(1.5f), Tolerance, out var auto, out _);
+            Assert.That(BonePlanner.TryPlanForced(Trapezoid(1.5f), Tolerance, out var forced, out _), Is.True);
+            Assert.That(forced.Tier, Is.EqualTo(auto.Tier));
+            Assert.That(forced.Tier, Is.EqualTo(BoneTier.Grid3));
+        }
+
+        [Test]
+        public void TryPlanForced_AffineCage_PicksAffine()
+        {
+            var stretch = new CageKernel(Box, CageOffsets.Identity
+                .Move(CageHandle.Corner(1), new float3(4f, 0f, 0f))
+                .Move(CageHandle.Corner(3), new float3(4f, 0f, 0f))
+                .Move(CageHandle.Corner(5), new float3(4f, 0f, 0f))
+                .Move(CageHandle.Corner(7), new float3(4f, 0f, 0f)));
+            Assert.That(BonePlanner.TryPlanForced(stretch, Tolerance, out var plan, out _), Is.True);
+            Assert.That(plan.Tier, Is.EqualTo(BoneTier.Affine));
+        }
+
+        [Test]
+        public void TryPlanForced_Mirrored_IsRefused()
+        {
+            // The whole +x side crosses the -x side: every piece of every tier folds.
+            float width = Box.Max.x - Box.Min.x;
+            var mirrored = new CageKernel(Box, CageOffsets.Identity
+                .Move(CageHandle.Corner(1), new float3(-2f * width, 0f, 0f))
+                .Move(CageHandle.Corner(3), new float3(-2f * width, 0f, 0f))
+                .Move(CageHandle.Corner(5), new float3(-2f * width, 0f, 0f))
+                .Move(CageHandle.Corner(7), new float3(-2f * width, 0f, 0f)));
+            Assert.That(BonePlanner.TryPlanForced(mirrored, Tolerance, out var plan, out string report), Is.False);
+            Assert.That(plan, Is.Null);
+            StringAssert.Contains("folded", report);
+        }
+
         [TestCase(0f)]
         [TestCase(-1f)]
         [TestCase(float.NaN)]

@@ -71,26 +71,37 @@ namespace Unsquare.Tests.Cage
             Assert.That(spec.BuildingOffsets, Is.EqualTo(Widened));
         }
 
-        [Test]
-        public void Equality_IncludesForceBake()
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void Equality_IncludesMethod(MeshMethod method)
         {
             var spec = new DeformSpec(Raised, false);
-            Assert.That(spec.WithForceBake(true), Is.Not.EqualTo(spec));
-            Assert.That(spec.WithForceBake(true).WithForceBake(false), Is.EqualTo(spec));
-            Assert.That(spec.WithForceBake(true).WithFlatTerrain(true).WithBlendMode(BlendMode.All).ForceBake, Is.True);
+            Assert.That(spec.WithMethod(method), Is.Not.EqualTo(spec));
+            Assert.That(spec.WithMethod(method).WithMethod(MeshMethod.Auto), Is.EqualTo(spec));
+            Assert.That(spec.WithMethod(method).WithFlatTerrain(true).WithBlendMode(BlendMode.All).Method,
+                Is.EqualTo(method));
         }
 
         [Test]
-        public void Normalized_UndeformedForced_IsIdentity()
+        public void Equality_BakeAndBones_Differ()
         {
-            Assert.That(DeformSpec.Identity.WithForceBake(true).Normalized(), Is.EqualTo(DeformSpec.Identity));
+            var spec = new DeformSpec(Raised, false);
+            Assert.That(spec.WithMethod(MeshMethod.Bake), Is.Not.EqualTo(spec.WithMethod(MeshMethod.Bones)));
         }
 
-        [Test]
-        public void ForVariant_KeepsForceBake()
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void Normalized_UndeformedForced_IsIdentity(MeshMethod method)
         {
-            var spec = new DeformSpec(Raised, Raised, true, BlendMode.All, forceBake: true);
-            Assert.That(spec.ForVariant().ForceBake, Is.True);
+            Assert.That(DeformSpec.Identity.WithMethod(method).Normalized(), Is.EqualTo(DeformSpec.Identity));
+        }
+
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void ForVariant_KeepsMethod(MeshMethod method)
+        {
+            var spec = new DeformSpec(Raised, Raised, true, BlendMode.All, method);
+            Assert.That(spec.ForVariant().Method, Is.EqualTo(method));
         }
 
         [Test]

@@ -19,8 +19,10 @@ import blendNoneIcon from "images/blend-none.svg";
 import cornerIcon from "images/pick-corner.svg";
 // Each link icon points at the cage that leads: the building follows the lot, the lot follows the building.
 import linkToBuildingIcon from "images/link-to-building.svg";
+import modelAutoIcon from "images/model-auto.svg";
 import modelBakeIcon from "images/model-bake.svg";
 import modelBonesIcon from "images/model-bones.svg";
+import modelForceIcon from "images/model-force.svg";
 import linkToLotIcon from "images/link-to-lot.svg";
 import modeBothIcon from "images/mode-both.svg";
 import modeBuildingIcon from "images/mode-building.svg";
@@ -66,8 +68,9 @@ const hasHandle$ = bindValue<boolean>(group, "hasHandle", false);
 const gizmoMode$ = bindValue<string>(group, "gizmoMode", "Move");
 const terrainLift$ = bindValue<boolean>(group, "terrainLift", false);
 const canLiftTerrain$ = bindValue<boolean>(group, "canLiftTerrain", false);
-const forceBake$ = bindValue<boolean>(group, "forceBake", false);
-const canForceBake$ = bindValue<boolean>(group, "canForceBake", false);
+// The requested C# MeshMethod name (Auto, Bake or Bones); Auto while the building's meshes are undeformed.
+const meshMethod$ = bindValue<string>(group, "meshMethod", "Auto");
+const canChooseMesh$ = bindValue<boolean>(group, "canChooseMesh", false);
 // How the applied shape draws the model: a C# MeshRendering name.
 const meshRendering$ = bindValue<string>(group, "meshRendering", "Plain");
 const alignMode$ = bindValue<string>(group, "alignMode", "Angle");
@@ -135,11 +138,22 @@ const terrainModes: ToggleEntry[] = [
     { value: "Flat", icon: terrainFlatIcon, fallback: "Keep a flat pad under the building (Alt+T)" },
 ];
 
-// Bake is the C# force-bake flag on; the toggle switches it with the toggleForceBake trigger.
-const modelModes: ToggleEntry[] = [
-    { value: "Bones", icon: modelBonesIcon, fallback: "Bend the model with bones where the shape allows" },
-    { value: "Bake", icon: modelBakeIcon, fallback: "Always bake new geometry for this building" },
+// Whether the planner picks the method (C# MeshMethod Auto) or the chosen one holds.
+const modelChoices: ToggleEntry[] = [
+    { value: "Auto", icon: modelAutoIcon,
+        fallback: "Auto: bend the model with bones where they follow the shape, else bake new geometry" },
+    { value: "Force", icon: modelForceIcon, fallback: "Force: always draw the model the way chosen next to this" },
 ];
+
+// Values are the forced C# MeshMethod names; in Auto the toggle shows the method the planner chose.
+const modelMethods: ToggleEntry[] = [
+    { value: "Bones", icon: modelBonesIcon,
+        fallback: "Bones: bend the model with bones, never bake (refused where bones can't follow)" },
+    { value: "Bake", icon: modelBakeIcon, fallback: "Baked: always bake new geometry for this building" },
+];
+
+// The method a MeshRendering name stands for; none while the model is drawn as it is.
+const renderedMethods: Record<string, string> = { Baked: "Bake", Bones: "Bones" };
 
 const renderingFallbacks: Record<string, string> = {
     Plain: "Model: original",
@@ -205,8 +219,8 @@ const ToolWindow = () => {
     const gizmoMode = useValue(gizmoMode$);
     const terrainLift = useValue(terrainLift$);
     const canLiftTerrain = useValue(canLiftTerrain$);
-    const forceBake = useValue(forceBake$);
-    const canForceBake = useValue(canForceBake$);
+    const meshMethod = useValue(meshMethod$);
+    const canChooseMesh = useValue(canChooseMesh$);
     const meshRendering = useValue(meshRendering$);
     const alignMode = useValue(alignMode$);
     const groundFitMode = useValue(groundFitMode$);
@@ -234,8 +248,10 @@ const ToolWindow = () => {
     const renderingFallback = renderingFallbacks[meshRendering] ?? renderingFallbacks.Plain;
     const renderingText = translate(`Unsquare.ToolWindow.Rendering.${meshRendering}`, renderingFallback)
         ?? renderingFallback;
-    const modelOptions = toOptions(modelModes, "Unsquare.ToolWindow.Model", translate)
+    const modelOptions = toOptions(modelMethods, "Unsquare.ToolWindow.Model", translate)
         .map(option => ({ ...option, tooltip: `${option.tooltip}. ${renderingText}` }));
+    const forced = meshMethod !== "Auto";
+    const renderedMethod = renderedMethods[meshRendering] ?? "";
     const levelling = alignKind === "Height";
     const sideButtons = levelling ? groundSides : alignSides;
     return (
@@ -255,13 +271,6 @@ const ToolWindow = () => {
                             value={blendMode}
                             onSelect={mode => trigger(group, "selectBlendMode", mode)}
                         />
-                        <div className={styles.spacer} />
-                        <SegmentedToggle
-                            options={modelOptions}
-                            value={forceBake ? "Bake" : "Bones"}
-                            disabled={!canForceBake}
-                            onSelect={() => trigger(group, "toggleForceBake")}
-                        />
                     </>}
                     buttons={<ButtonGroup>
                         <ActionButton
@@ -277,6 +286,24 @@ const ToolWindow = () => {
                             onSelect={() => trigger(group, "linkLot")}
                         />
                     </ButtonGroup>}
+                />
+                <div className={styles.divider} />
+                <Section
+                    title={translate("Unsquare.ToolWindow.Section.Model", "Model")}
+                    toggles={<SegmentedToggle
+                        options={toOptions(modelChoices, "Unsquare.ToolWindow.ModelChoice", translate)}
+                        value={forced ? "Force" : "Auto"}
+                        disabled={!canChooseMesh}
+                        // Force keeps what is drawn now, so switching never changes the look by itself.
+                        onSelect={choice => trigger(group, "selectMeshMethod",
+                            choice === "Auto" ? "Auto" : renderedMethod || "Bake")}
+                    />}
+                    buttons={<SegmentedToggle
+                        options={modelOptions}
+                        value={forced ? meshMethod : renderedMethod}
+                        disabled={!canChooseMesh}
+                        onSelect={method => trigger(group, "selectMeshMethod", method)}
+                    />}
                 />
                 <div className={styles.divider} />
                 <Section

@@ -204,13 +204,13 @@ namespace Unsquare.Api
             return Request(building, description, spec.WithFlatTerrain(!lift));
         }
 
-        public DeformRequestResult SetForceBake(Entity building, bool forceBake)
+        public DeformRequestResult SetMeshMethod(Entity building, MeshMethod method)
         {
             if (!TryDescribeTarget(building, out var description, out var spec))
                 return DeformRequestResult.NotDeformable;
             if (spec.BuildingOffsets.IsIdentity)
                 return DeformRequestResult.BuildingUndeformed;
-            return Request(building, description, spec.WithForceBake(forceBake));
+            return Request(building, description, spec.WithMethod(method));
         }
 
         public bool TryFitToGround(Entity building, CageTarget target, GroundFitMode mode,
@@ -356,7 +356,7 @@ namespace Unsquare.Api
             var limits = Options.Limits;
             var lot = CageValidator.Clamp(lotBox, spec.LotOffsets, limits);
             requested = spec.IsLinked
-                ? new DeformSpec(lot, lot, spec.FlatTerrain, spec.BlendMode, spec.ForceBake)
+                ? new DeformSpec(lot, lot, spec.FlatTerrain, spec.BlendMode, spec.Method)
                 : SplitCageEdit.ClampBuilding(lotBox, description.BuildingBox, spec.WithLotOffsets(lot), limits);
             switch (CageValidator.ValidateSplit(lotBox, description.BuildingBox, requested, limits))
             {
@@ -476,6 +476,7 @@ namespace Unsquare.Api
             VariantStatus.Pending => DeformStatus.Pending,
             VariantStatus.WaitingForPrefab => DeformStatus.Applying,
             VariantStatus.Failed => DeformStatus.Failed,
+            VariantStatus.BonesRefused => DeformStatus.BonesRefused,
             _ => applied.IsIdentity ? DeformStatus.Undeformed : DeformStatus.Applied,
         };
     }

@@ -18,6 +18,21 @@ namespace Unsquare.Integration.Prefabs
         /// <summary>Meshes with their own bones (animated props, signs) keep the bake.</summary>
         public static bool CanRig(RenderPrefab source) => !source.Has<ProceduralAnimationProperties>();
 
+        /// <summary>Whether the mesh and every LOD of it can be rigged (forced bones must not bake any of them).</summary>
+        public static bool CanRigWithLods(RenderPrefab source)
+        {
+            if (!CanRig(source))
+                return false;
+            if (!source.TryGetExactly(out LodProperties lod) || lod.m_LodMeshes == null)
+                return true;
+            foreach (var lodSource in lod.m_LodMeshes)
+            {
+                if (lodSource != null && !CanRig(lodSource))
+                    return false;
+            }
+            return true;
+        }
+
         /// <summary>
         /// Identity bind and default poses: the rest shape is the rig itself, and the LOD caches that render prefabs
         /// share by mesh stay right for every shape (raycasts read them).
