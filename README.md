@@ -94,9 +94,9 @@ Highly recommended, but not required; Unsquare works without them:
 
   Placemaker leaves converted buildings alone. Reset returns the plain building, which Placemaker may bend again;
   picking it then asks again.
-- **Short pauses while reshaping.** Each time Unsquare adds a reshaped model, Placemaker rescans its asset catalog,
-  which freezes the game for about 2 seconds. Placemaker does this at most about every 10 seconds, so when you
-  reshape a lot, roughly every tenth change pauses briefly. It comes from Placemaker and doesn't happen without it.
+- **No pauses while reshaping.** Placemaker rebuilds its asset catalog (about 2 seconds) whenever another mod adds
+  a building model. Unsquare tells Placemaker that its reshaped models need no rescan, so reshaping doesn't pause
+  the game. Should a Placemaker update break this, the pauses return and `Unsquare.Mod.log` says so.
 - **Fences.** Placemaker may meddle with fence and prop placement, especially for row houses. A test showed that it
   hides fences between neighbouring lots and hides them again whenever they move, so the fences of a reshaped row
   house stayed hidden while a building on its own was fine.

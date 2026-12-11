@@ -3,6 +3,7 @@ import { bridge, type BuildingJson } from "../../src/bridge.js";
 import { hasMod, requireMod, skip, type TestContext } from "../../src/fixture.js";
 import { click, hover, press, releaseInput, useInput } from "../../src/input.js";
 import { LogWatch } from "../../src/log.js";
+import { placemakerLog } from "../../src/paths.js";
 import { pack } from "../../src/review.js";
 import { openSave, saveAndReload, useOtherSave } from "../../src/setup.js";
 import { clickText, dialog, toolWindow, waitForUi } from "../../src/ui.js";
@@ -68,8 +69,34 @@ describe("PLACEMAKER – Placemaker compatibility", () => {
     await requireMod(context, "Placemaker");
     const log = LogWatch.fromNow();
     await openSave(context, "Placemaker", { fresh: true });
-    await log.waitFor(/Placemaker \S+ \(tested with \S+\): detect ok, convert ok, rows ok\./, 30_000);
+    await log.waitFor(/Placemaker \S+ \(tested with \S+\): detect ok, convert ok, rows ok, catalog ok\./, 30_000);
     expect(log.matching(/Placemaker \S+ \(tested with/)).toHaveLength(1);
+  });
+
+  it("PLACEMAKER-013 new variants don't make Placemaker rescan its asset catalog", async (context) => {
+    await placemakerCity(context);
+    const plain = (await bridge.find({ variant: false, placemaker: false, limit: 200 })).find((b) => b.deformable && !b.variant && !b.placemaker);
+    if (!plain) skip(context, "the Placemaker save has no plain deformable building");
+    const placemaker = LogWatch.fromNow(placemakerLog);
+    await bridge.select(plain.ref);
+    try {
+      // Shapes no earlier run made in this session, so each release adds new variant prefabs.
+      const metres = () => (3 + Math.floor(Math.random() * 15)) / 10;
+      for (const index of [6, 7, 6]) {
+        await bridge.handle("Corner", index);
+        await bridge.drag({ translate: [metres(), 0, 0], frames: 3 });
+        await bridge.settled();
+      }
+      expect((await bridge.building(plain.ref)).variant, "the edits swapped in a variant").toBe(true);
+      await bridge.frames(300); // Placemaker compares its prefab count every 120 frames
+      expect(placemaker.matching(/rescanning/), placemaker.text()).toHaveLength(0);
+      expect(placemaker.matching(/that are no assets .*; no rescan\./).length, placemaker.text()).toBeGreaterThan(0);
+    } finally {
+      await bridge.reset();
+      await bridge.settled();
+      for (let i = 0; i < 4 && (await bridge.session()).target; i++) await bridge.stepBack();
+      await bridge.clearHistory();
+    }
   });
 
   it("PLACEMAKER-001 hovering previews the cage, clicking opens the dialog without cage or tool window", async (context) => {

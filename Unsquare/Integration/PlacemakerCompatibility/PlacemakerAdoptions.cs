@@ -131,6 +131,13 @@ namespace Unsquare.Integration.PlacemakerCompatibility
             return shape.Status == PlacemakerAdoptionStatus.Ready;
         }
 
+        // Placemaker rescans its whole asset catalog for every new building prefab, ours included.
+        public void VariantAdded(Entity prefab)
+        {
+            if (TryGetBridge(out var bridge))
+                bridge.MarkScanned(prefab);
+        }
+
         public void Release(Entity building) => _adopted.Remove(building);
 
         public void ReleaseAll() => _adopted.Clear();

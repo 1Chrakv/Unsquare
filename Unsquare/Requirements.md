@@ -407,8 +407,9 @@ bones instead of baked geometry; `BoneVariants.md` explains the tiers.
 | PLACEMAKER-008 | Convert whole row swaps all N houses in one frame with their shapes; neighbours stay joined; log `Row conversion of building …: N of N converted`; Placemaker's next plan moves none of them | 173 | suite, input, needs-mod:Placemaker |
 | PLACEMAKER-009 | Converting a single house of a row lets Placemaker straighten its neighbours (known behaviour) | 174 | suite, input, needs-mod:Placemaker |
 | PLACEMAKER-010 | Resetting one converted house of a row turns only that one plain | 175 | suite, input, needs-mod:Placemaker |
-| PLACEMAKER-011 | Each load logs `Placemaker <version> (tested with <TestedWith>): detect ok, convert ok, rows ok.` once | 176 | suite, needs-mod:Placemaker |
+| PLACEMAKER-011 | Each load logs `Placemaker <version> (tested with <TestedWith>): detect ok, convert ok, rows ok, catalog ok.` once | 176 | suite, needs-mod:Placemaker |
 | PLACEMAKER-012 | Converted houses keep their shapes over save and reload; undecided ones are bent by Placemaker again; no house changes shape after the load | 196 | suite-slow, needs-mod:Placemaker |
+| PLACEMAKER-013 | Reshaping with Placemaker active doesn't freeze the game: new variants make Placemaker log `… that are no assets …; no rescan.`, never `rescanning` | – | suite, needs-mod:Placemaker |
 
 ## COPY – Copies of deformed buildings (`specs/copy.spec.ts`)
 

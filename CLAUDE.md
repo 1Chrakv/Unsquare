@@ -304,12 +304,15 @@ All Placemaker code lives in `PlacemakerCompatibility/` folders, one per layer (
     land in one frame.
   - There is no deforming on top of Placemaker's variant: such variants may not survive a reload. Unsquare
     variants on a Placemaker base in older saves still resolve by name (`PrefabResolver`).
+- **Catalog rescan:** Placemaker rebuilds its whole asset catalog (~2 s, main thread) for every new building prefab
+  and its author won't exempt ours. `IForeignPrefabs.VariantAdded` → `PlacemakerBridge.MarkScanned` adds each new
+  variant entity to its private `AssetCatalogSystem._scanned` set, so it skips the rescan (`BakeSpeed.md`).
 - Adoption is runtime only (cleared on load); saves only ever hold Unsquare variants and their bases. It ends with
   the building's next swap (it is then off Placemaker's variant), so after a Reset a house Placemaker bends again
   asks again.
-- Placemaker updates itself, so the bridge is defensive. The whole contract (members, out-struct fields) is listed in
-  `PlacemakerBridge` and checked at load with `ReflectionContract`. One log line gives the version (`TestedWith`) and
-  the features detect, convert and rows; a missing member or a runtime exception turns off only its feature.
+- Placemaker updates itself, so the bridge is defensive. The whole contract (members, out-struct fields, the one private field) is
+  listed in `PlacemakerBridge` and checked at load with `ReflectionContract`. One log line gives the version
+  (`TestedWith`) and the features detect, convert, rows and catalog; a missing member or a runtime exception turns off only its feature.
   Read shapes must be `PlacemakerCage.IsPlausible`, and a base that is an Unsquare variant is refused (that would
   mean Placemaker no longer skips ours). After a Placemaker update: check that line, run the PLACEMAKER requirements' tests, then
   raise `TestedWith`.

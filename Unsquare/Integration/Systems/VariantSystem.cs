@@ -530,6 +530,7 @@ namespace Unsquare.Integration.Systems
             // Restored variants are never swapped to, so the copy cannot wait for TrySwap.
             if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
             {
+                _foreign.VariantAdded(variantEntity);
                 _simDataPending[variantEntity] = basePrefab;
                 _variantPrefabs.Add(variantEntity);
                 if (bones != null)
@@ -757,6 +758,7 @@ namespace Unsquare.Integration.Systems
             _localization.Register(variantName, extensionBase.name);
             if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
             {
+                _foreign.VariantAdded(variantEntity);
                 _simDataPending[variantEntity] = extensionBase;
                 if (bones != null)
                     _bonesPending[variantEntity] = (variant, bones);

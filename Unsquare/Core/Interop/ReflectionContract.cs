@@ -5,7 +5,7 @@ using System.Reflection;
 namespace Unsquare.Core.Interop
 {
     /// <summary>
-    /// Looks up the public members another mod is expected to have and records what is missing instead of
+    /// Looks up the members another mod is expected to have and records what is missing instead of
     /// throwing, so a changed mod can be reported in one line and only the features using those members turn off.
     /// </summary>
     public sealed class ReflectionContract
@@ -74,6 +74,21 @@ namespace Unsquare.Core.Interop
         public FieldInfo Field(string name, Type fieldType)
         {
             var field = Type.GetField(name, Instance);
+            if (field == null || field.FieldType != fieldType)
+            {
+                _missing.Add($"{Type.Name}.{name}");
+                return null;
+            }
+            return field;
+        }
+
+        /// <summary>
+        /// A private instance field of exactly this type; null if missing. Only for workarounds the other mod offers
+        /// no public member for: its author may rename such a field in any update.
+        /// </summary>
+        public FieldInfo PrivateField(string name, Type fieldType)
+        {
+            var field = Type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
             if (field == null || field.FieldType != fieldType)
             {
                 _missing.Add($"{Type.Name}.{name}");
