@@ -83,6 +83,18 @@ namespace Unsquare.Tests.Editing
         {
             Assert.Throws<ArgumentException>(() => new ViewScale(0f, 1000f));
             Assert.Throws<ArgumentException>(() => new ViewScale(60f, 0f));
+            Assert.Throws<ArgumentException>(() => ViewScale.FromProjection(0f, 1000f));
+            Assert.Throws<ArgumentException>(() => ViewScale.FromProjection(1f, 0f));
+        }
+
+        [Test]
+        public void ViewScale_FromProjection_MatchesFieldOfView()
+        {
+            float yScale = 1f / (float)Math.Tan(37.3 * Math.PI / 360.0);
+            var fromProjection = ViewScale.FromProjection(yScale, 1080f);
+            var fromFov = new ViewScale(37.3f, 1080f);
+            Assert.That(fromProjection.ViewHeightPerMeter, Is.EqualTo(fromFov.ViewHeightPerMeter).Within(1e-5f));
+            Assert.That(fromProjection.ScreenHeightPixels, Is.EqualTo(1080f));
         }
 
         [Test]
