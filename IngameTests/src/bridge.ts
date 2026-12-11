@@ -138,9 +138,22 @@ export interface MeshJson {
 export interface RenderStatsJson {
   /** Vertex and index bytes of the meshes the game has loaded for drawing (BatchMeshSystem). */
   meshMemoryBytes: number;
+  meshMemoryBudgetBytes: number;
   loadedMeshes: number;
+  meshesLoading: number;
+  /** Batch groups and batches the game draws (ManagedBatchSystem): one group per baked shape, one per rig. */
+  batchGroups: number;
+  batches: number;
+  motionVectors: boolean;
+  /** The GPU heap of procedural skeletons (ProceduralSkeletonSystem), shared with Placemaker. */
+  skeletonHeap: { allocatedBytes: number; bufferBytes: number; currentUploadBytes: number; uploadBytes: number; allocations: number };
   buildingsWithBones: number;
   bones: number;
+  /** Buildings on Unsquare variants and their distinct prefabs, all and drawn with bones. */
+  variants: { buildings: number; bonedBuildings: number; prefabs: number; bonedPrefabs: number };
+  /** Release-player counters; 0 before the first frame, -1 where missing. */
+  gfxUsedBytes: number;
+  systemUsedBytes: number;
   /** 0 where the player build doesn't report it. */
   graphicsDriverBytes: number;
   allocatedBytes: number;
@@ -148,6 +161,27 @@ export interface RenderStatsJson {
   monoUsedBytes: number;
   frameMs: number;
   smoothFrameMs: number;
+}
+
+/** Frame time percentiles over a run of frames (milliseconds), and how many frames were slower than 30/20/10 fps. */
+export interface FrameStatsJson {
+  frames: number;
+  seconds: number;
+  meanMs: number;
+  medianMs: number;
+  p95Ms: number;
+  p99Ms: number;
+  maxMs: number;
+  over33: number;
+  over50: number;
+  over100: number;
+}
+
+export interface Waypoint {
+  point: Vec3;
+  yaw?: number;
+  pitch?: number;
+  distance?: number;
 }
 
 export interface InfoJson {
@@ -374,6 +408,12 @@ export class Bridge {
   meshes = async (ref: string) => (await this.call<MeshesJson>("GET", `buildings/${encodeURIComponent(ref)}/meshes`)).result;
   /** Bone counts, memory and frame time of the city, for comparing bones with bakes. */
   renderStats = async () => (await this.call<RenderStatsJson>("GET", "stats/render")).result;
+  /** Frame times of the next `frames` frames, collected in game (no polling gaps). */
+  frameStats = async (frames = 600) =>
+    (await this.call<FrameStatsJson>("POST", "stats/frames", { frames }, 900_000)).result;
+  /** Flies the camera through waypoints over a fixed number of frames; the frame times on the way. */
+  tour = async (waypoints: Waypoint[], frames = 1200) =>
+    (await this.call<FrameStatsJson & { camera: CameraJson }>("POST", "view/tour", { waypoints, frames }, 1_800_000)).result;
   overlay = async () =>
     (
       await this.call<{ lineRadius: number; handleDiameter: number; selectedHandleDiameter: number; axisLength: number; gizmoScreenSize: number }>(

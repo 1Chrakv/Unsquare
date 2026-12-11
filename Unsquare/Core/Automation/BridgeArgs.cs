@@ -104,6 +104,19 @@ namespace Unsquare.Core.Automation
                 ? new BridgeArgs(nested)
                 : throw new BridgeArgumentException($"'{name}' must be a JSON object.");
 
+        /// <summary>A list of JSON objects, e.g. {"waypoints": [{"point": [0, 0, 0]}, …]}.</summary>
+        public List<BridgeArgs> Objects(string name)
+        {
+            if (Raw(name) is not JArray array)
+                throw new BridgeArgumentException($"'{name}' must be a list of objects.");
+            var list = new List<BridgeArgs>(array.Count);
+            foreach (var item in array)
+                list.Add(item is JObject nested
+                    ? new BridgeArgs(nested)
+                    : throw new BridgeArgumentException($"'{name}' must hold objects, not {item}."));
+            return list;
+        }
+
         private T Convert<T>(string name, Func<JToken, T> convert)
         {
             var token = Raw(name) ?? throw new BridgeArgumentException($"Missing '{name}'.");
