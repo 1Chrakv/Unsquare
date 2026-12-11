@@ -3,7 +3,7 @@ import { bridge, type CageJson, type SubObjectJson, type Vec3 } from "../src/bri
 import { angleDiff, cageMap, corner, expectSamePlan, Face, yaw } from "../src/expect.js";
 import { building } from "../src/fixture.js";
 import { LogWatch } from "../src/log.js";
-import { move, target, useCity } from "../src/setup.js";
+import { move, rebuildProps, target, useCity } from "../src/setup.js";
 
 const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 
@@ -85,6 +85,7 @@ describe("PROPS – props and ground items", () => {
   it("PROPS-004 a lot deformation takes garden areas and props along; trees stay upright", async (context) => {
     const house = await building(context, "gardenHouse");
     await target(house);
+    await rebuildProps(); // the fixture's flowers, trees and lights differ from the ones the game picks now
     const start = (await bridge.session()).cage!;
     const areasBefore = await bridge.areas(house);
     const propsBefore = await bridge.subObjects(house);
