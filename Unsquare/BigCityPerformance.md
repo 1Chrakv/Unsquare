@@ -118,6 +118,23 @@ frames over 100 ms in the tour are within noise (the plain run's tour had the mo
 7. **Load and save:** +15 s load for 500 deformed buildings (88 vs 73 s), nothing rebaked; saves 2.7–2.8 s and
    100–101 MB regardless of deformations. The geometry cache grew 41 MB for the 500 mix shapes.
 
+## 13 Dec: bones only for shared rigs
+
+Rerun on `feature/bone-choice` (Auto uses a mesh's rig only when the city's shapes on it reach the rig's size in
+bakes; HowTo section 3). Same setup, single runs, time-boxed to 20 min:
+
+| Run | Bones / Baked | Mesh MB after tour | Batch groups | VRAM MB | Tour p99 ms | Tour frames > 100 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| distinct-Bake (11 Dec) | 0 / 100 | 246 | 2,108 | 8,521 | 83 | 5 |
+| distinct-Bones (11 Dec) | 99 / 1 | 262 | 2,108 | 8,525 | 83 | 5 |
+| **distinct-Auto (13 Dec)** | 16 / 84 | **247** | 2,108 | 8,536 | 167 | 67 |
+
+- **One-offs:** Auto now costs what the bake costs (+16 MB over plain, not +31 MB). The 16 still on bones probably share
+  their rig with another prefab's shape (prefabs sharing a render mesh); not checked.
+- **Mix:** 100 random shapes went 36 bones / 64 baked (11 Dec rule: 92 / 8). Not measured for memory (no time).
+- **Tour hitches:** 67 frames over 100 ms against 5 in the other distinct runs, but 55 in the plain run: first-tour
+  streaming varies run to run. Unexplained until repeated; close and far views were unchanged.
+
 ## Next steps
 
 1. **Same-shape Bones outliers:** +18 s load and +131 MB VRAM against its bake, not seen in distinct-Bones. Repeat
