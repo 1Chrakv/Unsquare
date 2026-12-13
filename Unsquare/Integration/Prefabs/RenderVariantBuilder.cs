@@ -36,6 +36,9 @@ namespace Unsquare.Integration.Prefabs
         /// <summary>Replaced on every preload; lets restores skip vertex work.</summary>
         public BoundsCache BoundsCache { get; set; } = new();
 
+        /// <summary>Measured rig sizes for the bones-or-bake choice; loaded at the session's first preload.</summary>
+        public RigSizeCache RigSizes { get; set; } = new();
+
         /// <summary>Geometry assets written to disk this session; lets callers report reuse.</summary>
         public int CreatedAssetCount { get; private set; }
 
@@ -68,9 +71,46 @@ namespace Unsquare.Integration.Prefabs
                 cloneName), usedAssets);
         }
 
+        /// <summary>The rig asset a mesh draws with this plan; every shape of the plan's rig shares it.</summary>
+        public static string RigName(RenderPrefab source, in SubmeshTransform transform, BonePlan plan) =>
+            AssetNaming.AssetName(RigHash(source, transform, plan));
+
+        /// <summary>
+        /// Memory of the mesh's rig (with its LODs) in bakes of it: measured when every rig of the chain was built
+        /// once, else the tier's estimate.
+        /// </summary>
+        public float RigRatio(RenderPrefab source, in SubmeshTransform transform, BonePlan plan)
+        {
+            long rigBytes = 0, sourceBytes = 0;
+            if (!AddSizes(source, transform, plan, ref rigBytes, ref sourceBytes))
+                return RigCost.DefaultRatio(plan.Tier);
+            if (source.TryGet(out LodProperties lod) && lod.m_LodMeshes != null)
+            {
+                foreach (var lodSource in lod.m_LodMeshes)
+                {
+                    if (lodSource != null && !AddSizes(lodSource, transform, plan, ref rigBytes, ref sourceBytes))
+                        return RigCost.DefaultRatio(plan.Tier);
+                }
+            }
+            return RigCost.Ratio(rigBytes, sourceBytes);
+        }
+
+        private bool AddSizes(RenderPrefab source, in SubmeshTransform transform, BonePlan plan, ref long rigBytes,
+            ref long sourceBytes)
+        {
+            if (!RigSizes.TryGet(RigName(source, transform, plan), out long rig, out long sourceSize))
+                return false;
+            rigBytes += rig;
+            sourceBytes += sourceSize;
+            return true;
+        }
+
+        private static StableHash RigHash(RenderPrefab source, in SubmeshTransform transform, BonePlan plan) =>
+            RigNaming.Hash(source.name, RigNaming.Key(plan.Tier, plan.BoxMin, plan.BoxMax, transform));
+
         private Built GetOrBuildRig(RenderPrefab source, SubmeshTransform transform, BonePlan plan)
         {
-            var rigHash = RigNaming.Hash(source.name, RigNaming.Key(plan.Tier, plan.BoxMin, plan.BoxMax, transform));
+            var rigHash = RigHash(source, transform, plan);
             string rigName = AssetNaming.AssetName(rigHash);
             string cloneName = rigName + RigSuffix;
             if (_cache.TryGetValue(cloneName, out var rig))
@@ -181,10 +221,13 @@ namespace Unsquare.Integration.Prefabs
                     before += sourceMeshes[i].vertexCount;
                     after += rigged[i].vertexCount;
                 }
+                long sourceBytes = MeshBytes.Of(sourceMeshes), rigBytes = MeshBytes.Of(rigged);
+                if (sourceBytes > 0 && rigBytes > 0)
+                    RigSizes.Set(rigName, rigBytes, sourceBytes);
                 asset = _store.Create(rigName, rigHash, rigged); // asset owns the meshes now
                 CreatedAssetCount++;
                 Mod.Log.Info($"Rigged {source.name} as {rigName} ({plan.Tier}, {before} -> {after} vertices, " +
-                             $"{watch.ElapsedMilliseconds} ms).");
+                             $"{rigBytes} / {sourceBytes} bytes, {watch.ElapsedMilliseconds} ms).");
             }
             // Rigs are cache entries like baked geometry: evicted when unused, rebuilt on demand.
             if (!BoundsCache.TryGet(rigName, out _))

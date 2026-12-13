@@ -291,6 +291,10 @@ namespace Unsquare.UI.Input
             Option(entries, nameof(UnsquareSettings.BoneTolerance), "Bone accuracy (m)",
                 "How far bones may stray from the exact shape before a building gets new geometry instead. Higher: " +
                 "more buildings on bones, slightly less exact shapes." + NewDeformations);
+            Option(entries, nameof(UnsquareSettings.BonesOnlyWhenShared), "Bones only when shared",
+                "Use bones only for models that several shapes in this city bend, where one bent copy replaces " +
+                "many baked ones and saves memory. A one-off shape gets new geometry, which is smaller than a bent " +
+                "copy. Off: bones for every shape they can follow." + NewDeformations);
             Option(entries, nameof(UnsquareSettings.HideLegacySavesPrompt), "Hide the old-saves reminders",
                 "Don't show the popups asking to convert old saves (from before version 1.2): when one is loaded, " +
                 "and when a converted save is loaded while old saves still slow down every start. A save whose " +

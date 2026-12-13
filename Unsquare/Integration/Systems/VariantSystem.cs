@@ -52,6 +52,9 @@ namespace Unsquare.Integration.Systems
         private readonly List<ComponentType> _addedTypes = new();
         private BonePoseSystem _bonePoses;
         private readonly List<Entity> _extensions = new();
+        private readonly RigDemand<Entity> _rigDemand = new();
+        // The building (and its extensions) being re-shaped: its old shapes don't count as sharing a rig.
+        private readonly HashSet<Entity> _reshaping = new();
         private readonly List<Entity> _describedExtensions = new();
         private readonly Dictionary<BuildingExtensionPrefab, CageBox?> _extensionBoxes = new();
         private readonly HashSet<Entity> _upgradesLogged = new();
@@ -180,6 +183,7 @@ namespace Unsquare.Integration.Systems
             _swapGroups.Clear();
             _unsavableLogged.Clear();
             _archivedKeys.Clear();
+            _rigDemand.ClearBuildings();
             SaveSwaps.Clear();
             _savedCagesPending = false;
             _simulationReady = false;
@@ -307,6 +311,7 @@ namespace Unsquare.Integration.Systems
                 // Foreign variants never moved the lot's nets: an identity remap keeps them in place.
                 PrefabSwapper.Swap(EntityManager, building, baseEntity, _options.AreaMatchMeters,
                     new LotRemap(null, null));
+                _rigDemand.Assign(building, null);
                 SetStatus(building, VariantStatus.Idle);
                 return true;
             }
@@ -474,15 +479,25 @@ namespace Unsquare.Integration.Systems
             }
             var stopwatch = Stopwatch.StartNew();
             int createdBefore = _renderBuilder.CreatedAssetCount;
-            bool created = TryGetOrCreateVariant(description.BasePrefab, spec, VariantOrigin.Edit, out var variant,
-                out bool bonesRefused);
+            MarkReshaping(building);
+            bool created, bonesRefused;
+            ObjectGeometryPrefab variant;
             // Forced bones refuse the whole building if an extension can't take them, rather than leave it plain.
             List<(Entity Extension, Entity Target)> extensionTargets = null;
-            if (created)
+            try
             {
-                extensionTargets = PlanExtensionTargets(building, description.BasePrefab, spec, variant.name,
-                    VariantOrigin.Edit, out bool extensionRefused);
-                bonesRefused = extensionRefused;
+                created = TryGetOrCreateVariant(description.BasePrefab, spec, VariantOrigin.Edit, out variant,
+                    out bonesRefused);
+                if (created)
+                {
+                    extensionTargets = PlanExtensionTargets(building, description.BasePrefab, spec, variant.name,
+                        VariantOrigin.Edit, out bool extensionRefused);
+                    bonesRefused = extensionRefused;
+                }
+            }
+            finally
+            {
+                _reshaping.Clear();
             }
             stopwatch.Stop();
             // 0 new assets means everything was reused (existing prefab or cached geometry).
@@ -502,6 +517,24 @@ namespace Unsquare.Integration.Systems
         private bool TryGetOrCreateVariant(ObjectGeometryPrefab basePrefab, DeformSpec spec, VariantOrigin origin,
             out ObjectGeometryPrefab variant) =>
             TryGetOrCreateVariant(basePrefab, spec, origin, out variant, out _);
+
+        private void MarkReshaping(Entity building)
+        {
+            _reshaping.Clear();
+            _reshaping.Add(building);
+            var extensions = new List<Entity>();
+            InstalledExtensions.Collect(EntityManager, building, extensions);
+            _reshaping.UnionWith(extensions);
+        }
+
+        // Shapes on a rig as the city stands, this variant included (RigCost decides bones or bake from it).
+        private Func<string, int> RigShapes(string variantName) =>
+            rig => _rigDemand.Shapes(rig, variantName, _reshaping);
+
+        private string VariantNameOf(Entity prefab) =>
+            _prefabSystem.TryGetPrefab(prefab, out PrefabBase found) && VariantNaming.IsVariantName(found.name)
+                ? found.name
+                : null;
 
         private bool TryGetOrCreateVariant(ObjectGeometryPrefab basePrefab, DeformSpec spec, VariantOrigin origin,
             out ObjectGeometryPrefab variant, out bool bonesRefused)
@@ -537,9 +570,12 @@ namespace Unsquare.Integration.Systems
             }
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
+            var rigs = new List<string>();
             if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false, _options,
-                    assets, out variant, out var rendering, out var bones, out bonesRefused))
+                    RigShapes(variantName), assets, rigs, out variant, out var rendering, out var bones,
+                    out bonesRefused))
                 return false;
+            _rigDemand.SetRigs(variantName, rigs);
             _meshRendering[variantName] = rendering;
             _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
             _localization.Register(variantName, basePrefab.name);
@@ -678,8 +714,11 @@ namespace Unsquare.Integration.Systems
                 var carried = LevelUpCarry.Rescale(levelUp.Spec, levelUp.FromLot, toLot).ForVariant();
                 if (carried.IsIdentity)
                     return;
-                if (TryGetOrCreateVariant(target, carried, VariantOrigin.Edit, out var variant) &&
-                    _prefabSystem.TryGetEntity(variant, out var variantEntity))
+                _reshaping.Clear();
+                _reshaping.Add(building);
+                bool created = TryGetOrCreateVariant(target, carried, VariantOrigin.Edit, out var variant);
+                _reshaping.Clear();
+                if (created && _prefabSystem.TryGetEntity(variant, out var variantEntity))
                     levelUp.SetVariant(target, carried, variantEntity, variant.name);
                 else
                     Mod.Log.Warn($"Building {building} levels up to {target.name}, which can't take its cage " +
@@ -777,10 +816,12 @@ namespace Unsquare.Integration.Systems
                 return false;
 
             var assets = new HashSet<string>(StringComparer.Ordinal);
+            var rigs = new List<string>();
             if (!_factory.TryCreate(extensionBase, variantName, box, buildingBox, extensionBase.m_Position, spec,
-                    !IsOverBuilding(extensionBase, buildingBox), _options, assets, out variant, out _, out var bones,
-                    out bonesRefused))
+                    !IsOverBuilding(extensionBase, buildingBox), _options, RigShapes(variantName), assets, rigs,
+                    out variant, out _, out var bones, out bonesRefused))
                 return false;
+            _rigDemand.SetRigs(variantName, rigs);
             _localization.Register(variantName, extensionBase.name);
             if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
             {
@@ -981,6 +1022,9 @@ namespace Unsquare.Integration.Systems
                 var extensions = BuildExtensionSwaps(swap.Extensions, netRemap, swap.BasePrefab, swap.Spec);
                 PrefabSwapper.Swap(EntityManager, building, swap.TargetPrefab, extensions, _options.AreaMatchMeters,
                     netRemap, swap.SyncLot);
+                _rigDemand.Assign(building, VariantNameOf(swap.TargetPrefab));
+                foreach (var (extension, target) in swap.Extensions)
+                    _rigDemand.Assign(extension, VariantNameOf(target));
                 return true;
             }
             catch (Exception e)
@@ -1032,6 +1076,8 @@ namespace Unsquare.Integration.Systems
                 _legacy.SaveIfDirty();
                 if (_renderBuilder.BoundsCache.IsDirty)
                     _renderBuilder.BoundsCache.Save(ModPaths.BoundsCacheFile);
+                if (_renderBuilder.RigSizes.IsDirty)
+                    _renderBuilder.RigSizes.Save(ModPaths.RigSizesFile);
             }
             catch (Exception e)
             {
