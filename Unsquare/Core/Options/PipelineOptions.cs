@@ -11,13 +11,13 @@ namespace Unsquare.Core.Options
     public sealed class PipelineOptions
     {
         public static readonly PipelineOptions Default = new(CageLimits.Default, AttachmentOptions.Default, 0.2, 2f, 1f,
-            1f, true, 1_000_000, true, 0.25f);
+            1f, true, 1_000_000, true, 0.25f, true);
 
         private const long BytesPerGigabyte = 1024L * 1024 * 1024;
 
         public PipelineOptions(CageLimits limits, AttachmentOptions attachments, double rebakeDelaySeconds,
             float geometryCacheGigabytes, float areaMatchMeters, float coarseLodTwistMeters, bool keepOnLevelUp,
-            long sourceMeshBudgetVertices, bool bendWithBones, float boneToleranceMeters)
+            long sourceMeshBudgetVertices, bool bendWithBones, float boneToleranceMeters, bool bonesOnlyWhenShared)
         {
             if (!(rebakeDelaySeconds >= 0))
                 throw new ArgumentException("Rebake delay must not be negative.", nameof(rebakeDelaySeconds));
@@ -41,6 +41,7 @@ namespace Unsquare.Core.Options
             SourceMeshBudgetVertices = sourceMeshBudgetVertices;
             BendWithBones = bendWithBones;
             BoneToleranceMeters = boneToleranceMeters;
+            BonesOnlyWhenShared = bonesOnlyWhenShared;
         }
 
         public CageLimits Limits { get; }
@@ -79,11 +80,17 @@ namespace Unsquare.Core.Options
         /// <summary>Largest distance between the bone pieces and the exact deformation for a shape to use bones.</summary>
         public float BoneToleranceMeters { get; }
 
+        /// <summary>
+        /// Auto draws a mesh with bones only when enough shapes in the city share its rig to save memory
+        /// (<see cref="Bones.RigCost"/>); otherwise whenever a bone tier is within the tolerance.
+        /// </summary>
+        public bool BonesOnlyWhenShared { get; }
+
         public override string ToString() =>
             $"limits [{Limits}], attachments [{Attachments}], rebake {RebakeDelaySeconds} s, " +
             $"geometry cache {GeometryCacheGigabytes} GB, match areas {AreaMatchMeters} m, " +
             $"coarse LOD twist {CoarseLodTwistMeters} m, keep on level-up {KeepOnLevelUp}, " +
             $"source meshes {SourceMeshBudgetVertices} vertices, bones {BendWithBones} " +
-            $"(tolerance {BoneToleranceMeters} m)";
+            $"(tolerance {BoneToleranceMeters} m, only when shared {BonesOnlyWhenShared})";
     }
 }

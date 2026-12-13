@@ -25,6 +25,7 @@ namespace Unsquare.Tests.Options
             Assert.That(options.SourceMeshBudgetVertices, Is.EqualTo(1_000_000));
             Assert.That(options.BendWithBones, Is.True);
             Assert.That(options.BoneToleranceMeters, Is.EqualTo(0.25f));
+            Assert.That(options.BonesOnlyWhenShared, Is.True);
         }
 
         [TestCase(-0.1, 2f, 1f, 1f, 1000L, 0.05f)]
@@ -39,15 +40,15 @@ namespace Unsquare.Tests.Options
             long sourceVertices, float boneTolerance)
         {
             Assert.That(() => new PipelineOptions(CageLimits.Default, AttachmentOptions.Default, delay, cacheGigabytes,
-                areaMatch, lodTwist, true, sourceVertices, true, boneTolerance), Throws.ArgumentException);
+                areaMatch, lodTwist, true, sourceVertices, true, boneTolerance, true), Throws.ArgumentException);
         }
 
         [Test]
         public void Constructor_NullParts_Throw()
         {
-            Assert.That(() => new PipelineOptions(null, AttachmentOptions.Default, 0.4, 2f, 1f, 1f, true, 1000, true, 0.05f),
+            Assert.That(() => new PipelineOptions(null, AttachmentOptions.Default, 0.4, 2f, 1f, 1f, true, 1000, true, 0.05f, true),
                 Throws.InstanceOf<ArgumentNullException>());
-            Assert.That(() => new PipelineOptions(CageLimits.Default, null, 0.4, 2f, 1f, 1f, true, 1000, true, 0.05f),
+            Assert.That(() => new PipelineOptions(CageLimits.Default, null, 0.4, 2f, 1f, 1f, true, 1000, true, 0.05f, true),
                 Throws.InstanceOf<ArgumentNullException>());
         }
     }
