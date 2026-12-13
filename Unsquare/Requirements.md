@@ -139,7 +139,8 @@ features add requirements and tests in the same change.
 ## BONES – Bone variants (`specs/bones.spec.ts`)
 
 Shapes bones can follow (stretches, whole-building leans, plan shapes with upright walls) draw the base mesh bent by
-bones instead of baked geometry; `BoneVariants.md` explains the tiers.
+bones instead of baked geometry; `BoneVariants.md` explains the tiers. Except BONES-018/019, the specs pin Bones
+only when shared off, so they test the planner rather than the city's rig sharing.
 
 | ID | Requirement | Rows | Check |
 |---|---|---|---|
@@ -157,9 +158,11 @@ bones instead of baked geometry; `BoneVariants.md` explains the tiers.
 | BONES-015 | Force + Bones bends a shape beyond the bone accuracy (one column taller, baked in Auto) on bones; undoable back to Auto | – | suite |
 | BONES-016 | In Auto the tool window's Model section shows the method the planner chose; forcing that method keeps the look | – | suite |
 | BONES-017 | Force + Bones never bakes: a building with an animated mesh is refused (BonesRefused hint) and keeps its shape; Auto bakes it again | – | suite |
+| BONES-018 | With Bones only when shared on (default), Auto bakes a shape alone on its rig, also while it is dragged; a second shape of another building on the same rig takes bones, the first stays baked until the game restarts (variant prefabs live for the session) | – | suite |
 | BONES-009 | Save and load keep bone shapes, forced bake and forced bones (`specs/slow/bones.spec.ts`) | – | suite-slow |
 | BONES-010 | A growable on bones keeps its shape on bones when it levels up | – | suite-slow |
 | BONES-011 | Forty plan shapes on a few house types draw less mesh data on bones than baked (one copy per rig); loaded mesh memory, disk, bake and frame time are logged | – | suite-slow |
+| BONES-019 | With Bones only when shared on, a shape baked while alone draws with bones after a save, restart and load once a second shape shares its rig (`specs/slow/bones.spec.ts`) | – | suite-slow |
 
 ## PROPS – Props and ground items (`specs/props.spec.ts`)
 

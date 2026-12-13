@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { pieces, trapezoid, useSpecBoneTolerance } from "../src/bones.js";
+import { pieces, trapezoid, usePinnedSettings, useSpecBoneSettings } from "../src/bones.js";
 import { bridge, type Vec3 } from "../src/bridge.js";
 import { corner, Face } from "../src/expect.js";
 import { building, readFixture, skip } from "../src/fixture.js";
@@ -7,7 +7,7 @@ import { move, refused, target, useCity } from "../src/setup.js";
 
 describe("BONES – bone variants", () => {
   useCity();
-  useSpecBoneTolerance();
+  useSpecBoneSettings();
   // Only buildings near the camera have bones: start every test with the fixture houses in view.
   beforeEach(async () => {
     const houses = readFixture().buildings.sameTypeA;
@@ -221,5 +221,26 @@ describe("BONES – bone variants", () => {
     expect(meshes.prefab).toMatch(/__uq/);
     expect(meshes.meshes.map((m) => m.pieces), "the storey's meshes are on bones").toSatisfy((all: number[]) => all.every((p) => p > 0));
     expect(meshes.boneBuffer, "the storey got bone buffers").toBeGreaterThan(0);
+  });
+
+  describe("with bones only for shared rigs", () => {
+    usePinnedSettings({ BonesOnlyWhenShared: true });
+
+    it("BONES-018 a one-off shape is baked, also while dragged; a second shape on its rig takes bones", async (context) => {
+      const first = await building(context, "sameTypeA");
+      const second = await building(context, "sameTypeB");
+      // Shapes no other spec makes: a variant prefab keeps its method for the session once created.
+      await target(first);
+      expect((await trapezoid(1.1)).meshRendering, "alone on its rig").toBe("Baked");
+      // Its own earlier shape is going away, so it doesn't share the rig with the next step.
+      expect((await trapezoid(0.3)).meshRendering, "the next step of the same building").toBe("Baked");
+      await bridge.stepBack();
+      await target(second);
+      expect((await trapezoid(1.3)).meshRendering, "two shapes share the 3x3 rig").toBe("Bones");
+      await bridge.stepBack();
+      await bridge.frames(10);
+      expect(new Set(await pieces(second)), "second on the 3x3 rig").toEqual(new Set([18]));
+      expect(new Set(await pieces(first)), "first keeps its bake until the game restarts").toEqual(new Set([0]));
+    });
   });
 });

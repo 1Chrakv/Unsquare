@@ -31,7 +31,8 @@ angled streets and slopes.
 - **Bones.** Stretches, whole-building leans and changes to the ground plan are drawn by bending a copy of the
   original model with bones; other shapes are baked into new geometry as before. The tool window can force either
   per building (Force with Bones or Baked; forced bones never bake and refuse shapes they can't bend), and the
-  options switch bones off or set how exact they must be.
+  options switch bones off or set how exact they must be. By default bones are used only where several shapes in
+  the city bend the same model and one bent copy saves memory; a one-off shape is baked, which is smaller.
 - **Terrain lift.** When the bottom of the cage is raised or lowered, the ground under the lot follows. It can be
   switched off per building to keep a flat pad.
 - **Fit to ground.** Moves the bottom corners onto the original terrain: the back follows the slope and the street

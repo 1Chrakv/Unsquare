@@ -6,16 +6,25 @@ import { move } from "./setup.js";
 /** Bone accuracy the BONES specs were measured at: which shapes fit which grid depends on it, not on the default. */
 export const SpecBoneTolerance = 0.05;
 
-/** Pins the bone accuracy for a spec file and restores the player's value afterwards. */
-export function useSpecBoneTolerance() {
-  let keep: unknown;
+/** Pins settings for the enclosing describe block and restores the player's values afterwards. */
+export function usePinnedSettings(values: Record<string, unknown>) {
+  let keep: Record<string, unknown> | undefined;
   beforeAll(async () => {
-    keep = (await bridge.settings()).BoneTolerance;
-    await bridge.setSettings({ BoneTolerance: SpecBoneTolerance });
+    const now = await bridge.settings();
+    keep = Object.fromEntries(Object.keys(values).map((key) => [key, now[key]]));
+    await bridge.setSettings(values);
   });
   afterAll(async () => {
-    if (keep !== undefined) await bridge.setSettings({ BoneTolerance: keep });
+    if (keep) await bridge.setSettings(keep);
   });
+}
+
+/**
+ * Pins the bone accuracy the BONES specs were measured at, and bones for every shape the planner fits (not only
+ * shared rigs), so the specs test the planner; BONES-018/019 turn the sharing rule on themselves.
+ */
+export function useSpecBoneSettings() {
+  usePinnedSettings({ BoneTolerance: SpecBoneTolerance, BonesOnlyWhenShared: false });
 }
 
 /** The vertical edge at +X on the street side: moving it outwards makes a plan trapezoid. */

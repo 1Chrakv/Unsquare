@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { FrontLeftEdge, FrontRightEdge, pieces, trapezoid, useSpecBoneTolerance } from "../../src/bones.js";
+import { FrontLeftEdge, FrontRightEdge, pieces, SpecBoneTolerance, trapezoid, usePinnedSettings, useSpecBoneSettings } from "../../src/bones.js";
 import { bridge } from "../../src/bridge.js";
+import { game } from "../../src/game.js";
 import { corner } from "../../src/expect.js";
 import { building, cleanUp, loadFixture, skip } from "../../src/fixture.js";
 import { LogWatch } from "../../src/log.js";
@@ -33,7 +34,7 @@ function assetSizes() {
 const geometryBytes = () => [...assetSizes().values()].reduce((sum, size) => sum + size, 0);
 
 describe("BONES – bone variants across saves, level-ups and many buildings", () => {
-  useSpecBoneTolerance();
+  useSpecBoneSettings();
   let keep: Record<string, unknown>;
   beforeAll(async () => {
     keep = await bridge.settings();
@@ -178,4 +179,35 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
     expect(runs.bones.drawnMeshMB, "every drawn mesh has a size").toBeGreaterThan(0);
     expect(runs.bones.drawnMeshMB, "shapes sharing a rig draw one copy of it").toBeLessThan(runs.baked.drawnMeshMB);
   }, Timeout);
+
+  describe("with bones only for shared rigs", () => {
+    usePinnedSettings({ BonesOnlyWhenShared: true });
+
+    it("BONES-019 after a restart, a shape baked while alone draws with bones once a second shape shares its rig", async (context) => {
+      // A new game first: variant prefabs (and their method) from earlier runs live until the game ends.
+      await game.restart();
+      await bridge.setSettings({ BoneTolerance: SpecBoneTolerance, BonesOnlyWhenShared: true });
+      await loadFixture({ fresh: true });
+      await cleanUp();
+      const first = await building(context, "sameTypeA");
+      const second = await building(context, "sameTypeB");
+      await target(first);
+      expect((await trapezoid(1.35)).meshRendering, "alone on its rig").toBe("Baked");
+      await bridge.stepBack();
+      await target(second);
+      expect((await trapezoid(1.15)).meshRendering, "two shapes share the rig").toBe("Bones");
+      await bridge.stepBack();
+
+      await bridge.save(RunSave);
+      // Variant prefabs live for the whole session: only a new game decides the first shape again.
+      await game.restart();
+      await bridge.setSettings({ BoneTolerance: SpecBoneTolerance, BonesOnlyWhenShared: true });
+      await bridge.load(RunSave);
+      await bridge.speed(0);
+      await bridge.mode(true);
+      await bridge.frames(10);
+      for (const house of [first, second])
+        expect(new Set(await pieces(house)), `${house} on the 3x3 rig after the restart`).toEqual(new Set([18]));
+    }, Timeout);
+  });
 });

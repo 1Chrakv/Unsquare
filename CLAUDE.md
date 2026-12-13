@@ -86,7 +86,11 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
   prefab per rig at rest (`BonedPrefab`, identity poses); the rest is baked. The shape is never in the render prefab:
   `BonePoseSystem` writes each building's pose after the game refills its bones, and `VariantBoneSetup` gives the
   variant the bent height and terraform area after init. The game sorts mesh bones by depth: poses go by
-  `m_BindIndex`, never in layout order. Plan once per variant from the cage and tolerance only.
+  `m_BindIndex`, never in layout order. Plan the tier once per variant from the cage and tolerance only.
+  Whether a mesh takes its rig depends on the city (`BonesOnlyWhenShared`, on by default): Auto uses bones only
+  when the shapes sharing the rig (`RigDemand`, counted per building on swaps and before a load creates variants)
+  reach the rig's size in bakes (`RigCost`, measured sizes in `RigSizeCache`); one-off shapes bake. Decided once per
+  variant and session, it may differ after a restart, so it must never reach names, saves or asset names.
   Every swap goes through `PrefabSwapper` (`BoneBuffers.Apply`); never remove bone buffers (that leaks the game's
   skeleton heap). `DeformSpec.Method` (tool window Model: Auto/Force, Bones/Baked): Auto plans within the tolerance,
   Bake always bakes, Bones takes Auto's tier or else the closest and never bakes (refused: `DeformStatus.BonesRefused`).

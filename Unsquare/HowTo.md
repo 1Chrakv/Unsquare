@@ -104,6 +104,20 @@ bounds, identity bind and default poses. The game uploads the main mesh once per
 are shared by asset), so sharing the render prefab is what saves GPU memory and lets shapes instance together.
 Bones keep the coarsest LOD. In Auto any failure bakes that mesh; forced bones refuse instead.
 
+**Bones only where they save memory** (option `BonesOnlyWhenShared`, on by default; `BonePerformance.md`,
+`BigCityPerformance.md`): a bake costs one mesh set per shape, a rig one cut, wider mesh set (cut factor × the 20 B
+bone stream) shared by all its shapes. So in Auto each mesh takes its rig only if the shapes in the city that would
+share it (`RigDemand`, this one included) reach the rig's size in bakes (`RigCost.PrefersBones`); otherwise that mesh
+is baked. The size is measured when a rig is built (`MeshBytes`, kept in `rig-sizes.json`, `RigSizeCache`) and
+estimated per tier until then (`RigCost.DefaultRatio`: affine 1.5, 3×3 1.9, 6×6 2.4 bakes). Rigs are counted per
+building: a variant counts for the rigs its plan uses while a building is on it (assigned on every swap); the
+building being re-shaped and its extensions are left out, so a drag doesn't count its own earlier shapes. A load
+counts every saved building before the first variant is created (`CountSavedShapes`), so the choice there is exact.
+The tier still comes from the cage and tolerance only; bones or bake follows the city. Variant prefabs live for the
+session, so the choice is made once per variant and session: a shape baked while alone switches to bones (within the
+bone tolerance) at the next game start once another shape shares its rig. Names, saves and
+assets don't depend on it: Auto variants carry no method in their name, rigs and bakes have their own asset names.
+
 The shape lives in each building's bones. `VariantPrefabFactory` returns per rigged mesh the shape's bone values
 (`BoneLayout.Values`: per piece a parent bone t·U·Σ and a child bone Vᵀ from `AffineSplit`) and its bent bounds
 (`VariantBones`). Once the variant prefab is initialized, `VariantBoneSetup` registers the values with

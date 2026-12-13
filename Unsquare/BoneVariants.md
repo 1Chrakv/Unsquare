@@ -174,6 +174,10 @@ Tiers, picked per shape:
 - **Fallback to the bake:** meshes with their own bones or bone weights, shapes over the tolerance, anything the
   bone path refuses.
 
+- **Bones only where they save memory** (13 Dec, `BonesOnlyWhenShared`): measurements in a 100k city showed no frame
+  time cost either way, so mesh memory decides. A rig costs 1.5–2.4 bakes (more for towers), so Auto takes a mesh's
+  rig only when the city's shapes sharing it reach that; one-offs bake. HowTo section 3 has the mechanics.
+
 ## 5. Limits and open points
 
 1. **Large non-affine 3D shapes** (twisted or leaning tops, very different column heights) still need geometry. 3D

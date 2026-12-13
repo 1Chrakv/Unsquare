@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trapezoid, useSpecBoneTolerance } from "../../src/bones.js";
+import { trapezoid, useSpecBoneSettings } from "../../src/bones.js";
 import { bridge } from "../../src/bridge.js";
 import { building } from "../../src/fixture.js";
 import { hitGrid } from "../../src/hits.js";
@@ -28,7 +28,7 @@ async function frontHits(ref: string) {
 
 describe("BONES – clicks on bone variants", () => {
   useInputCity();
-  useSpecBoneTolerance();
+  useSpecBoneSettings();
 
   it("BONES-003 a building bent with bones is clicked like its baked twin", async (context) => {
     const bent = await building(context, "sameTypeA");
