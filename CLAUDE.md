@@ -112,10 +112,9 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
 - Prefab names, deform keys, asset and rig names, GUID seeds, the manifest format (also used by the legacy archive
   `variants.archive.json`), the `SavedCage` component (type and namespace name) and `SavedCageCodec`'s value format
   (v2 adds the forced methods, baked or bones; v1 still decodes) are what saves depend on.
-  Since the public 1.0.0 release they
-  must stay compatible: a manifest change bumps `VariantManifest.FormatVersion` and migrates older entries (never
-  drops them); a codec change bumps `SavedCageCodec.FormatVersion` and keeps decoding older formats. Any change to
-  them needs the user's confirmation first.
+  Since the public 1.0.0 release they must stay compatible: a manifest change bumps `VariantManifest.FormatVersion`
+  and migrates older entries (never drops them); a codec change bumps `SavedCageCodec.FormatVersion` and keeps
+  decoding older formats. Any change to them needs the user's confirmation first.
 
 ## Options (settings tab)
 

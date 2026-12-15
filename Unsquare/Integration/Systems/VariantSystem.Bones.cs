@@ -55,19 +55,14 @@ namespace Unsquare.Integration.Systems
             {
                 Mod.Log.Error(e, $"Setting up the bones of {pending.Prefab.name} failed; they stay at rest.");
             }
-            QueueBoneRepair(variant);
+            if (BoneBuffers.PrefabHasBones(EntityManager, variant))
+                QueueRepair(variant, BoneBuffers.Types);
         }
 
         // Legacy saves load buildings straight onto variants; saved while those were baked, they lack bone buffers.
         private void QueueBoneRepairs()
         {
-            foreach (var variant in _variantPrefabs)
-                QueueBoneRepair(variant);
-        }
-
-        private void QueueBoneRepair(Entity variant)
-        {
-            if (BoneBuffers.PrefabHasBones(EntityManager, variant))
+            foreach (var variant in _bonePoses.PosedPrefabs)
                 QueueRepair(variant, BoneBuffers.Types);
         }
 

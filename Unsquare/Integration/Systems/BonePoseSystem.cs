@@ -73,6 +73,9 @@ namespace Unsquare.Integration.Systems
             Enabled = true;
         }
 
+        /// <summary>Variant prefabs (buildings and extensions) drawn with bones.</summary>
+        internal IReadOnlyCollection<Entity> PosedPrefabs => _poses.Keys;
+
         /// <summary>The pose registered for <paramref name="prefab"/>; false if it isn't drawn with bones.</summary>
         internal bool TryGetPose(Entity prefab, out BuildingPose pose) => _poses.TryGetValue(prefab, out pose);
 

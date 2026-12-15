@@ -10,8 +10,8 @@ namespace Unsquare.Integration.Entities
 {
     /// <summary>
     /// Buildings created from a variant prefab before its archetype was completed (copies in older saves) lack the
-    /// added types, and buildings loaded on a variant now drawn with bones lack the bone buffers. Gives each such
-    /// building the missing types.
+    /// added types, and buildings and extensions loaded on a variant now drawn with bones lack the bone buffers.
+    /// Gives each of them the missing types.
     /// </summary>
     internal static class VariantInstanceRepair
     {

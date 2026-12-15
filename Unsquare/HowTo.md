@@ -90,19 +90,19 @@ to the culling distance. Affine cages keep it: moving vertices reproduces them e
 
 Deformed render prefabs are cached per asset name; many building prefabs share render prefabs.
 
-**Bones instead of a bake** (`BoneVariants.md`): `DeformSpec.Method` (tool window Model section) decides. Auto
-(unless the option `BendWithBones` is off) plans once per variant (`BonePlanner.TryPlan`, Core): the cheapest of one
-affine piece, a 3×3 or a 6×6 plan grid whose error stays within `BoneToleranceMeters`. Bake always bakes. Bones takes
-Auto's tier, else the one closest to the cage however far off (`TryPlanForced`), and never bakes: a plan that
-folds, or a mesh or LOD with its own bones, refuses the variant (`VariantStatus.BonesRefused`, also when an
-extension can't take bones) and the building keeps its shape. `VariantMeshBuilder` makes these decisions; with a
-plan, `RigPrefabBuilder` draws each mesh and LOD from a **rig asset**: the base mesh cut along the plan's piece
-borders (`TriangleCutter`, `RigMeshBuilder`; raycasts drop triangles whose vertices name different bones), each vertex weighted to its piece's
+**Bones instead of a bake** (`BoneVariants.md`): `DeformSpec.Method` (tool window Model section) decides. Auto (unless
+the option `BendWithBones` is off) plans once per variant (`BonePlanner.TryPlan`, Core): the cheapest of one affine
+piece, a 3×3 or a 6×6 plan grid whose error stays within `BoneToleranceMeters`. Bake always bakes. Bones takes Auto's
+tier, else the one closest to the cage however far off (`TryPlanForced`), and never bakes: a plan that folds, or a
+mesh or LOD with its own bones, refuses the variant (`VariantStatus.BonesRefused`, also when an extension can't take
+bones) and the building keeps its shape. `VariantMeshBuilder` makes these decisions; with a plan, `RigPrefabBuilder`
+draws each mesh and LOD from a **rig asset**: the base mesh cut along the plan's piece borders (`TriangleCutter`,
+`RigMeshBuilder`; raycasts drop triangles whose vertices name different bones), each vertex weighted to its piece's
 child bone. A rig depends only on the mesh, the tier and (for grids) the box and placement (`RigNaming`), so every
-shape with that layout shares it, and so does **one render prefab per rig** (`<rig>-rig`, `BonedPrefab`): rest
-bounds, identity bind and default poses. The game uploads the main mesh once per render prefab (only LODs above 0
-are shared by asset), so sharing the render prefab is what saves GPU memory and lets shapes instance together.
-Bones keep the coarsest LOD. In Auto any failure bakes that mesh; forced bones refuse instead.
+shape with that layout shares it, and so does **one render prefab per rig** (`<rig>-rig`, `BonedPrefab`): rest bounds,
+identity bind and default poses. The game uploads the main mesh once per render prefab (only LODs above 0 are shared
+by asset), so sharing the render prefab is what saves GPU memory and lets shapes instance together. Bones keep the
+coarsest LOD. In Auto any failure bakes that mesh; forced bones refuse instead.
 
 **Bones only where they save memory** (option `BonesOnlyWhenShared`, on by default; `BoneVariants.md`,
 `BigCityPerformance.md`): a bake costs one mesh set per shape, a rig one cut, wider mesh set (cut factor × the 20 B

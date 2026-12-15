@@ -171,6 +171,9 @@ namespace Unsquare.Integration.Prefabs
                         anyNotShared = true;
                     else if (TryRig(request, i, render, transform, plan, poses, meshes))
                         continue;
+                    else
+                        Mod.Log.Warn($"Mesh {render.name} of {request.VariantName}: no rig, " +
+                                     (forceBones ? "forced bones refused" : "baked instead"));
                 }
                 if (forceBones)
                     return false;

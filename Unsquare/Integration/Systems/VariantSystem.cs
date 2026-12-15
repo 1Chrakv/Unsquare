@@ -72,6 +72,7 @@ namespace Unsquare.Integration.Systems
         private VariantLocalization _localization;
         private PipelineOptions _options = PipelineOptions.Default;
         private EntityQuery _buildingQuery;
+        private EntityQuery _repairQuery; // also upgrade extensions, which have no Building
         private bool _stateLoaded; // housekeeping ran (first preload); the legacy files may be read before
         private bool _simulationReady;
         private Action<Entity> _buildingChanged;
@@ -121,6 +122,12 @@ namespace Unsquare.Integration.Systems
             _buildingQuery = GetEntityQuery(
                 ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(),
                 ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
+            _repairQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<PrefabRef>() },
+                Any = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<Extension>() },
+                None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
             _savedCageQuery = GetEntityQuery(
                 ComponentType.ReadOnly<SavedCage>(), ComponentType.ReadOnly<Building>(),
                 ComponentType.ReadOnly<PrefabRef>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
@@ -902,7 +909,7 @@ namespace Unsquare.Integration.Systems
                 return;
             try
             {
-                using var buildings = _buildingQuery.ToEntityArray(Allocator.Temp);
+                using var buildings = _repairQuery.ToEntityArray(Allocator.Temp);
                 int repaired = VariantInstanceRepair.AddMissing(EntityManager, buildings, _archetypeGaps);
                 if (repaired > 0)
                     Mod.Log.Info($"Repaired {repaired} copies of variants missing instance components.");
