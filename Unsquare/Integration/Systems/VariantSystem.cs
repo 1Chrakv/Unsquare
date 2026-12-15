@@ -66,6 +66,7 @@ namespace Unsquare.Integration.Systems
         private readonly Debouncer<Entity, DeformSpec> _debouncer = new(PipelineOptions.Default.RebakeDelaySeconds);
         private readonly SwapGroups<Entity> _swapGroups = new();
         private readonly HashSet<Entity> _variantPrefabs = new();
+        private readonly GeometryCache _geometry = new();
         private Func<Entity, SwapMemberState> _swapState;
         private IForeignPrefabs _foreign;
 
@@ -75,9 +76,7 @@ namespace Unsquare.Integration.Systems
         private PrefabSystem _prefabSystem;
         private CityConfigurationSystem _citySystem;
         private PrefabResolver _resolver;
-        private GeometryAssetStore _store;
         private SourceMeshCache _sourceMeshes;
-        private RenderVariantBuilder _renderBuilder;
         private VariantPrefabFactory _factory;
         private VariantLocalization _localization;
         private PipelineOptions _options = PipelineOptions.Default;
@@ -116,10 +115,10 @@ namespace Unsquare.Integration.Systems
             _bonePoses = World.GetOrCreateSystemManaged<BonePoseSystem>();
             _citySystem = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
             _resolver = new PrefabResolver(_prefabSystem);
-            _store = new GeometryAssetStore();
             _sourceMeshes = new SourceMeshCache(_options.SourceMeshBudgetVertices);
-            _renderBuilder = new RenderVariantBuilder(_store, _sourceMeshes);
-            _factory = new VariantPrefabFactory(_prefabSystem, _renderBuilder,
+            var meshBuilder = new VariantMeshBuilder(new RigPrefabBuilder(_geometry, _sourceMeshes),
+                new RenderVariantBuilder(_geometry, _sourceMeshes));
+            _factory = new VariantPrefabFactory(_prefabSystem, meshBuilder,
                 new IAttachmentDeformer[]
                 {
                     new SubObjectDeformer(), new SubAreaDeformer(), new SubLaneDeformer(), new SubNetDeformer(),
@@ -479,7 +478,7 @@ namespace Unsquare.Integration.Systems
                 return;
             }
             var stopwatch = Stopwatch.StartNew();
-            int createdBefore = _renderBuilder.CreatedAssetCount;
+            int createdBefore = _geometry.CreatedCount;
             MarkReshaping(building);
             bool created, bonesRefused;
             ObjectGeometryPrefab variant;
@@ -504,7 +503,7 @@ namespace Unsquare.Integration.Systems
             // 0 new assets means everything was reused (existing prefab or cached geometry).
             string outcome = bonesRefused ? "forced bones refused" : created ? variant.name : "failed";
             Mod.Log.Info($"Bake for building {building}: {outcome}, " +
-                         $"{stopwatch.ElapsedMilliseconds} ms, {_renderBuilder.CreatedAssetCount - createdBefore} new assets, " +
+                         $"{stopwatch.ElapsedMilliseconds} ms, {_geometry.CreatedCount - createdBefore} new assets, " +
                          $"sources held {_sourceMeshes.Count} ({_sourceMeshes.HeldVertices} vertices)");
 
             if (bonesRefused)
@@ -570,29 +569,35 @@ namespace Unsquare.Integration.Systems
                 return false;
             }
 
-            var assets = new HashSet<string>(StringComparer.Ordinal);
-            var rigs = new List<string>();
-            if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false, _options,
-                    RigShapes(variantName), assets, rigs, out variant, out var rendering, out var bones,
-                    out bonesRefused, out var choice))
+            var request = VariantRequest.ForBuilding(basePrefab, variantName, box, buildingBox, spec);
+            if (!TryCreate(request, out variant, out var variantEntity, out var meshes, out bonesRefused))
                 return false;
-            _rigDemand.SetRigs(variantName, rigs);
-            _meshRendering[variantName] = (rendering, choice);
+            _meshRendering[variantName] = (meshes.Rendering, meshes.Choice);
             _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
-            _localization.Register(variantName, basePrefab.name);
-            // Restored variants are never swapped to, so the copy cannot wait for TrySwap.
-            if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
-            {
-                _foreign.VariantAdded(variantEntity);
-                _simDataPending[variantEntity] = basePrefab;
-                _variantPrefabs.Add(variantEntity);
-                if (bones != null)
-                    _bonesPending[variantEntity] = (variant, bones);
-            }
+            _variantPrefabs.Add(variantEntity);
 
             // The manifest is frozen: only legacy entries complete their asset lists, so their assets stay claimed.
             if (origin == VariantOrigin.Legacy)
-                _legacy.Manifest.MergeAssets(ManifestEntry.MakeKey(typeName, variantName), assets);
+                _legacy.Manifest.MergeAssets(ManifestEntry.MakeKey(typeName, variantName), meshes.Assets);
+            return true;
+        }
+
+        // Creates the variant and registers what building and extension variants share.
+        private bool TryCreate(VariantRequest request, out ObjectGeometryPrefab variant, out Entity variantEntity,
+            out VariantMeshes meshes, out bool bonesRefused)
+        {
+            variantEntity = Entity.Null;
+            if (!_factory.TryCreate(request, _options, RigShapes(request.VariantName), out variant, out meshes,
+                    out bonesRefused) ||
+                !_prefabSystem.TryGetEntity(variant, out variantEntity))
+                return false;
+            _rigDemand.SetRigs(request.VariantName, meshes.PlannedRigs);
+            _localization.Register(request.VariantName, request.BasePrefab.name);
+            _foreign.VariantAdded(variantEntity);
+            // Restored variants are never swapped to, so the copy cannot wait for TrySwap.
+            _simDataPending[variantEntity] = request.BasePrefab;
+            if (meshes.Bones != null)
+                _bonesPending[variantEntity] = (variant, meshes.Bones);
             return true;
         }
 
@@ -787,8 +792,14 @@ namespace Unsquare.Integration.Systems
                 extension, extensionBase.m_Position, out offset);
         }
 
-        private bool IsOverBuilding(BuildingExtensionPrefab extension, CageBox ownerBuildingBox) =>
-            ExtensionBox(extension) is CageBox box && ExtensionCage.FollowsBuilding(box, float3.zero, ownerBuildingBox);
+        // Structures follow the building cage, flat pieces beside it (car parks) the lot cage.
+        private VariantRequest ExtensionRequest(BuildingExtensionPrefab extension, string variantName, CageBox ownerLot,
+            CageBox ownerBuilding, DeformSpec spec)
+        {
+            bool overBuilding = ExtensionBox(extension) is CageBox box &&
+                                ExtensionCage.FollowsBuilding(box, float3.zero, ownerBuilding);
+            return VariantRequest.ForExtension(extension, variantName, ownerLot, ownerBuilding, spec, !overBuilding);
+        }
 
         // External lots lie outside the cage; option-only upgrades have nothing to bend.
         private static bool IsDeformable(BuildingExtensionPrefab extension) =>
@@ -816,24 +827,12 @@ namespace Unsquare.Integration.Systems
             if (!TryGetBoxes(ownerBase, out var box, out var buildingBox))
                 return false;
 
-            var assets = new HashSet<string>(StringComparer.Ordinal);
-            var rigs = new List<string>();
-            if (!_factory.TryCreate(extensionBase, variantName, box, buildingBox, extensionBase.m_Position, spec,
-                    !IsOverBuilding(extensionBase, buildingBox), _options, RigShapes(variantName), assets, rigs,
-                    out variant, out _, out var bones, out bonesRefused, out _))
+            var request = ExtensionRequest(extensionBase, variantName, box, buildingBox, spec);
+            if (!TryCreate(request, out variant, out _, out var meshes, out bonesRefused))
                 return false;
-            _rigDemand.SetRigs(variantName, rigs);
-            _localization.Register(variantName, extensionBase.name);
-            if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
-            {
-                _foreign.VariantAdded(variantEntity);
-                _simDataPending[variantEntity] = extensionBase;
-                if (bones != null)
-                    _bonesPending[variantEntity] = (variant, bones);
-            }
             if (origin == VariantOrigin.Legacy)
                 _legacy.Manifest.AddExtension(ManifestEntry.MakeKey(ownerBase.GetType().Name, ownerVariantName),
-                    ManifestEntry.MakeKey(typeName, extensionBase.name), assets);
+                    ManifestEntry.MakeKey(typeName, extensionBase.name), meshes.Assets);
             return true;
         }
 
@@ -1075,10 +1074,7 @@ namespace Unsquare.Integration.Systems
             try
             {
                 _legacy.SaveIfDirty();
-                if (_renderBuilder.BoundsCache.IsDirty)
-                    _renderBuilder.BoundsCache.Save(ModPaths.BoundsCacheFile);
-                if (_renderBuilder.RigSizes.IsDirty)
-                    _renderBuilder.RigSizes.Save(ModPaths.RigSizesFile);
+                _geometry.SaveIfDirty();
             }
             catch (Exception e)
             {

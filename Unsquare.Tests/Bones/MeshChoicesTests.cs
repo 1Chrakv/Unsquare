@@ -8,33 +8,33 @@ namespace Unsquare.Tests.Bones
     {
         [Test]
         public void Of_BonesWithShareRule_Shared() =>
-            Assert.That(MeshChoices.Of(true, MeshChoice.None, true, true, false), Is.EqualTo(MeshChoice.Shared));
+            Assert.That(MeshChoices.Of(null, true, true, false), Is.EqualTo(MeshChoice.Shared));
 
         [Test]
         public void Of_BonesWithoutShareRule_Follows() =>
-            Assert.That(MeshChoices.Of(true, MeshChoice.None, true, false, false), Is.EqualTo(MeshChoice.Follows));
+            Assert.That(MeshChoices.Of(null, true, false, false), Is.EqualTo(MeshChoice.Follows));
 
         [Test]
         public void Of_OneMeshOnBonesOneNotShared_Shared() =>
-            Assert.That(MeshChoices.Of(true, MeshChoice.None, true, true, true), Is.EqualTo(MeshChoice.Shared));
+            Assert.That(MeshChoices.Of(null, true, true, true), Is.EqualTo(MeshChoice.Shared));
 
         [Test]
         public void Of_PlanButNoMeshShared_NotShared() =>
-            Assert.That(MeshChoices.Of(true, MeshChoice.None, false, true, true), Is.EqualTo(MeshChoice.NotShared));
+            Assert.That(MeshChoices.Of(null, false, true, true), Is.EqualTo(MeshChoice.NotShared));
 
         [Test]
         public void Of_PlanButEveryPieceFolds_TooBent() =>
-            Assert.That(MeshChoices.Of(true, MeshChoice.None, false, true, false), Is.EqualTo(MeshChoice.TooBent));
+            Assert.That(MeshChoices.Of(null, false, true, false), Is.EqualTo(MeshChoice.TooBent));
 
         [Test]
         public void Of_NoPlan_TakesItsReason()
         {
-            foreach (var reason in new[] { MeshChoice.None, MeshChoice.BonesOff, MeshChoice.TooBent })
-                Assert.That(MeshChoices.Of(false, reason, false, true, false), Is.EqualTo(reason), reason.ToString());
+            foreach (var reason in new[] { MeshChoice.BonesOff, MeshChoice.TooBent })
+                Assert.That(MeshChoices.Of(reason, false, true, false), Is.EqualTo(reason), reason.ToString());
         }
 
         [Test]
-        public void Of_NoPlanWithAShareReason_Throws() =>
-            Assert.Throws<ArgumentException>(() => MeshChoices.Of(false, MeshChoice.Shared, false, true, false));
+        public void Of_BonesWithoutPlan_Throws() =>
+            Assert.Throws<ArgumentException>(() => MeshChoices.Of(MeshChoice.TooBent, true, true, false));
     }
 }

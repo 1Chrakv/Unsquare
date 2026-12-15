@@ -169,10 +169,7 @@ namespace Unsquare.Integration.Systems
         private bool LoadState()
         {
             EnsureLegacyLoaded();
-            BoundsCache.Load(ModPaths.BoundsCacheFile, out var bounds);
-            _renderBuilder.BoundsCache = bounds;
-            RigSizeCache.Load(ModPaths.RigSizesFile, out var rigSizes);
-            _renderBuilder.RigSizes = rigSizes;
+            _geometry.Load();
             return _legacyTrusted;
         }
 
@@ -190,7 +187,7 @@ namespace Unsquare.Integration.Systems
         {
             try
             {
-                new VariantHousekeeper(_store).Run(_legacy.Manifest, _renderBuilder.BoundsCache, DateTime.UtcNow,
+                new VariantHousekeeper(_geometry.Store).Run(_legacy.Manifest, _geometry.Bounds, DateTime.UtcNow,
                     _options.GeometryCacheBytes);
             }
             catch (Exception e)
@@ -291,7 +288,7 @@ namespace Unsquare.Integration.Systems
             if (_savedCageQuery.IsEmptyIgnoreFilter)
                 return;
             var stopwatch = Stopwatch.StartNew();
-            int createdBefore = _renderBuilder.CreatedAssetCount;
+            int createdBefore = _geometry.CreatedCount;
             var variants = new Dictionary<(ObjectGeometryPrefab, DeformSpec), (Entity Entity, string Name)>();
             int queued = 0, unreadable = 0, failed = 0;
             using var buildings = _savedCageQuery.ToEntityArray(Allocator.Temp);
@@ -326,7 +323,7 @@ namespace Unsquare.Integration.Systems
             }
             stopwatch.Stop();
             Mod.Log.Info($"Saved cages: {queued} buildings on {variants.Count} variants " +
-                         $"({_renderBuilder.CreatedAssetCount - createdBefore} new assets, {stopwatch.ElapsedMilliseconds} ms), " +
+                         $"({_geometry.CreatedCount - createdBefore} new assets, {stopwatch.ElapsedMilliseconds} ms), " +
                          $"{failed} failed, {unreadable} not restored (plain, on a variant or unreadable).");
             if (queued > 0)
                 Enabled = true;
@@ -346,7 +343,7 @@ namespace Unsquare.Integration.Systems
                     continue;
                 string variantName = VariantNaming.VariantName(basePrefab.name, spec);
                 if (planned.Add(variantName))
-                    PlanRigs(variantName, basePrefab, box, buildingBox, float3.zero, spec, false, rigs);
+                    PlanRigs(VariantRequest.ForBuilding(basePrefab, variantName, box, buildingBox, spec), rigs);
                 _rigDemand.Assign(building, variantName);
 
                 InstalledExtensions.Collect(EntityManager, building, _extensions);
@@ -357,28 +354,25 @@ namespace Unsquare.Integration.Systems
                         continue;
                     string extensionName = VariantNaming.ExtensionVariantName(extensionBase.name, variantName);
                     if (planned.Add(extensionName))
-                        PlanRigs(extensionName, extensionBase, box, buildingBox, extensionBase.m_Position, spec,
-                            !IsOverBuilding(extensionBase, buildingBox), rigs);
+                        PlanRigs(ExtensionRequest(extensionBase, extensionName, box, buildingBox, spec), rigs);
                     _rigDemand.Assign(extension, extensionName);
                 }
             }
         }
 
-        private void PlanRigs(string variantName, ObjectGeometryPrefab basePrefab, CageBox box, CageBox buildingBox,
-            float3 frameOrigin, DeformSpec spec, bool meshesFollowLot, List<string> rigs)
+        private void PlanRigs(VariantRequest request, List<string> rigs)
         {
             rigs.Clear();
             try
             {
-                VariantPrefabFactory.PlanRigs(basePrefab, box, buildingBox, frameOrigin, spec, meshesFollowLot,
-                    _options, rigs);
+                VariantMeshBuilder.PlanRigs(request, _options, rigs);
             }
             catch (Exception e)
             {
-                Mod.Log.Warn($"Planning the rigs of {variantName} failed, it counts for none: {e.Message}");
+                Mod.Log.Warn($"Planning the rigs of {request.VariantName} failed, it counts for none: {e.Message}");
                 rigs.Clear();
             }
-            _rigDemand.SetRigs(variantName, rigs);
+            _rigDemand.SetRigs(request.VariantName, rigs);
         }
 
         /// <summary>
