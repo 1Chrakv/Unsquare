@@ -48,7 +48,8 @@ namespace Unsquare.Integration.Systems
         // Variants drawn with bones, until their prefab is initialized; kept over loads (prefabs live all session).
         private readonly Dictionary<Entity, (ObjectGeometryPrefab Prefab, VariantBones Bones)> _bonesPending = new();
         // Per variant name, for the session: prefabs live until the game quits, and so does how they draw.
-        private readonly Dictionary<string, MeshRendering> _meshRendering = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (MeshRendering Rendering, MeshChoice Choice)> _meshRendering =
+            new(StringComparer.Ordinal);
         private readonly List<ComponentType> _addedTypes = new();
         private BonePoseSystem _bonePoses;
         private readonly List<Entity> _extensions = new();
@@ -372,20 +373,20 @@ namespace Unsquare.Integration.Systems
                 !_resolver.TryGetPrefab(EntityManager, building, out var current) ||
                 !TryResolveBase(building, current, out var basePrefab, out var applied))
                 return false;
-            var rendering = applied.IsIdentity ? MeshRendering.Plain
-                : _meshRendering.TryGetValue(current.name, out var known) ? known : MeshRendering.Baked;
-            return TryDescribe(building, basePrefab, applied, rendering, out description);
+            var (rendering, choice) = applied.IsIdentity ? (MeshRendering.Plain, MeshChoice.None)
+                : _meshRendering.TryGetValue(current.name, out var known) ? known : (MeshRendering.Baked, MeshChoice.None);
+            return TryDescribe(building, basePrefab, applied, rendering, choice, out description);
         }
 
         private bool TryDescribe(Entity building, ObjectGeometryPrefab basePrefab, DeformSpec applied,
-            MeshRendering rendering, out BuildingDescription description)
+            MeshRendering rendering, MeshChoice choice, out BuildingDescription description)
         {
             description = default;
             if (!TryGetBoxes(basePrefab, out var lotBox, out var buildingBox))
                 return false;
             DescribeExtensions(building, buildingBox, out float extensionsTop, out var buildingEditBox);
             description = new BuildingDescription(basePrefab, lotBox, ExtendedCage.RaiseTop(lotBox, extensionsTop),
-                buildingBox, buildingEditBox, !buildingBox.Equals(lotBox), applied, rendering);
+                buildingBox, buildingEditBox, !buildingBox.Equals(lotBox), applied, rendering, choice);
             return true;
         }
 
@@ -415,7 +416,7 @@ namespace Unsquare.Integration.Systems
         {
             description = default;
             return _foreign.TryGetPreview(building, out var basePrefab, out var spec) &&
-                   TryDescribe(building, basePrefab, spec, MeshRendering.Plain, out description);
+                   TryDescribe(building, basePrefab, spec, MeshRendering.Plain, MeshChoice.None, out description);
         }
 
         // Over the on-lot extensions the owner's cage deforms (PlanExtensionTargets), in building space: the top of
@@ -573,10 +574,10 @@ namespace Unsquare.Integration.Systems
             var rigs = new List<string>();
             if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false, _options,
                     RigShapes(variantName), assets, rigs, out variant, out var rendering, out var bones,
-                    out bonesRefused))
+                    out bonesRefused, out var choice))
                 return false;
             _rigDemand.SetRigs(variantName, rigs);
-            _meshRendering[variantName] = rendering;
+            _meshRendering[variantName] = (rendering, choice);
             _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
             _localization.Register(variantName, basePrefab.name);
             // Restored variants are never swapped to, so the copy cannot wait for TrySwap.
@@ -819,7 +820,7 @@ namespace Unsquare.Integration.Systems
             var rigs = new List<string>();
             if (!_factory.TryCreate(extensionBase, variantName, box, buildingBox, extensionBase.m_Position, spec,
                     !IsOverBuilding(extensionBase, buildingBox), _options, RigShapes(variantName), assets, rigs,
-                    out variant, out _, out var bones, out bonesRefused))
+                    out variant, out _, out var bones, out bonesRefused, out _))
                 return false;
             _rigDemand.SetRigs(variantName, rigs);
             _localization.Register(variantName, extensionBase.name);

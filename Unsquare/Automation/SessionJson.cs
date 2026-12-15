@@ -72,6 +72,7 @@ namespace Unsquare.Automation
                 ["terrainLift"] = cage.TerrainLift,
                 ["meshMethod"] = cage.Method.ToString(),
                 ["meshRendering"] = cage.Rendering.ToString(),
+                ["meshChoice"] = cage.Choice.ToString(),
                 ["offGround"] = cage.IsOffGround,
                 ["exceedsLot"] = cage.ExceedsLot,
                 ["hasGhost"] = cage.HasGhost,

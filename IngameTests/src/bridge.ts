@@ -22,6 +22,8 @@ export interface CageJson {
   meshMethod: MeshMethod;
   /** How the applied shape draws the model (C# MeshRendering). */
   meshRendering: "Plain" | "Baked" | "Bones";
+  /** Why Auto drew it that way (C# MeshChoice); None when forced or plain. */
+  meshChoice: "None" | "BonesOff" | "TooBent" | "NotShared" | "Shared" | "Follows";
   offGround: boolean;
   exceedsLot: boolean;
   hasGhost: boolean;

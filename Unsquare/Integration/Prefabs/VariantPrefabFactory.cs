@@ -45,13 +45,15 @@ namespace Unsquare.Integration.Prefabs
         /// <param name="plannedRigs">Gets the rigs the plan uses, whether the meshes ended up on them or baked.</param>
         /// <param name="bones">Poses and bent bounds of the meshes drawn with bones, or null if none are.</param>
         /// <param name="bonesRefused">Forced bones can't bend a mesh; nothing was baked in its place.</param>
+        /// <param name="choice">Why Auto chose bones or baking; None when forced or the meshes are unchanged.</param>
         public bool TryCreate(ObjectGeometryPrefab basePrefab, string variantName, CageBox box,
             CageBox buildingBox, float3 frameOrigin, DeformSpec spec, bool meshesFollowLot, PipelineOptions options,
             Func<string, int> rigShapes, ISet<string> usedAssets, ICollection<string> plannedRigs,
             out ObjectGeometryPrefab variant, out MeshRendering rendering, out VariantBones bones,
-            out bool bonesRefused)
+            out bool bonesRefused, out MeshChoice choice)
         {
             variant = null;
+            choice = MeshChoice.None;
             bones = null;
             bonesRefused = false;
             rendering = MeshRendering.Plain;
@@ -84,7 +86,7 @@ namespace Unsquare.Integration.Prefabs
             }
             else
             {
-                var plan = PlanBones(variantName, building, spec, options, true);
+                var plan = PlanBones(variantName, building, spec, options, true, out var noPlanReason);
                 bool forceBones = spec.Method == MeshMethod.Bones;
                 if (forceBones && !CanForceBones(variantName, basePrefab, plan))
                 {
@@ -99,12 +101,15 @@ namespace Unsquare.Integration.Prefabs
                     ? null
                     : rigShapes;
                 if (!TryDeformMeshes(basePrefab, variantName, building, DeformKey.Create(box, meshOffsets), plan,
-                        forceBones, twisted, share, usedAssets, plannedRigs, out meshes, out bones))
+                        forceBones, twisted, share, usedAssets, plannedRigs, out meshes, out bones,
+                        out bool anyNotShared))
                 {
                     bonesRefused = forceBones;
                     return false;
                 }
                 rendering = bones != null ? MeshRendering.Bones : MeshRendering.Baked;
+                if (spec.Method == MeshMethod.Auto)
+                    choice = MeshChoices.Of(plan != null, noPlanReason, bones != null, share != null, anyNotShared);
             }
 
             ObjectGeometryPrefab clone = null;
@@ -158,7 +163,7 @@ namespace Unsquare.Integration.Prefabs
             IDeformation building = meshesFollowLot ? split.Lot : split.Building;
             if (!frameOrigin.Equals(float3.zero))
                 building = new TranslatedDeformation(building, frameOrigin);
-            var plan = PlanBones(basePrefab.name, building, spec, options, false);
+            var plan = PlanBones(basePrefab.name, building, spec, options, false, out _);
             if (plan == null)
                 return;
             foreach (var info in basePrefab.m_Meshes)
@@ -175,13 +180,20 @@ namespace Unsquare.Integration.Prefabs
         // whether a mesh then takes it depends on the city (RigCost). Forced bones take Auto's tier, else the
         // closest one however far off; null refuses the shape.
         private static BonePlan PlanBones(string variantName, IDeformation deformation, DeformSpec spec,
-            PipelineOptions options, bool log)
+            PipelineOptions options, bool log, out MeshChoice noPlanReason)
         {
             string reason;
+            noPlanReason = MeshChoice.TooBent;
             if (spec.Method == MeshMethod.Bake)
+            {
                 reason = "always baked";
+                noPlanReason = MeshChoice.None;
+            }
             else if (spec.Method == MeshMethod.Auto && !options.BendWithBones)
+            {
                 reason = "bones off";
+                noPlanReason = MeshChoice.BonesOff;
+            }
             else if (!CageKernel.TryFrom(deformation, out var kernel))
                 reason = "not a plain cage";
             else if (spec.Method == MeshMethod.Bones)
@@ -248,9 +260,10 @@ namespace Unsquare.Integration.Prefabs
         private bool TryDeformMeshes(ObjectGeometryPrefab basePrefab, string variantName, IDeformation deformation,
             string deformKey, BonePlan plan, bool mustRig, bool twisted, Func<string, int> rigShapes,
             ISet<string> usedAssets, ICollection<string> plannedRigs, out ObjectMeshInfo[] meshes,
-            out VariantBones bones)
+            out VariantBones bones, out bool anyNotShared)
         {
             bones = null;
+            anyNotShared = false;
             meshes = new ObjectMeshInfo[basePrefab.m_Meshes.Length];
             for (int i = 0; i < meshes.Length; i++)
             {
@@ -267,7 +280,10 @@ namespace Unsquare.Integration.Prefabs
                     string rigName = RenderVariantBuilder.RigName(render, transform, meshPlan);
                     plannedRigs?.Add(rigName);
                     if (rigShapes != null && !IsShared(variantName, render, transform, meshPlan, rigName, rigShapes))
+                    {
                         meshPlan = null;
+                        anyNotShared = true;
+                    }
                 }
                 // Baked meshes of a twisted shape drop the coarsest LOD; rigged ones keep it.
                 var deformed = _renderBuilder.GetOrBuild(render, transform, deformation, deformKey, meshPlan, mustRig,

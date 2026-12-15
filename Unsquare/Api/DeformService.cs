@@ -92,7 +92,7 @@ namespace Unsquare.Api
                 View(building, description, target, applied), View(building, description, target, requested),
                 applied, requested, status, description.LotBox, ghostBox, ghost, description.HasOwnBuildingBox,
                 BuildingSeat.IsOffGround(description.LotBox, description.BuildingBox, requested),
-                description.Rendering);
+                description.Rendering, description.Choice);
         }
 
         // Flat or meshless lots (parks) have no building of their own: their only cage is the lot's.

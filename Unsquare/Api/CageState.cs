@@ -15,9 +15,10 @@ namespace Unsquare.Api
         public CageState(Entity building, CageTarget target, CageBox box, CageOffsets appliedOffsets,
             CageOffsets targetOffsets, DeformSpec appliedSpec, DeformSpec targetSpec, DeformStatus status,
             CageBox lotBox, CageBox ghostBox, CageOffsets ghostOffsets, bool hasOwnBuildingBox, bool isOffGround,
-            MeshRendering rendering)
+            MeshRendering rendering, MeshChoice choice)
         {
             Rendering = rendering;
+            Choice = choice;
             Building = building;
             Target = target;
             Box = box;
@@ -90,6 +91,9 @@ namespace Unsquare.Api
 
         /// <summary>How the applied shape draws the meshes; follows the applied, not the requested, shape.</summary>
         public MeshRendering Rendering { get; }
+
+        /// <summary>Why Auto drew the meshes that way (None when the method is forced or nothing is bent).</summary>
+        public MeshChoice Choice { get; }
 
         /// <summary>The target's lot ground outline leaves the original lot (allowed, but may overlap neighbours).</summary>
         public bool ExceedsLot => LotBounds.ExceedsLot(LotBox, TargetSpec.LotOffsets);
