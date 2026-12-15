@@ -73,18 +73,10 @@ function useLegacyBlock(label: string, setUp: () => Promise<void>, options: { as
   });
 }
 
-/**
- * Presses an old-saves button in Settings from the main menu. The mod reads its files at the first preload and refuses
- * before it ("not ready yet"), so a fresh game loads the fixture once first.
- */
+/** Presses an old-saves button in Settings from the main menu, where players press it. */
 async function pressOldSaves(button: "RestoreLegacyShapes" | "RetireLegacyManifest"): Promise<string> {
   if ((await bridge.state()).result.inGame) await bridge.mainMenu();
-  let status = (await bridge.pressSetting(button)).statuses.LegacySavesStatus;
-  if (status.includes("not ready yet")) {
-    await bridge.load(readFixture().save);
-    await bridge.mainMenu();
-    status = (await bridge.pressSetting(button)).statuses.LegacySavesStatus;
-  }
+  const status = (await bridge.pressSetting(button)).statuses.LegacySavesStatus;
   if (status.startsWith("not done")) throw new Error(`${button}: ${status}`);
   return status;
 }
@@ -95,7 +87,7 @@ async function restoreShapes(): Promise<number> {
   return Number(/(\d+) old variants restored/.exec(status)?.[1] ?? 0);
 }
 
-/** Rewrites the manifest file with the game closed (the mod reads it at the first preload only). */
+/** Rewrites the manifest file with the game closed (the mod reads it once per session). */
 async function editManifest(edit: (data: Manifest) => void) {
   await game.quit();
   const data = manifest();
@@ -350,7 +342,11 @@ describe("LEGACY – start-up housekeeping of the manifest files", () => {
 
   it("LEGACY-001 entries unused for over 14 days with no city are pruned at start; assets stay; the archive keeps them", async (context) => {
     requireSave(context, "1.1");
-    const entry = manifest().Entries.find((e) => (e.Assets?.length ?? 0) > 0) ?? skip(context, "no manifest entry with assets");
+    // Old entries may list assets the cache dropped long ago (rebaked on demand): only check assets on disk now.
+    const present = ModDataBackup.assetFiles();
+    const onDisk = (asset: string) => present.some((f) => f.startsWith(asset));
+    const entry = manifest().Entries.find((e) => (e.Assets?.length ?? 0) > 0 && e.Assets!.every(onDisk)) ??
+      skip(context, "no manifest entry whose assets are all on disk");
     await editManifest((data) => {
       const stale = data.Entries.find((e) => e.VariantName === entry.VariantName)!;
       stale.Cities = [];

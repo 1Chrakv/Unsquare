@@ -25,6 +25,8 @@ namespace Unsquare.Integration.Systems
         private readonly HashSet<string> _archivedKeys = new(StringComparer.Ordinal); // missing in the loaded city
         private EntityQuery _savedCageQuery;
         private bool _savedCagesPending;
+        private bool _legacyLoaded;
+        private bool _legacyTrusted; // false: the manifest was rebuilt or replaced, so nothing is pruned this session
         private Action<LegacySaveCounts> _legacySaveLoaded;
 
         /// <summary>Buildings on their base for the save in progress; see <see cref="SavedCageWriteSystem"/>.</summary>
@@ -166,12 +168,22 @@ namespace Unsquare.Integration.Systems
 
         private bool LoadState()
         {
-            bool trusted = _legacy.Load();
+            EnsureLegacyLoaded();
             BoundsCache.Load(ModPaths.BoundsCacheFile, out var bounds);
             _renderBuilder.BoundsCache = bounds;
             RigSizeCache.Load(ModPaths.RigSizesFile, out var rigSizes);
             _renderBuilder.RigSizes = rigSizes;
-            return trusted;
+            return _legacyTrusted;
+        }
+
+        // Once per session, by the first preload or earlier by an old-saves button in the main menu. Never reloaded:
+        // a button may have rewritten an untrusted manifest, and the session must still skip the prune.
+        private void EnsureLegacyLoaded()
+        {
+            if (_legacyLoaded)
+                return;
+            _legacyTrusted = _legacy.Load();
+            _legacyLoaded = true;
         }
 
         private void RunHousekeeping()
@@ -190,13 +202,7 @@ namespace Unsquare.Integration.Systems
         bool IVariantPipeline.TryRetireLegacyManifest(out int retired, out IReadOnlyList<string> failedBuildings,
             out string refusal)
         {
-            if (!_stateLoaded)
-            {
-                retired = 0;
-                failedBuildings = Array.Empty<string>();
-                refusal = "not ready yet";
-                return false;
-            }
+            EnsureLegacyLoaded();
             bool done = _legacy.TryRetire(_simulationReady ? _citySystem.cityName : null, out retired,
                 out var failed, out refusal);
             failedBuildings = failed;
@@ -205,12 +211,7 @@ namespace Unsquare.Integration.Systems
 
         bool IVariantPipeline.TryRestoreLegacyShapes(out int restored, out string refusal)
         {
-            if (!_stateLoaded)
-            {
-                restored = 0;
-                refusal = "not ready yet";
-                return false;
-            }
+            EnsureLegacyLoaded();
             if (!_legacy.TryRestore(null, out restored, out refusal))
                 return false;
             SaveIfDirty();
@@ -220,11 +221,7 @@ namespace Unsquare.Integration.Systems
         bool IVariantPipeline.TryRestoreArchivedShapes(out int restored, out string refusal)
         {
             restored = 0;
-            if (!_stateLoaded)
-            {
-                refusal = "not ready yet";
-                return false;
-            }
+            EnsureLegacyLoaded();
             if (_archivedKeys.Count == 0)
             {
                 refusal = "this city has no archived shapes to restore";
