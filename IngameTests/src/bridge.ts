@@ -121,7 +121,7 @@ export interface MeshesJson {
   boneBuffer: number;
   skeletons: number;
   /** The poses registered for the prefab (BonePoseSystem); matches if the bones hold them and skin each piece right. */
-  pose: { registered: number; matches: boolean; worst?: number; skinWorst?: number } | null;
+  pose: { registered: number; matches: boolean; worst: number } | null;
   geometry?: { min: Vec3; max: Vec3; size: Vec3 };
   terraformFlat?: { x0: Vec3; z0: Vec3; x1: Vec3; z1: Vec3 };
 }

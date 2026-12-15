@@ -54,5 +54,20 @@ namespace Unsquare.Core.Bones
             }
             return values;
         }
+
+        /// <summary>The map each bone gives its vertices: parents alone, child P+k after its parent k.</summary>
+        public static float4x4[] SkinMatrices(BoneValue[] layout)
+        {
+            if (layout == null)
+                throw new ArgumentNullException(nameof(layout));
+            int pieces = layout.Length / 2;
+            var skin = new float4x4[layout.Length];
+            for (int b = 0; b < layout.Length; b++)
+            {
+                var own = layout[b].ToMatrix();
+                skin[b] = b < pieces ? own : math.mul(layout[b - pieces].ToMatrix(), own);
+            }
+            return skin;
+        }
     }
 }

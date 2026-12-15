@@ -18,7 +18,7 @@ namespace Unsquare.Integration.Entities
         /// <param name="gaps">Per variant prefab, the types its archetype gained.</param>
         /// <returns>Number of buildings that got at least one type.</returns>
         public static int AddMissing(EntityManager entityManager, NativeArray<Entity> buildings,
-            Dictionary<Entity, ComponentType[]> gaps)
+            Dictionary<Entity, List<ComponentType>> gaps)
         {
             int repaired = 0;
             foreach (var building in buildings)

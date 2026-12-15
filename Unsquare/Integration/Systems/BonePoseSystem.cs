@@ -6,7 +6,7 @@ using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Jobs;
-using Unity.Mathematics;
+using Unsquare.Integration.Entities;
 
 namespace Unsquare.Integration.Systems
 {
@@ -22,10 +22,7 @@ namespace Unsquare.Integration.Systems
         private NativeList<PoseSegment> _segments;
         private NativeList<Bone> _values;
         private JobHandle _lastJob;
-        private readonly Dictionary<Entity, PoseSegmentData[]> _registered = new();
-
-        /// <summary>Variant prefabs whose buildings get poses.</summary>
-        public int RegisteredCount => _ranges.Count();
+        private readonly Dictionary<Entity, BuildingPose> _poses = new();
 
         protected override void OnCreate()
         {
@@ -47,55 +44,37 @@ namespace Unsquare.Integration.Systems
         }
 
         /// <summary>
-        /// Sets the poses of <paramref name="prefab"/>'s buildings: <paramref name="boneCount"/> bones in all, and per
-        /// segment the bones from its offset on. Variant prefabs live for the session, so registrations are kept.
+        /// Sets the pose of <paramref name="prefab"/>'s buildings, once per variant: its prefab and shape stay for the
+        /// session.
         /// </summary>
-        internal void Register(Entity prefab, int boneCount, PoseSegmentData[] segments)
+        internal void Register(Entity prefab, BuildingPose pose)
         {
             _lastJob.Complete();
-            var range = new PoseRange { SegmentStart = _segments.Length, SegmentCount = segments.Length, BoneCount = boneCount };
-            foreach (var segment in segments)
+            int firstSegment = _segments.Length;
+            foreach (var mesh in pose.Meshes)
             {
                 _segments.Add(new PoseSegment
                 {
-                    BoneOffset = segment.BoneOffset, ValueStart = _values.Length, Count = segment.Values.Length,
+                    BoneOffset = mesh.BoneOffset, ValueStart = _values.Length, Count = mesh.Layout.Length,
                 });
-                foreach (var value in segment.Values)
+                // The game sorts a mesh's bones by depth (unstably); their bind index keeps the authored order.
+                var bones = EntityManager.GetBuffer<ProceduralBone>(mesh.Mesh, true);
+                for (int i = 0; i < mesh.Layout.Length; i++)
+                {
+                    var value = mesh.Layout[bones[i].m_BindIndex];
                     _values.Add(new Bone { m_Position = value.Position, m_Rotation = value.Rotation, m_Scale = value.Scale });
+                }
             }
-            _ranges[prefab] = range; // a repeated registration leaves its old values unused
-            _registered[prefab] = segments;
+            _ranges[prefab] = new PoseRange
+            {
+                SegmentStart = firstSegment, SegmentCount = pose.Meshes.Count, BoneCount = pose.BoneCount,
+            };
+            _poses[prefab] = pose;
             Enabled = true;
         }
 
-        /// <summary>The registered poses of <paramref name="prefab"/> in bone order; false if it has none.</summary>
-        internal bool TryGetPoses(Entity prefab, out int boneCount, out NativeArray<Bone> values,
-            out NativeArray<int> boneIndices, Allocator allocator)
-        {
-            _lastJob.Complete();
-            values = default;
-            boneIndices = default;
-            boneCount = 0;
-            if (!_ranges.TryGetValue(prefab, out var range))
-                return false;
-            boneCount = range.BoneCount;
-            int total = 0;
-            for (int s = 0; s < range.SegmentCount; s++)
-                total += _segments[range.SegmentStart + s].Count;
-            values = new NativeArray<Bone>(total, allocator);
-            boneIndices = new NativeArray<int>(total, allocator);
-            int n = 0;
-            for (int s = 0; s < range.SegmentCount; s++)
-            {
-                var segment = _segments[range.SegmentStart + s];
-                for (int i = 0; i < segment.Count; i++, n++)
-                {
-                    values[n] = _values[segment.ValueStart + i];
-                    boneIndices[n] = segment.BoneOffset + i;
-                }
-            }
-            return true;
-        }
+        /// <summary>The pose registered for <paramref name="prefab"/>; false if it isn't drawn with bones.</summary>
+        internal bool TryGetPose(Entity prefab, out BuildingPose pose) => _poses.TryGetValue(prefab, out pose);
 
         protected override void OnUpdate()
         {
@@ -113,30 +92,6 @@ namespace Unsquare.Integration.Systems
             _preCulling.AddCullingDataReader(job);
             _lastJob = job;
             Dependency = job;
-        }
-
-        /// <summary>What was registered for <paramref name="prefab"/>, for checks; false if nothing.</summary>
-        internal bool TryGetRegistration(Entity prefab, out PoseSegmentData[] segments) =>
-            _registered.TryGetValue(prefab, out segments);
-
-        /// <summary>
-        /// One mesh's bones from <see cref="BoneOffset"/> on, in the game's bone order; <see cref="SkinByBind"/> is
-        /// the map each bone should end up with (by bind index), worked out from the layout, for checks.
-        /// </summary>
-        internal readonly struct PoseSegmentData
-        {
-            public PoseSegmentData(int boneOffset, Entity mesh, Core.Bones.BoneValue[] values, float4x4[] skinByBind)
-            {
-                BoneOffset = boneOffset;
-                Mesh = mesh;
-                Values = values;
-                SkinByBind = skinByBind;
-            }
-
-            public int BoneOffset { get; }
-            public Entity Mesh { get; }
-            public Core.Bones.BoneValue[] Values { get; }
-            public float4x4[] SkinByBind { get; }
         }
 
         private struct PoseRange

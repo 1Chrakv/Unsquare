@@ -40,7 +40,7 @@ namespace Unsquare.Integration.Entities
                     byEntity[rigEntity] = mesh;
             }
 
-            var segments = new List<BonePoseSystem.PoseSegmentData>(bones.Meshes.Count);
+            var meshes = new List<BuildingPose.MeshPose>(bones.Meshes.Count);
             int offset = 0;
             for (int i = 0; i < subMeshes.Length; i++)
             {
@@ -55,31 +55,11 @@ namespace Unsquare.Integration.Entities
                                      $"the shape {rigged.Values.Length}; its bones stay at rest.");
                         return;
                     }
-                    segments.Add(new BonePoseSystem.PoseSegmentData(offset, meshEntity,
-                        InGameOrder(rigged.Values, meshBones), SkinByBind(rigged.Values)));
+                    meshes.Add(new BuildingPose.MeshPose(offset, meshEntity, rigged.Values));
                 }
                 offset += meshBones.Length;
             }
-            poses.Register(variantEntity, offset, segments.ToArray());
-        }
-
-        // Parent k alone, child P+k under it (identity bind poses): what the game's skinning should arrive at.
-        private static float4x4[] SkinByBind(Core.Bones.BoneValue[] layout)
-        {
-            int pieces = layout.Length / 2;
-            var skin = new float4x4[layout.Length];
-            for (int b = 0; b < layout.Length; b++)
-                skin[b] = b < pieces ? layout[b].ToMatrix() : math.mul(layout[b - pieces].ToMatrix(), layout[b].ToMatrix());
-            return skin;
-        }
-
-        // The game sorts a mesh's bones by depth (unstably) and keeps each one's authored index as its bind index.
-        private static Core.Bones.BoneValue[] InGameOrder(Core.Bones.BoneValue[] layout, DynamicBuffer<ProceduralBone> meshBones)
-        {
-            var ordered = new Core.Bones.BoneValue[layout.Length];
-            for (int i = 0; i < ordered.Length; i++)
-                ordered[i] = layout[meshBones[i].m_BindIndex];
-            return ordered;
+            poses.Register(variantEntity, new BuildingPose(offset, meshes));
         }
 
         private static void PatchGeometry(EntityManager entityManager, Entity variantEntity, ObjectGeometryPrefab variant,

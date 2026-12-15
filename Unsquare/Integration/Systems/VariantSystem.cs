@@ -44,18 +44,9 @@ namespace Unsquare.Integration.Systems
         private readonly List<(Entity Building, bool Succeeded)> _finished = new();
         private readonly Dictionary<Entity, ObjectGeometryPrefab> _simDataPending = new();
         private readonly List<Entity> _readyPrefabs = new();
-        private readonly Dictionary<Entity, ComponentType[]> _archetypeGaps = new();
-        // Variants drawn with bones, until their prefab is initialized; kept over loads (prefabs live all session).
-        private readonly Dictionary<Entity, (ObjectGeometryPrefab Prefab, VariantBones Bones)> _bonesPending = new();
-        // Per variant name, for the session: prefabs live until the game quits, and so does how they draw.
-        private readonly Dictionary<string, (MeshRendering Rendering, MeshChoice Choice)> _meshRendering =
-            new(StringComparer.Ordinal);
+        private readonly Dictionary<Entity, List<ComponentType>> _archetypeGaps = new();
         private readonly List<ComponentType> _addedTypes = new();
-        private BonePoseSystem _bonePoses;
         private readonly List<Entity> _extensions = new();
-        private readonly RigDemand<Entity> _rigDemand = new();
-        // The building (and its extensions) being re-shaped: its old shapes don't count as sharing a rig.
-        private readonly HashSet<Entity> _reshaping = new();
         private readonly List<Entity> _describedExtensions = new();
         private readonly Dictionary<BuildingExtensionPrefab, CageBox?> _extensionBoxes = new();
         private readonly HashSet<Entity> _upgradesLogged = new();
@@ -208,6 +199,7 @@ namespace Unsquare.Integration.Systems
             _simulationReady = (mode & GameMode.GameOrEditor) != 0;
             // Restored variants: copy before the UI or simulation reads them; the rest waits for OnUpdate.
             ProcessSimData();
+            QueueBoneRepairs();
             RepairCopies();
             if (_simDataPending.Count > 0)
                 Enabled = true;
@@ -518,24 +510,6 @@ namespace Unsquare.Integration.Systems
             out ObjectGeometryPrefab variant) =>
             TryGetOrCreateVariant(basePrefab, spec, origin, out variant, out _);
 
-        private void MarkReshaping(Entity building)
-        {
-            _reshaping.Clear();
-            _reshaping.Add(building);
-            var extensions = new List<Entity>();
-            InstalledExtensions.Collect(EntityManager, building, extensions);
-            _reshaping.UnionWith(extensions);
-        }
-
-        // Shapes on a rig as the city stands, this variant included (RigCost decides bones or bake from it).
-        private Func<string, int> RigShapes(string variantName) =>
-            rig => _rigDemand.Shapes(rig, variantName, _reshaping);
-
-        private string VariantNameOf(Entity prefab) =>
-            _prefabSystem.TryGetPrefab(prefab, out PrefabBase found) && VariantNaming.IsVariantName(found.name)
-                ? found.name
-                : null;
-
         private bool TryGetOrCreateVariant(ObjectGeometryPrefab basePrefab, DeformSpec spec, VariantOrigin origin,
             out ObjectGeometryPrefab variant, out bool bonesRefused)
         {
@@ -720,10 +694,8 @@ namespace Unsquare.Integration.Systems
                 var carried = LevelUpCarry.Rescale(levelUp.Spec, levelUp.FromLot, toLot).ForVariant();
                 if (carried.IsIdentity)
                     return;
-                _reshaping.Clear();
-                _reshaping.Add(building);
+                MarkReshaping(building);
                 bool created = TryGetOrCreateVariant(target, carried, VariantOrigin.Edit, out var variant);
-                _reshaping.Clear();
                 if (created && _prefabSystem.TryGetEntity(variant, out var variantEntity))
                     levelUp.SetVariant(target, carried, variantEntity, variant.name);
                 else
@@ -733,6 +705,10 @@ namespace Unsquare.Integration.Systems
             catch (Exception e)
             {
                 Mod.Log.Error(e, $"Carrying the cage of building {building} over its level-up failed.");
+            }
+            finally
+            {
+                _reshaping.Clear();
             }
         }
 
@@ -905,28 +881,18 @@ namespace Unsquare.Integration.Systems
             SimDataCopier.CopyMissing(EntityManager, donor, variant);
             UpgradeRegistration.RemoveFromBuildings(EntityManager, variant);
             bool completed = VariantArchetype.TryComplete(EntityManager, donor, variant, _addedTypes);
-            if (!completed)
-                _addedTypes.Clear();
-            // Buildings loaded on a variant that is now drawn with bones (legacy saves) need the bone buffers.
-            if (BoneBuffers.PrefabHasBones(EntityManager, variant))
-                _addedTypes.AddRange(BoneBuffers.Types);
-            if (_addedTypes.Count > 0)
-                _archetypeGaps[variant] = _addedTypes.ToArray();
+            if (completed)
+                QueueRepair(variant, _addedTypes);
             UpgradeOwnership.Share(EntityManager, _prefabSystem, donor, variant);
-            if (_bonesPending.TryGetValue(variant, out var pending))
-            {
-                _bonesPending.Remove(variant);
-                try
-                {
-                    VariantBoneSetup.Apply(EntityManager, _prefabSystem, variant, pending.Prefab, pending.Bones,
-                        _bonePoses);
-                }
-                catch (Exception e)
-                {
-                    Mod.Log.Error(e, $"Setting up the bones of {pending.Prefab.name} failed; they stay at rest.");
-                }
-            }
+            SetUpBones(variant);
             return completed;
+        }
+
+        private void QueueRepair(Entity variant, IEnumerable<ComponentType> types)
+        {
+            if (!_archetypeGaps.TryGetValue(variant, out var gaps))
+                _archetypeGaps[variant] = gaps = new List<ComponentType>();
+            gaps.AddRange(types);
         }
 
         // Buildings created from a variant before its archetype was completed, e.g. copies in older saves.

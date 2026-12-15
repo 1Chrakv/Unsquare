@@ -46,5 +46,29 @@ namespace Unsquare.Tests.Bones
                     Is.LessThan(1e-3f), $"piece {k}");
             }
         }
+
+        [Test]
+        public void SkinMatrices_VertexBonesMapLikeTheirPiece()
+        {
+            BonePlanner.TryPlan(BonePlannerTests.Trapezoid(6f), 0.05f, out var plan, out _);
+            BoneLayout.TryLocalPoses(plan, new SubmeshTransform(float3.zero, quaternion.identity), out var poses);
+            var skin = BoneLayout.SkinMatrices(BoneLayout.Values(poses));
+
+            var p = new float3(2f, 5f, 4f);
+            for (int k = 0; k < poses.Length; k++)
+            {
+                var bent = math.transform(skin[BoneLayout.VertexBone(k, poses.Length)], p);
+                Assert.That(math.distance(bent, math.transform(poses[k].ToMatrix(), p)), Is.LessThan(1e-3f), $"piece {k}");
+            }
+        }
+
+        [Test]
+        public void SkinMatrices_ParentBone_IsItsOwnPose()
+        {
+            var parent = new BoneValue(new float3(1f, 2f, 3f), quaternion.RotateY(0.5f), new float3(2f, 1f, 1f));
+            var child = new BoneValue(float3.zero, quaternion.RotateY(-0.5f), new float3(1f));
+            var skin = BoneLayout.SkinMatrices(new[] { parent, child });
+            Assert.That(skin[0], Is.EqualTo(parent.ToMatrix()));
+        }
     }
 }

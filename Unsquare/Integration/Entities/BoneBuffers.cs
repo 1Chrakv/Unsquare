@@ -38,20 +38,9 @@ namespace Unsquare.Integration.Entities
         /// </summary>
         public static void Apply(EntityManager entityManager, Entity entity, Entity targetPrefab)
         {
-            if (!PrefabHasBones(entityManager, targetPrefab))
-                return; // removing the buffers would leak the skeleton's heap blocks
-            Add(entityManager, entity);
-        }
-
-        /// <summary>Adds the missing bone buffers; the game fills them once the entity's batches are updated.</summary>
-        public static void Add(EntityManager entityManager, Entity entity)
-        {
-            if (!entityManager.HasBuffer<Skeleton>(entity))
-                entityManager.AddBuffer<Skeleton>(entity);
-            if (!entityManager.HasBuffer<Bone>(entity))
-                entityManager.AddBuffer<Bone>(entity);
-            if (!entityManager.HasBuffer<BoneHistory>(entity))
-                entityManager.AddBuffer<BoneHistory>(entity);
+            // Never removed for a baked target: that would leak the skeleton's heap blocks.
+            if (PrefabHasBones(entityManager, targetPrefab))
+                entityManager.AddComponent(entity, new ComponentTypeSet(Types));
         }
     }
 }

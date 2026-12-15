@@ -6,7 +6,6 @@ using Colossal.Serialization.Entities;
 using Game.Prefabs;
 using Unity.Collections;
 using Unity.Entities;
-using Unity.Mathematics;
 using Unsquare.Core.Cage;
 using Unsquare.Core.Naming;
 using Unsquare.Core.Persistence;
@@ -327,52 +326,6 @@ namespace Unsquare.Integration.Systems
                          $"{failed} failed, {unreadable} not restored (plain, on a variant or unreadable).");
             if (queued > 0)
                 Enabled = true;
-        }
-
-        // Every saved building on the variant (and extension variants) it is about to get, so the first variant
-        // created already sees how many shapes of the city share its rigs.
-        private void CountSavedShapes(NativeArray<Entity> buildings)
-        {
-            var planned = new HashSet<string>(StringComparer.Ordinal);
-            var rigs = new List<string>();
-            foreach (var building in buildings)
-            {
-                if (!SavedCages.TryReadBuilding(EntityManager, _prefabSystem, building, _savedScratch,
-                        out var basePrefab, out _, out var spec) ||
-                    !TryGetBoxes(basePrefab, out var box, out var buildingBox))
-                    continue;
-                string variantName = VariantNaming.VariantName(basePrefab.name, spec);
-                if (planned.Add(variantName))
-                    PlanRigs(VariantRequest.ForBuilding(basePrefab, variantName, box, buildingBox, spec), rigs);
-                _rigDemand.Assign(building, variantName);
-
-                InstalledExtensions.Collect(EntityManager, building, _extensions);
-                foreach (var extension in _extensions)
-                {
-                    if (!TryGetExtensionBase(extension, out var extensionBase) ||
-                        !IsDeformedExtension(building, extension, extensionBase, out _))
-                        continue;
-                    string extensionName = VariantNaming.ExtensionVariantName(extensionBase.name, variantName);
-                    if (planned.Add(extensionName))
-                        PlanRigs(ExtensionRequest(extensionBase, extensionName, box, buildingBox, spec), rigs);
-                    _rigDemand.Assign(extension, extensionName);
-                }
-            }
-        }
-
-        private void PlanRigs(VariantRequest request, List<string> rigs)
-        {
-            rigs.Clear();
-            try
-            {
-                VariantMeshBuilder.PlanRigs(request, _options, rigs);
-            }
-            catch (Exception e)
-            {
-                Mod.Log.Warn($"Planning the rigs of {request.VariantName} failed, it counts for none: {e.Message}");
-                rigs.Clear();
-            }
-            _rigDemand.SetRigs(request.VariantName, rigs);
         }
 
         /// <summary>

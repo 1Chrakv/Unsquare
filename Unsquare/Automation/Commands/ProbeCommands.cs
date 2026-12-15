@@ -164,7 +164,7 @@ namespace Unsquare.Automation.Commands
                     if (!kinds.TryGetValue(prefab, out var kind))
                     {
                         kind = !Core.Naming.VariantNaming.IsVariantName(_context.PrefabName(building) ?? "") ? 0
-                            : poses.TryGetRegistration(prefab, out _) ? 2 : 1;
+                            : poses.TryGetPose(prefab, out _) ? 2 : 1;
                         kinds[prefab] = kind;
                     }
                     buildings += kind > 0 ? 1 : 0;
@@ -237,55 +237,37 @@ namespace Unsquare.Automation.Commands
         private JToken PoseJson(Entity building, Entity prefab)
         {
             var poses = _context.World.GetOrCreateSystemManaged<Integration.Systems.BonePoseSystem>();
-            if (!poses.TryGetPoses(prefab, out int boneCount, out var values, out var indices, Allocator.Temp))
+            if (!poses.TryGetPose(prefab, out var pose))
                 return JValue.CreateNull();
-            using (values)
-            using (indices)
+            float worst = float.MaxValue;
+            if (Entities.TryGetBuffer<Bone>(building, true, out var bones) && bones.Length == pose.BoneCount)
             {
-                if (!Entities.TryGetBuffer<Bone>(building, true, out var bones) || bones.Length != boneCount)
-                    return new JObject { ["registered"] = boneCount, ["matches"] = false };
-                float worst = 0f;
-                for (int i = 0; i < values.Length; i++)
-                {
-                    var have = bones[indices[i]];
-                    var want = values[i];
-                    worst = math.max(worst, math.cmax(math.abs(have.m_Position - want.m_Position)));
-                    worst = math.max(worst, math.cmax(math.abs(have.m_Scale - want.m_Scale)));
-                    worst = math.max(worst, 1f - math.abs(math.dot(have.m_Rotation.value, want.m_Rotation.value)));
-                }
-                float skinWorst = SkinWorst(poses, building, prefab, bones);
-                return new JObject
-                {
-                    ["registered"] = boneCount, ["matches"] = worst < 1e-4f && skinWorst < 1e-3f, ["worst"] = worst,
-                    ["skinWorst"] = skinWorst,
-                };
+                worst = 0f;
+                foreach (var mesh in pose.Meshes)
+                    worst = math.max(worst, SkinError(mesh, bones));
             }
+            return new JObject { ["registered"] = pose.BoneCount, ["matches"] = worst < 1e-3f, ["worst"] = worst };
         }
 
         // Chains the building's bones through the game's hierarchy, as its skinning does, and compares each bone's
         // map with the one the layout intends for its bind index: catches bones written in the wrong order.
-        private float SkinWorst(Integration.Systems.BonePoseSystem poses, Entity building, Entity prefab,
-            DynamicBuffer<Bone> bones)
+        private float SkinError(Integration.Entities.BuildingPose.MeshPose mesh, DynamicBuffer<Bone> bones)
         {
-            if (!poses.TryGetRegistration(prefab, out var segments))
+            if (!Entities.TryGetBuffer<ProceduralBone>(mesh.Mesh, true, out var meshBones) ||
+                mesh.BoneOffset + meshBones.Length > bones.Length)
                 return float.MaxValue;
+            var intended = Core.Bones.BoneLayout.SkinMatrices(mesh.Layout);
             float worst = 0f;
-            foreach (var segment in segments)
+            var chain = new float4x4[meshBones.Length];
+            for (int i = 0; i < meshBones.Length; i++)
             {
-                if (!Entities.TryGetBuffer<ProceduralBone>(segment.Mesh, true, out var meshBones) ||
-                    segment.BoneOffset + meshBones.Length > bones.Length)
-                    return float.MaxValue;
-                var chain = new float4x4[meshBones.Length];
-                for (int i = 0; i < meshBones.Length; i++)
-                {
-                    var bone = bones[segment.BoneOffset + i];
-                    chain[i] = float4x4.TRS(bone.m_Position, bone.m_Rotation, bone.m_Scale);
-                    if (meshBones[i].m_ParentIndex >= 0)
-                        chain[i] = math.mul(chain[meshBones[i].m_ParentIndex], chain[i]);
-                    var want = segment.SkinByBind[meshBones[i].m_BindIndex];
-                    for (int c = 0; c < 4; c++)
-                        worst = math.max(worst, math.cmax(math.abs(chain[i][c] - want[c])));
-                }
+                var bone = bones[mesh.BoneOffset + i];
+                chain[i] = float4x4.TRS(bone.m_Position, bone.m_Rotation, bone.m_Scale);
+                if (meshBones[i].m_ParentIndex >= 0)
+                    chain[i] = math.mul(chain[meshBones[i].m_ParentIndex], chain[i]);
+                var want = intended[meshBones[i].m_BindIndex];
+                for (int c = 0; c < 4; c++)
+                    worst = math.max(worst, math.cmax(math.abs(chain[i][c] - want[c])));
             }
             return worst;
         }
