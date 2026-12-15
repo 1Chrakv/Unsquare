@@ -73,6 +73,8 @@ const meshMethod$ = bindValue<string>(group, "meshMethod", "Auto");
 const canChooseMesh$ = bindValue<boolean>(group, "canChooseMesh", false);
 // What Auto does with bones under the options: Off, Shared (only rigs other buildings share) or Always.
 const autoBones$ = bindValue<string>(group, "autoBones", "Shared");
+// Why Auto drew the model with bones or baked it (C# MeshChoice); None when forced or plain.
+const meshChoice$ = bindValue<string>(group, "meshChoice", "None");
 // How the applied shape draws the model: a C# MeshRendering name.
 const meshRendering$ = bindValue<string>(group, "meshRendering", "Plain");
 const alignMode$ = bindValue<string>(group, "alignMode", "Angle");
@@ -165,6 +167,17 @@ const modelMethods: ToggleEntry[] = [
 // The method a MeshRendering name stands for; none while the model is drawn as it is.
 const renderedMethods: Record<string, string> = { Baked: "Bake", Bones: "Bones" };
 
+// Short reasons shown in Auto after the rendering text; keys are C# MeshChoice names (None has none).
+const choiceFallbacks: Record<string, string> = {
+    NotShared: "no other building shares the bent model",
+    Shared: "other buildings share the bent model",
+    Follows: "bones follow this shape",
+    TooBent: "bones can't follow this shape",
+    BonesOff: "bones are off in the options",
+};
+
+const lockedFallback = "Choose Force to pick it yourself";
+
 const renderingFallbacks: Record<string, string> = {
     Plain: "Model: original",
     Baked: "Model: baked geometry",
@@ -233,6 +246,7 @@ const ToolWindow = () => {
     const canChooseMesh = useValue(canChooseMesh$);
     const meshRendering = useValue(meshRendering$);
     const autoBones = useValue(autoBones$);
+    const meshChoice = useValue(meshChoice$);
     const alignMode = useValue(alignMode$);
     const groundFitMode = useValue(groundFitMode$);
     const editMode = useValue(editMode$);
@@ -259,13 +273,20 @@ const ToolWindow = () => {
     const renderingFallback = renderingFallbacks[meshRendering] ?? renderingFallbacks.Plain;
     const renderingText = translate(`Unsquare.ToolWindow.Rendering.${meshRendering}`, renderingFallback)
         ?? renderingFallback;
+    const forced = meshMethod !== "Auto";
+    // In Auto the method toggle only shows the choice: its tooltip says why, and how to pick one instead.
+    const choiceFallback = choiceFallbacks[meshChoice];
+    const choiceText = choiceFallback
+        ? translate(`Unsquare.ToolWindow.Choice.${meshChoice}`, choiceFallback) ?? choiceFallback
+        : "";
+    const lockedText = translate("Unsquare.ToolWindow.ModelLockedInAuto", lockedFallback) ?? lockedFallback;
+    const autoTooltip = `${renderingText}${choiceText ? `: ${choiceText}` : ""}. ${lockedText}`;
     const modelOptions = toOptions(modelMethods, "Unsquare.ToolWindow.Model", translate)
-        .map(option => ({ ...option, tooltip: `${option.tooltip}. ${renderingText}` }));
+        .map(option => ({ ...option, tooltip: forced ? `${option.tooltip}. ${renderingText}` : autoTooltip }));
     const autoFallback = autoFallbacks[autoBones] ?? autoFallbacks.Shared;
     const autoText = translate(`Unsquare.ToolWindow.ModelChoiceAuto${autoBones}`, autoFallback) ?? autoFallback;
     const choiceOptions = toOptions(modelChoices, "Unsquare.ToolWindow.ModelChoice", translate)
         .map(option => option.value === "Auto" ? { ...option, tooltip: autoText } : option);
-    const forced = meshMethod !== "Auto";
     const renderedMethod = renderedMethods[meshRendering] ?? "";
     const levelling = alignKind === "Height";
     const sideButtons = levelling ? groundSides : alignSides;
@@ -316,7 +337,7 @@ const ToolWindow = () => {
                     buttons={<SegmentedToggle
                         options={modelOptions}
                         value={forced ? meshMethod : renderedMethod}
-                        disabled={!canChooseMesh}
+                        disabled={!canChooseMesh || !forced}
                         onSelect={method => trigger(group, "selectMeshMethod", method)}
                     />}
                 />

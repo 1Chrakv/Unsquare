@@ -133,7 +133,8 @@ ground. The mode is remembered.
 
 While a building is selected, a small window floats above its roof, in labelled sections with toggles in the top
 row and buttons below: the edit mode (building, lot, both), blending and Link; the model, Auto or Force over Bones or
-Baked (in Auto the lower toggle shows what was chosen, and the tooltips say how the model is drawn now); the pick mode (corners, edges, faces) with the
+Baked (in Auto the lower toggle only shows what was chosen and its tooltip says why, e.g. no other building
+shares the bent model; Force unlocks it); the pick mode (corners, edges, faces) with the
 move/rotate gizmo toggle under it; terrain lift (follow or flat) and fit to ground with its mode (back only or all
 corners); four side buttons that align the sides to their neighbours or level them with their ground (toggles pick
 which, and the align mode: angle, flush or full); reset the selected handle or the whole building, and undo/redo.

@@ -89,6 +89,8 @@ namespace Unsquare.UI.Bindings
             AddUpdateBinding(new GetterValueBinding<string>(Group, "autoBones", GetAutoBones));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "meshRendering",
                 () => _editor.Session.TryGetCage(out var cage) ? cage.Rendering.ToString() : nameof(MeshRendering.Plain)));
+            AddUpdateBinding(new GetterValueBinding<string>(Group, "meshChoice",
+                () => _editor.Session.TryGetCage(out var cage) ? cage.Choice.ToString() : nameof(MeshChoice.None)));
             AddBinding(new TriggerBinding<string>(Group, "selectMeshMethod", SelectMeshMethod));
             AddBinding(new TriggerBinding(Group, "fitToGround", () => _editor.Session.FitToGround()));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "groundFitMode",

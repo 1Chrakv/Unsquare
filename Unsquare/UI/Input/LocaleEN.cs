@@ -137,6 +137,12 @@ namespace Unsquare.UI.Input
                     "Bones: always bend the model with bones, even when no other building shares it (more memory); " +
                     "never bake (refused where bones can't follow)" },
                 { "Unsquare.ToolWindow.ModelBake", "Baked: always bake new geometry for this building" },
+                { "Unsquare.ToolWindow.Choice.NotShared", "no other building shares the bent model" },
+                { "Unsquare.ToolWindow.Choice.Shared", "other buildings share the bent model" },
+                { "Unsquare.ToolWindow.Choice.Follows", "bones follow this shape" },
+                { "Unsquare.ToolWindow.Choice.TooBent", "bones can't follow this shape" },
+                { "Unsquare.ToolWindow.Choice.BonesOff", "bones are off in the options" },
+                { "Unsquare.ToolWindow.ModelLockedInAuto", "Choose Force to pick it yourself" },
                 { "Unsquare.ToolWindow.Rendering.Plain", "Model: original" },
                 { "Unsquare.ToolWindow.Rendering.Baked", "Model: baked geometry" },
                 { "Unsquare.ToolWindow.Rendering.Bones", "Model: bent with bones" },

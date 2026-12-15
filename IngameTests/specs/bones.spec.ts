@@ -231,12 +231,16 @@ describe("BONES – bone variants", () => {
       const second = await building(context, "sameTypeB");
       // Shapes no other spec makes: a variant prefab keeps its method for the session once created.
       await target(first);
-      expect((await trapezoid(1.1)).meshRendering, "alone on its rig").toBe("Baked");
+      const alone = await trapezoid(1.1);
+      expect(alone.meshRendering, "alone on its rig").toBe("Baked");
+      expect(alone.meshChoice, "the reason shown in Auto").toBe("NotShared");
       // Its own earlier shape is going away, so it doesn't share the rig with the next step.
       expect((await trapezoid(0.3)).meshRendering, "the next step of the same building").toBe("Baked");
       await bridge.stepBack();
       await target(second);
-      expect((await trapezoid(1.3)).meshRendering, "two shapes share the 3x3 rig").toBe("Bones");
+      const shared = await trapezoid(1.3);
+      expect(shared.meshRendering, "two shapes share the 3x3 rig").toBe("Bones");
+      expect(shared.meshChoice).toBe("Shared");
       await bridge.stepBack();
       await bridge.frames(10);
       expect(new Set(await pieces(second)), "second on the 3x3 rig").toEqual(new Set([18]));
