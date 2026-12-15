@@ -296,7 +296,7 @@ describe("UI – the tool window and the mode button", () => {
   describe("with bones only when shared", () => {
     usePinnedSettings({ BendWithBones: true, BoneTolerance: SpecBoneTolerance, BonesOnlyWhenShared: true });
 
-    it("UI-012 in Auto the method toggle shows Auto's choice with its reason and ignores clicks; Force unlocks it", async (context) => {
+    it("UI-013 in Auto the method toggle shows Auto's choice with its reason and ignores clicks; Force unlocks it", async (context) => {
       const house = await building(context, "sameTypeA");
       await target(house);
       await lookAt(house, "front", 130);
@@ -308,7 +308,7 @@ describe("UI – the tool window and the mode button", () => {
       for (const icon of ["model-bones", "model-bake"])
         expect((await button(icon))?.disabled, `${icon} locked in Auto`).toBe(true);
       expect((await button("model-bake"))?.active, "shows Auto's choice").toBe(true);
-      const locked = await shot("UI-012-auto", { maxPx: 1600 });
+      const locked = await shot("UI-013-auto", { maxPx: 1600 });
       await clickButton("model-bones");
       const after = await bridge.settled();
       expect([after.meshMethod, after.meshRendering], "a click in Auto changes nothing").toEqual(["Auto", "Baked"]);
@@ -320,9 +320,9 @@ describe("UI – the tool window and the mode button", () => {
       await clickButton("model-bones");
       const bones = await bridge.settled();
       expect([bones.meshMethod, bones.meshRendering]).toEqual(["Bones", "Bones"]);
-      await pack("UI-012", {
+      await pack("UI-013", {
         pack: "toolwindow",
-        shots: { locked, forced: await shot("UI-012-forced", { maxPx: 1600 }) },
+        shots: { locked, forced: await shot("UI-013-forced", { maxPx: 1600 }) },
         focus: "In the first shot the Bones/Baked toggle is dimmed with the thumb on Baked; in the second it is bright on Bones.",
       });
     });

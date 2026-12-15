@@ -36,7 +36,7 @@ An upgrade is its own entity: `Owner` = main building, `Game.Buildings.ServiceUp
 
 - **Extensions on the owner's lot** (storey, hospital wards, helipad) are baked with the owner's cage in their own
   frame and swapped together with it (`VariantSystem.PlanExtensionTargets`, `TranslatedDeformation`,
-  `VariantPrefabFactory.TryCreate(..., frameOrigin, ...)`).
+  `VariantRequest.ForExtension`).
   - Their nets sync together with the owner's, each with its own remap (`NetOwner`, `ExtensionSwap`,
     `NetInstanceSync.Sync(owners)`); their areas sync with their own transform.
   - Name `VariantNaming.ExtensionVariantName` (seed `Unsquare:extension:v1:` + owner variant name). The owner's

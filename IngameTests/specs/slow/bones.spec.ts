@@ -138,7 +138,7 @@ describe("BONES – bone variants across saves, level-ups and many buildings", (
       }
       await bridge.frames(120);
       // GPU mesh memory: the game shares a mesh between render prefabs only for LOD > 0 (by geometry asset); LOD 0
-      // is uploaded once per render prefab, i.e. once per bone clone. Bytes are the asset files' sizes.
+      // is uploaded once per render prefab, i.e. once per bake or rig. Bytes are the asset files' sizes.
       const sizes = assetSizes();
       const drawn = new Map<string, number>();
       let onBones = 0;

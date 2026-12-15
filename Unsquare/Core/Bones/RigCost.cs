@@ -4,7 +4,7 @@ namespace Unsquare.Core.Bones
 {
     /// <summary>
     /// Bones or bake by mesh memory: a bake costs one mesh per shape, a rig one cut mesh with a bone stream shared by
-    /// every shape on it. Bones pay off once the shapes sharing a rig reach its size in bakes (BonePerformance.md).
+    /// every shape on it. Bones pay off once the shapes sharing a rig reach its size in bakes (BoneVariants.md).
     /// </summary>
     public static class RigCost
     {

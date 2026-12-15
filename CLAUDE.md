@@ -87,6 +87,7 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
   `BonePoseSystem` writes each building's pose after the game refills its bones, and `VariantBoneSetup` gives the
   variant the bent height and terraform area after init. The game sorts mesh bones by depth: poses go by
   `m_BindIndex`, never in layout order. Plan the tier once per variant from the cage and tolerance only.
+  `VariantMeshBuilder` decides per mesh between `RigPrefabBuilder` (bones) and `RenderVariantBuilder` (bake).
   Whether a mesh takes its rig depends on the city (`BonesOnlyWhenShared`, on by default): Auto uses bones only
   when the shapes sharing the rig (`RigDemand`, counted per building on swaps and before a load creates variants)
   reach the rig's size in bakes (`RigCost`, measured sizes in `RigSizeCache`); one-off shapes bake. Decided once per
@@ -110,7 +111,8 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
   `CageOverlaySystem` draws a near-invisible keep-alive circle every frame.
 - Prefab names, deform keys, asset and rig names, GUID seeds, the manifest format (also used by the legacy archive
   `variants.archive.json`), the `SavedCage` component (type and namespace name) and `SavedCageCodec`'s value format
-  (v2 adds the force-bake flag; v1 still decodes) are what saves depend on. Since the public 1.0.0 release they
+  (v2 adds the forced methods, baked or bones; v1 still decodes) are what saves depend on.
+  Since the public 1.0.0 release they
   must stay compatible: a manifest change bumps `VariantManifest.FormatVersion` and migrates older entries (never
   drops them); a codec change bumps `SavedCageCodec.FormatVersion` and keeps decoding older formats. Any change to
   them needs the user's confirmation first.

@@ -1,14 +1,14 @@
 # Unsquare in a 100k city: measurements
 
-Run of 11 Dec 2026 on `feature/big-city-perf` (bones branch). Questions from `BonePerformance.md` (S5 large city,
-the big-city model in its section 4): what do hundreds of deformations cost in a real large city, and how do bones
+Run of 11 Dec 2026 on `feature/big-city-perf` (bones branch). Questions: what do hundreds of
+deformations cost in a real large city, and how do bones
 compare with bakes for one building repeated and for many different buildings?
 
 **Short answer:** 500 deformed buildings in Ruston (11,808 buildings) cost no measurable frame time, +15 s load
 (no rebakes) and about +84 MB of loaded mesh memory after a camera tour (+36 % on 231 MB), +0.4 GB process memory and
 +0.2 GB VRAM. Auto drew 89 % of them with bones. One building type repeated 100× with one shape costs nothing extra
 with either method (one variant prefab, +1 batch group). 100 different buildings cost +15 MB loaded mesh baked
-and +31 MB on bones: one-off rigs cost about twice their bake, as BonePerformance.md predicted for k = 1. One
+and +31 MB on bones: one-off rigs cost about twice their bake, as predicted (`BoneVariants.md`, Costs). One
 building type with 76 different shapes is where bones win: baked +76 batch groups, +100 loaded meshes, +4 MB mesh
 and +19 MB VRAM; bones +2 batch groups, +8 meshes and nothing measurable in memory. Frame times showed no difference
 in any scenario at this sample size.
@@ -103,9 +103,9 @@ frames over 100 ms in the tour are within noise (the plain run's tour had the mo
    of the same-shape Bones run did not repeat in distinct-Bones (+4 MB, +0.7 s against its bake): single-sample noise
    until repeated (next steps).
 4. **All different buildings: bake is cheaper.** Baked +15 MB mesh, bones +31 MB, same batch groups (one per shape
-   or rig). This is the k = 1 case of BonePerformance.md 4.3 (predicted ×1.5–2.3, measured ×2.1). In the random mix,
-   475 prefabs for 500 buildings and 420 boned: the realistic city leans to one-off rigs, so improvements 1 (4 B bone
-   stream) and 3 (bones from the second shape) of BonePerformance.md matter more than the row case.
+   or rig). This is the case of one shape per rig (predicted ×1.5–2.3, measured ×2.1). In the random mix,
+   475 prefabs for 500 buildings and 420 boned: the realistic city leans to one-off rigs, so a smaller
+   bone stream and bones only for shared rigs (done 13 Dec, below) matter more than the row case.
 5. **Many shapes of one building type: bones win.** 76 shapes of one small house: baked, each shape is a mesh and a
    batch group of its own (+100 loaded meshes, +76 groups, +760 batches, +4 MB mesh, +19 MB VRAM); on bones they
    share two rigs (+8 meshes, +2 groups, +20 batches, mesh and VRAM equal to the plain city, +1,492 bones). The
@@ -139,10 +139,10 @@ bakes; HowTo section 3). Same setup, single runs, time-boxed to 20 min:
 
 1. **Same-shape Bones outliers:** +18 s load and +131 MB VRAM against its bake, not seen in distinct-Bones. Repeat
    both 3×; if it holds, read the log timings of the load restore and `BonedPrefab` creation.
-2. **One-off rigs:** try the 4 B bone stream and bones from the second shape (BonePerformance.md improvements 1, 3)
-   and rerun distinct and mix, the realistic cases where bones lose on memory.
+2. **One-off rigs:** try the 4 B bone stream (`BoneVariants.md`, Open ideas) and rerun distinct and mix, the
+   realistic cases where bones lose on memory.
 3. **More repeats:** run every measurement 3× alternating (A B A B) to get a noise floor; turn VSync off for
    frame-time runs (it quantizes to 16.7 ms).
-4. **Scale:** the dropped 1,000/2,000 points and mix with forced Bake (the BonePerformance 4.2 model), and edit
+4. **Scale:** the dropped 1,000/2,000 points and mix with forced Bake, and edit
    latency with 1,000+ variants present.
 5. Release-build bake timings (no bridge), cold-cache load (assets moved aside).
