@@ -9,17 +9,7 @@ namespace Unsquare.Core.Editing
     /// </summary>
     public readonly struct ViewScale
     {
-        public ViewScale(float verticalFovDegrees, float screenHeightPixels)
-        {
-            if (!(verticalFovDegrees > 0f && verticalFovDegrees < 180f))
-                throw new ArgumentException($"Invalid field of view {verticalFovDegrees}.", nameof(verticalFovDegrees));
-            if (!(screenHeightPixels > 0f))
-                throw new ArgumentException($"Invalid screen height {screenHeightPixels}.", nameof(screenHeightPixels));
-            ViewHeightPerMeter = 2f * math.tan(math.radians(verticalFovDegrees) * 0.5f);
-            ScreenHeightPixels = screenHeightPixels;
-        }
-
-        private ViewScale(float viewHeightPerMeter, float screenHeightPixels, bool _)
+        private ViewScale(float viewHeightPerMeter, float screenHeightPixels)
         {
             ViewHeightPerMeter = viewHeightPerMeter;
             ScreenHeightPixels = screenHeightPixels;
@@ -35,7 +25,7 @@ namespace Unsquare.Core.Editing
                 throw new ArgumentException($"Invalid projection scale {projectionYScale}.", nameof(projectionYScale));
             if (!(screenHeightPixels > 0f))
                 throw new ArgumentException($"Invalid screen height {screenHeightPixels}.", nameof(screenHeightPixels));
-            return new ViewScale(2f / projectionYScale, screenHeightPixels, true);
+            return new ViewScale(2f / projectionYScale, screenHeightPixels);
         }
 
         /// <summary>Height of the visible area at one metre from the camera.</summary>
