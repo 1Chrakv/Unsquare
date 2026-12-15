@@ -44,35 +44,41 @@ namespace Unsquare.Core.Bones
         private static bool TryPick(in CageKernel kernel, float tolerance, bool closestBeyond, out BonePlan plan,
             out string report)
         {
-            float3 min = kernel.BoxMin, max = kernel.BoxMax;
             var text = new StringBuilder();
             BonePlan closest = null;
             plan = null;
             foreach (var tier in Tiers)
             {
-                var pieces = tier == BoneTier.Affine
-                    ? new[] { CentreAffine(min, max, kernel) }
-                    : new PlanGrid(min, max, (int)tier).FitPieces(kernel);
-                float error = MeasureError(new BonePlan(tier, min, max, pieces, 0f), kernel);
+                var candidate = Fit(tier, kernel);
                 if (text.Length > 0)
                     text.Append("; ");
-                text.Append(FormattableString.Invariant($"{Name(tier)} {error:0.000} m"));
-                if (!IsUnfolded(pieces))
+                text.Append(FormattableString.Invariant($"{Name(tier)} {candidate.Error:0.000} m"));
+                if (!IsUnfolded(candidate.Pieces))
                 {
                     text.Append(" folded");
                     continue;
                 }
-                if (error <= tolerance)
+                if (candidate.Error <= tolerance)
                 {
-                    plan = new BonePlan(tier, min, max, pieces, error);
+                    plan = candidate;
                     break;
                 }
-                if (closestBeyond && (closest == null || error < closest.Error))
-                    closest = new BonePlan(tier, min, max, pieces, error);
+                if (closestBeyond && (closest == null || candidate.Error < closest.Error))
+                    closest = candidate;
             }
             plan ??= closest;
             report = text.ToString();
             return plan != null;
+        }
+
+        private static BonePlan Fit(BoneTier tier, in CageKernel kernel)
+        {
+            float3 min = kernel.BoxMin, max = kernel.BoxMax;
+            var pieces = tier == BoneTier.Affine
+                ? new[] { CentreAffine(min, max, kernel) }
+                : new PlanGrid(min, max, (int)tier).FitPieces(kernel);
+            var plan = new BonePlan(tier, min, max, pieces, 0f);
+            return plan.WithError(MeasureError(plan, kernel));
         }
 
         /// <summary>The largest distance between plan and cage over a 13×13 plan grid at bottom, middle and top.</summary>

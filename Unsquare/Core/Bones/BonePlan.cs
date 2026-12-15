@@ -20,6 +20,16 @@ namespace Unsquare.Core.Bones
             Error = error;
         }
 
+        private BonePlan(BonePlan plan, float error)
+        {
+            Grid = plan.Grid;
+            Tier = plan.Tier;
+            BoxMin = plan.BoxMin;
+            BoxMax = plan.BoxMax;
+            Pieces = plan.Pieces;
+            Error = error;
+        }
+
         public BoneTier Tier { get; }
         public float3 BoxMin { get; }
         public float3 BoxMax { get; }
@@ -32,6 +42,8 @@ namespace Unsquare.Core.Bones
 
         /// <summary>The largest distance from the cage found at the sample points (m).</summary>
         public float Error { get; }
+
+        public BonePlan WithError(float error) => new(this, error);
 
         /// <summary>The piece a building-space plan point (x, z) falls in.</summary>
         public int PieceAt(float2 plan) => Grid == null ? 0 : Grid.PieceAt(Grid.GridCoordinates(plan));
