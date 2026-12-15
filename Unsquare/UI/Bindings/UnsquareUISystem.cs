@@ -86,6 +86,7 @@ namespace Unsquare.UI.Bindings
                 () => _editor.Session.TryGetCage(out var cage) ? cage.Method.ToString() : nameof(MeshMethod.Auto)));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "canChooseMesh",
                 () => _editor.Session.TryGetCage(out var cage) && cage.BuildingDeformed));
+            AddUpdateBinding(new GetterValueBinding<string>(Group, "autoBones", GetAutoBones));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "meshRendering",
                 () => _editor.Session.TryGetCage(out var cage) ? cage.Rendering.ToString() : nameof(MeshRendering.Plain)));
             AddBinding(new TriggerBinding<string>(Group, "selectMeshMethod", SelectMeshMethod));
@@ -110,6 +111,13 @@ namespace Unsquare.UI.Bindings
 
         /// <summary>Hooks up the options read by the UI module (button position).</summary>
         internal void Bind(UnsquareSettings settings) => _settings = settings;
+
+        // What Auto does with bones under the current options: Off, Shared (only shared rigs) or Always.
+        private string GetAutoBones() =>
+            _settings == null ? "Shared"
+            : !_settings.BendWithBones ? "Off"
+            : _settings.BonesOnlyWhenShared ? "Shared"
+            : "Always";
 
         // The latest failure for a few seconds (as long as a drag keeps pushing into it), else a failed or refused bake.
         private string GetProblem()

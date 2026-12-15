@@ -71,6 +71,8 @@ const canLiftTerrain$ = bindValue<boolean>(group, "canLiftTerrain", false);
 // The requested C# MeshMethod name (Auto, Bake or Bones); Auto while the building's meshes are undeformed.
 const meshMethod$ = bindValue<string>(group, "meshMethod", "Auto");
 const canChooseMesh$ = bindValue<boolean>(group, "canChooseMesh", false);
+// What Auto does with bones under the options: Off, Shared (only rigs other buildings share) or Always.
+const autoBones$ = bindValue<string>(group, "autoBones", "Shared");
 // How the applied shape draws the model: a C# MeshRendering name.
 const meshRendering$ = bindValue<string>(group, "meshRendering", "Plain");
 const alignMode$ = bindValue<string>(group, "alignMode", "Angle");
@@ -138,17 +140,25 @@ const terrainModes: ToggleEntry[] = [
     { value: "Flat", icon: terrainFlatIcon, fallback: "Keep a flat pad under the building (Alt+T)" },
 ];
 
-// Whether the planner picks the method (C# MeshMethod Auto) or the chosen one holds.
+// Whether the planner picks the method (C# MeshMethod Auto) or the chosen one holds; Auto's tooltip follows autoBones.
 const modelChoices: ToggleEntry[] = [
     { value: "Auto", icon: modelAutoIcon,
-        fallback: "Auto: bend the model with bones where they follow the shape, else bake new geometry" },
+        fallback: "Auto: bend the model with bones where they follow the shape and other buildings share the bent " +
+            "model, which saves memory; else bake new geometry" },
     { value: "Force", icon: modelForceIcon, fallback: "Force: always draw the model the way chosen next to this" },
 ];
+
+const autoFallbacks: Record<string, string> = {
+    Shared: modelChoices[0].fallback,
+    Always: "Auto: bend the model with bones where they follow the shape, else bake new geometry",
+    Off: "Auto: bake new geometry (bones are off in the options)",
+};
 
 // Values are the forced C# MeshMethod names; in Auto the toggle shows the method the planner chose.
 const modelMethods: ToggleEntry[] = [
     { value: "Bones", icon: modelBonesIcon,
-        fallback: "Bones: bend the model with bones, never bake (refused where bones can't follow)" },
+        fallback: "Bones: always bend the model with bones, even when no other building shares it (more memory); " +
+            "never bake (refused where bones can't follow)" },
     { value: "Bake", icon: modelBakeIcon, fallback: "Baked: always bake new geometry for this building" },
 ];
 
@@ -222,6 +232,7 @@ const ToolWindow = () => {
     const meshMethod = useValue(meshMethod$);
     const canChooseMesh = useValue(canChooseMesh$);
     const meshRendering = useValue(meshRendering$);
+    const autoBones = useValue(autoBones$);
     const alignMode = useValue(alignMode$);
     const groundFitMode = useValue(groundFitMode$);
     const editMode = useValue(editMode$);
@@ -250,6 +261,10 @@ const ToolWindow = () => {
         ?? renderingFallback;
     const modelOptions = toOptions(modelMethods, "Unsquare.ToolWindow.Model", translate)
         .map(option => ({ ...option, tooltip: `${option.tooltip}. ${renderingText}` }));
+    const autoFallback = autoFallbacks[autoBones] ?? autoFallbacks.Shared;
+    const autoText = translate(`Unsquare.ToolWindow.ModelChoiceAuto${autoBones}`, autoFallback) ?? autoFallback;
+    const choiceOptions = toOptions(modelChoices, "Unsquare.ToolWindow.ModelChoice", translate)
+        .map(option => option.value === "Auto" ? { ...option, tooltip: autoText } : option);
     const forced = meshMethod !== "Auto";
     const renderedMethod = renderedMethods[meshRendering] ?? "";
     const levelling = alignKind === "Height";
@@ -291,7 +306,7 @@ const ToolWindow = () => {
                 <Section
                     title={translate("Unsquare.ToolWindow.Section.Model", "Model")}
                     toggles={<SegmentedToggle
-                        options={toOptions(modelChoices, "Unsquare.ToolWindow.ModelChoice", translate)}
+                        options={choiceOptions}
                         value={forced ? "Force" : "Auto"}
                         disabled={!canChooseMesh}
                         // Force keeps what is drawn now, so switching never changes the look by itself.

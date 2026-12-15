@@ -126,11 +126,16 @@ namespace Unsquare.UI.Input
                 { "Unsquare.ToolWindow.Undo", "Undo the last cage edit (Ctrl+Z)" },
                 { "Unsquare.ToolWindow.Redo", "Redo the cage edit (Ctrl+Y)" },
                 { "Unsquare.ToolWindow.TerrainLift", "Terrain follows the building (Alt+T)" },
-                { "Unsquare.ToolWindow.ModelChoiceAuto",
+                { "Unsquare.ToolWindow.ModelChoiceAutoShared",
+                    "Auto: bend the model with bones where they follow the shape and other buildings share the bent " +
+                    "model, which saves memory; else bake new geometry" },
+                { "Unsquare.ToolWindow.ModelChoiceAutoAlways",
                     "Auto: bend the model with bones where they follow the shape, else bake new geometry" },
+                { "Unsquare.ToolWindow.ModelChoiceAutoOff", "Auto: bake new geometry (bones are off in the options)" },
                 { "Unsquare.ToolWindow.ModelChoiceForce", "Force: always draw the model the way chosen next to this" },
                 { "Unsquare.ToolWindow.ModelBones",
-                    "Bones: bend the model with bones, never bake (refused where bones can't follow)" },
+                    "Bones: always bend the model with bones, even when no other building shares it (more memory); " +
+                    "never bake (refused where bones can't follow)" },
                 { "Unsquare.ToolWindow.ModelBake", "Baked: always bake new geometry for this building" },
                 { "Unsquare.ToolWindow.Rendering.Plain", "Model: original" },
                 { "Unsquare.ToolWindow.Rendering.Baked", "Model: baked geometry" },
