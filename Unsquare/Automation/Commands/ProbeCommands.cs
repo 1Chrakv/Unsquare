@@ -12,8 +12,6 @@ using Newtonsoft.Json.Linq;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
-using Unity.Profiling;
-using UnityEngine.Profiling;
 using Unsquare.Api;
 using Unsquare.Core.Automation;
 using Unsquare.Integration.Saves;
@@ -38,7 +36,6 @@ namespace Unsquare.Automation.Commands
         public ProbeCommands(BridgeContext context) => _context = context;
 
         private EntityManager Entities => _context.EntityManager;
-        private EntityQuery _skeletons;
 
         public void Register(RouteTable<BridgeHandler> routes)
         {
@@ -50,139 +47,6 @@ namespace Unsquare.Automation.Commands
             routes.Add("POST terrain/heights", TerrainHeights);
             routes.Add("GET buildings/{ref}/meshes", Meshes);
             routes.Add("GET overlay", Overlay);
-            routes.Add("GET stats/render", RenderStats);
-            routes.Add("POST stats/frames", FrameStats);
-        }
-
-        /// <summary>
-        /// Frame times of the next frames (body: frames, default 600) as percentiles; the camera and simulation stay
-        /// as they are, so set them first.
-        /// </summary>
-        private static CommandRun FrameStats(BridgeArgs args)
-        {
-            var times = new FrameTimes(math.max(1, args.Int("frames", 600)));
-            var first = true;
-            return CommandRun.Pending(() =>
-            {
-                // The first poll runs in the frame the request arrived: its time is not part of the run.
-                if (!first)
-                    times.Add(UnityEngine.Time.unscaledDeltaTime * 1000f);
-                first = false;
-                return times.IsFull ? CommandRun.Done(Json(times.Summarize())) : null;
-            });
-        }
-
-        internal static JObject Json(FrameTimeSummary summary) => new()
-        {
-            ["frames"] = summary.Frames,
-            ["seconds"] = BridgeContext.Round(summary.Seconds),
-            ["meanMs"] = BridgeContext.Round(summary.Mean),
-            ["medianMs"] = BridgeContext.Round(summary.Median),
-            ["p95Ms"] = BridgeContext.Round(summary.P95),
-            ["p99Ms"] = BridgeContext.Round(summary.P99),
-            ["maxMs"] = BridgeContext.Round(summary.Max),
-            ["over33"] = summary.Over33,
-            ["over50"] = summary.Over50,
-            ["over100"] = summary.Over100,
-        };
-
-        /// <summary>
-        /// Costs of drawing the city, for comparing bones with bakes: mesh data the game holds for drawing (vertex and
-        /// index bytes of loaded meshes), batches, skeleton heap, buildings on variants, memory and frame time.
-        /// </summary>
-        private CommandRun RenderStats(BridgeArgs args)
-        {
-            if (_skeletons == default)
-                _skeletons = Entities.CreateEntityQuery(ComponentType.ReadOnly<Building>(),
-                    ComponentType.ReadOnly<Skeleton>());
-            int bones = 0;
-            using (var entities = _skeletons.ToEntityArray(Allocator.Temp))
-            {
-                foreach (var entity in entities)
-                {
-                    if (Entities.TryGetBuffer<Bone>(entity, true, out var buffer))
-                        bones += buffer.Length;
-                }
-            }
-            var batchMeshes = _context.World.GetOrCreateSystemManaged<BatchMeshSystem>();
-            var batches = _context.World.GetOrCreateSystemManaged<ManagedBatchSystem>();
-            _context.World.GetOrCreateSystemManaged<ProceduralSkeletonSystem>().GetMemoryStats(out var heapAllocated,
-                out var heapBuffer, out var heapCurrentUpload, out var heapUploadSize, out var heapAllocations);
-            _gfxUsed ??= Recorder("Gfx Used Memory");
-            _systemUsed ??= Recorder("System Used Memory");
-            return CommandRun.Done(new JObject
-            {
-                ["meshMemoryBytes"] = batchMeshes.totalSizeInMemory,
-                ["meshMemoryBudgetBytes"] = batchMeshes.memoryBudget,
-                ["loadedMeshes"] = batchMeshes.loadedMeshCount,
-                ["meshesLoading"] = batchMeshes.loadingRemaining,
-                ["batchGroups"] = batches.groupCount,
-                ["batches"] = batches.batchCount,
-                ["motionVectors"] = _context.World.GetOrCreateSystemManaged<RenderingSystem>().motionVectors,
-                ["skeletonHeap"] = new JObject
-                {
-                    ["allocatedBytes"] = heapAllocated,
-                    ["bufferBytes"] = heapBuffer,
-                    ["currentUploadBytes"] = heapCurrentUpload,
-                    ["uploadBytes"] = heapUploadSize,
-                    ["allocations"] = heapAllocations,
-                },
-                ["buildingsWithBones"] = _skeletons.CalculateEntityCount(),
-                ["bones"] = bones,
-                ["variants"] = VariantCounts(),
-                ["gfxUsedBytes"] = Value(_gfxUsed.Value),
-                ["systemUsedBytes"] = Value(_systemUsed.Value),
-                ["graphicsDriverBytes"] = Profiler.GetAllocatedMemoryForGraphicsDriver(),
-                ["allocatedBytes"] = Profiler.GetTotalAllocatedMemoryLong(),
-                ["reservedBytes"] = Profiler.GetTotalReservedMemoryLong(),
-                ["monoUsedBytes"] = Profiler.GetMonoUsedSizeLong(),
-                ["frameMs"] = UnityEngine.Time.unscaledDeltaTime * 1000f,
-                ["smoothFrameMs"] = UnityEngine.Time.smoothDeltaTime * 1000f,
-            });
-        }
-
-        private ProfilerRecorder? _gfxUsed;
-        private ProfilerRecorder? _systemUsed;
-
-        // Release-player memory counters; they read 0 until a frame has passed and -1 where the build lacks them.
-        private static ProfilerRecorder Recorder(string counter) =>
-            ProfilerRecorder.StartNew(ProfilerCategory.Memory, counter);
-
-        private static long Value(ProfilerRecorder recorder) => recorder.Valid ? recorder.CurrentValue : -1;
-
-        // Buildings on Unsquare variants, their distinct prefabs, and how many of them draw with bones.
-        private JObject VariantCounts()
-        {
-            var poses = _context.World.GetOrCreateSystemManaged<Integration.Systems.BonePoseSystem>();
-            // Per prefab: 0 not a variant, 1 baked variant, 2 boned variant.
-            var kinds = new Dictionary<Entity, int>();
-            int buildings = 0, boned = 0;
-            using (var all = _context.AllBuildings(Allocator.Temp))
-                foreach (var building in all)
-                {
-                    var prefab = Entities.GetComponentData<PrefabRef>(building).m_Prefab;
-                    if (!kinds.TryGetValue(prefab, out var kind))
-                    {
-                        kind = !Core.Naming.VariantNaming.IsVariantName(_context.PrefabName(building) ?? "") ? 0
-                            : poses.TryGetPose(prefab, out _) ? 2 : 1;
-                        kinds[prefab] = kind;
-                    }
-                    buildings += kind > 0 ? 1 : 0;
-                    boned += kind == 2 ? 1 : 0;
-                }
-            int variantPrefabs = 0, bonedPrefabs = 0;
-            foreach (var kind in kinds.Values)
-            {
-                variantPrefabs += kind > 0 ? 1 : 0;
-                bonedPrefabs += kind == 2 ? 1 : 0;
-            }
-            return new JObject
-            {
-                ["buildings"] = buildings,
-                ["bonedBuildings"] = boned,
-                ["prefabs"] = variantPrefabs,
-                ["bonedPrefabs"] = bonedPrefabs,
-            };
         }
 
         /// <summary>

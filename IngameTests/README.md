@@ -71,6 +71,19 @@ running. Builds (`dotnet build Unsquare.sln`) need the game closed: `npm run gam
   `.mcp.json`): state, probes, session commands, camera, screenshots (returned as images), input and the log. It
   refuses to act while a test run holds `.testruns/run.lock`. Skills: `/ingame-review`, `/ingame-triage`.
 
+## Performance runs
+
+`perf/bench.ts` deforms buildings of a large city and measures loading, memory and frame times; results and the
+method are in [`Unsquare/BigCityPerformance.md`](../Unsquare/BigCityPerformance.md). It works on a test copy of a
+save (`UNSQUARE_BENCH_SAVE`, default `UnsquareTest-Bench`, see `save:copy`), never on the original.
+
+| Command | What |
+|---|---|
+| `npm run perf -- survey` | Load the base save and list its buildings (once, first) |
+| `npm run perf -- build <scenario> --method Auto --counts 100,500` | Deform buildings (`same-shape`, `same-prefab`, `distinct`, `mix`) and save after each count |
+| `npm run perf -- measure <save> --tours 3` | Restart, load, then read memory and frame times, also on a camera tour |
+| `npm run perf:report` | Tables of all runs in `.testruns/perf` |
+
 ## Bridge API
 
 `src/bridge.ts` wraps every endpoint; all calls need the header `X-Unsquare-Token` (from

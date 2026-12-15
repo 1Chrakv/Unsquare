@@ -140,28 +140,16 @@ export interface MeshJson {
 export interface RenderStatsJson {
   /** Vertex and index bytes of the meshes the game has loaded for drawing (BatchMeshSystem). */
   meshMemoryBytes: number;
-  meshMemoryBudgetBytes: number;
   loadedMeshes: number;
-  meshesLoading: number;
-  /** Batch groups and batches the game draws (ManagedBatchSystem): one group per baked shape, one per rig. */
+  /** Batch groups the game draws (ManagedBatchSystem): one group per baked shape, one per rig. */
   batchGroups: number;
-  batches: number;
-  motionVectors: boolean;
   /** The GPU heap of procedural skeletons (ProceduralSkeletonSystem), shared with Placemaker. */
-  skeletonHeap: { allocatedBytes: number; bufferBytes: number; currentUploadBytes: number; uploadBytes: number; allocations: number };
+  skeletonHeap: { allocatedBytes: number; bufferBytes: number; };
   buildingsWithBones: number;
   bones: number;
   /** Buildings on Unsquare variants and their distinct prefabs, all and drawn with bones. */
   variants: { buildings: number; bonedBuildings: number; prefabs: number; bonedPrefabs: number };
-  /** Release-player counters; 0 before the first frame, -1 where missing. */
-  gfxUsedBytes: number;
-  systemUsedBytes: number;
-  /** 0 where the player build doesn't report it. */
-  graphicsDriverBytes: number;
   allocatedBytes: number;
-  reservedBytes: number;
-  monoUsedBytes: number;
-  frameMs: number;
   smoothFrameMs: number;
 }
 

@@ -43,47 +43,9 @@ namespace Unsquare.Automation.Commands
             routes.Add("POST view/screenshot", Screenshot);
             routes.Add("GET view/screenPoint", ScreenPoint);
             routes.Add("POST view/infoPanel", InfoPanel);
-            routes.Add("POST view/tour", Tour);
         }
 
-        /// <summary>
-        /// Flies the camera through waypoints ({point, yaw, pitch, distance}) over a fixed number of frames (default
-        /// 1200) and returns the frame times on the way; the same frames are drawn on every run.
-        /// </summary>
-        private static CommandRun Tour(BridgeArgs args)
-        {
-            if (!BridgeContext.InGame || !TryController(out var controller))
-                return CommandRun.Fail(409, "Not in a loaded city.");
-            var waypoints = new List<CameraWaypoint>();
-            foreach (var point in args.Objects("waypoints"))
-                waypoints.Add(new CameraWaypoint(point.Float3("point"), point.Float("yaw", 0f),
-                    point.Float("pitch", 45f), point.Float("distance", 500f)));
-            if (waypoints.Count < 2)
-                return CommandRun.Fail(400, "A tour needs at least two waypoints.");
-            var tour = new CameraTour(waypoints);
-            int frames = math.max(1, args.Int("frames", 1200));
-            var times = new FrameTimes(frames);
-            int frame = -1;
-            return CommandRun.Pending(() =>
-            {
-                if (frame >= 0)
-                    times.Add(Time.unscaledDeltaTime * 1000f);
-                frame++;
-                if (times.IsFull)
-                {
-                    var json = ProbeCommands.Json(times.Summarize());
-                    json["camera"] = CameraJson(controller);
-                    return CommandRun.Done(json);
-                }
-                var view = tour.At(frame / (float)frames);
-                controller.pivot = view.Pivot;
-                controller.angle = new float2(Wrap(view.Yaw), view.Pitch);
-                controller.zoom = math.clamp(view.Distance, controller.zoomRange.min, controller.zoomRange.max);
-                return null;
-            });
-        }
-
-        private static bool TryController(out CameraController controller) =>
+        internal static bool TryController(out CameraController controller) =>
             CameraController.TryGet(out controller) && controller != null;
 
         private CommandRun GetCamera(BridgeArgs args)
@@ -135,9 +97,9 @@ namespace Unsquare.Automation.Commands
             });
         }
 
-        private static float Wrap(float degrees) => (degrees % 360f + 540f) % 360f - 180f;
+        internal static float Wrap(float degrees) => (degrees % 360f + 540f) % 360f - 180f;
 
-        private static JObject CameraJson(CameraController controller) => new()
+        internal static JObject CameraJson(CameraController controller) => new()
         {
             ["pivot"] = BridgeContext.Json(controller.pivot),
             ["yaw"] = BridgeContext.Round(controller.angle.x),
