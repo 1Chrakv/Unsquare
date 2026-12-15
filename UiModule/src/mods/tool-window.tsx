@@ -1,6 +1,6 @@
 import { bindValue, trigger, useValue } from "cs2/api";
 import { useLocalization } from "cs2/l10n";
-import { ReactNode, useState } from "react";
+import { useState } from "react";
 import alignAngleIcon from "images/align-angle.svg";
 import alignBackIcon from "images/align-back.svg";
 import alignFlushIcon from "images/align-flush.svg";
@@ -19,10 +19,6 @@ import blendNoneIcon from "images/blend-none.svg";
 import cornerIcon from "images/pick-corner.svg";
 // Each link icon points at the cage that leads: the building follows the lot, the lot follows the building.
 import linkToBuildingIcon from "images/link-to-building.svg";
-import modelAutoIcon from "images/model-auto.svg";
-import modelBakeIcon from "images/model-bake.svg";
-import modelBonesIcon from "images/model-bones.svg";
-import modelForceIcon from "images/model-force.svg";
 import linkToLotIcon from "images/link-to-lot.svg";
 import modeBothIcon from "images/mode-both.svg";
 import modeBuildingIcon from "images/mode-building.svg";
@@ -42,13 +38,13 @@ import terrainFlatIcon from "images/terrain-flat.svg";
 import terrainLiftIcon from "images/terrain-lift.svg";
 import undoIcon from "images/undo.svg";
 import { Guard } from "mods/guard";
-import { ButtonGroup, SegmentedToggle, SegmentOption } from "mods/segmented-toggle";
-import { focusDisabled, ToolButton } from "mods/vanilla";
+import { ButtonGroup, SegmentedToggle } from "mods/segmented-toggle";
+import { ToolButton } from "mods/vanilla";
+import { ModelSection } from "./model-section";
+import { ActionButton, group, Section, textOf, ToggleEntry, toOptions } from "./tool-window-parts";
 import styles from "./tool-window.module.scss";
 
-// Group, names and fields must match UnsquareUISystem and ToolWindowAnchor on the C# side.
-const group = "Unsquare";
-
+// Binding names and fields must match UnsquareUISystem and ToolWindowAnchor on the C# side.
 interface ToolWindowAnchor {
     visible: boolean;
     x: number; // 0..1 from the left
@@ -68,15 +64,6 @@ const hasHandle$ = bindValue<boolean>(group, "hasHandle", false);
 const gizmoMode$ = bindValue<string>(group, "gizmoMode", "Move");
 const terrainLift$ = bindValue<boolean>(group, "terrainLift", false);
 const canLiftTerrain$ = bindValue<boolean>(group, "canLiftTerrain", false);
-// The requested C# MeshMethod name (Auto, Bake or Bones); Auto while the building's meshes are undeformed.
-const meshMethod$ = bindValue<string>(group, "meshMethod", "Auto");
-const canChooseMesh$ = bindValue<boolean>(group, "canChooseMesh", false);
-// What Auto does with bones under the options: Off, Shared (only rigs other buildings share) or Always.
-const autoBones$ = bindValue<string>(group, "autoBones", "Shared");
-// Why Auto drew the model with bones or baked it (C# MeshChoice); None when forced or plain.
-const meshChoice$ = bindValue<string>(group, "meshChoice", "None");
-// How the applied shape draws the model: a C# MeshRendering name.
-const meshRendering$ = bindValue<string>(group, "meshRendering", "Plain");
 const alignMode$ = bindValue<string>(group, "alignMode", "Angle");
 const groundFitMode$ = bindValue<string>(group, "groundFitMode", "BackOnly");
 const canUndo$ = bindValue<boolean>(group, "canUndo", false);
@@ -142,98 +129,11 @@ const terrainModes: ToggleEntry[] = [
     { value: "Flat", icon: terrainFlatIcon, fallback: "Keep a flat pad under the building (Alt+T)" },
 ];
 
-// Whether the planner picks the method (C# MeshMethod Auto) or the chosen one holds; Auto's tooltip follows autoBones.
-const modelChoices: ToggleEntry[] = [
-    { value: "Auto", icon: modelAutoIcon,
-        fallback: "Auto: bend the model with bones where they follow the shape and other buildings share the bent " +
-            "model, which saves memory; else bake new geometry" },
-    { value: "Force", icon: modelForceIcon, fallback: "Force: always draw the model the way chosen next to this" },
-];
-
-const autoFallbacks: Record<string, string> = {
-    Shared: modelChoices[0].fallback,
-    Always: "Auto: bend the model with bones where they follow the shape, else bake new geometry",
-    Off: "Auto: bake new geometry (bones are off in the options)",
-};
-
-// Values are the forced C# MeshMethod names; in Auto the toggle shows the method the planner chose.
-const modelMethods: ToggleEntry[] = [
-    { value: "Bones", icon: modelBonesIcon,
-        fallback: "Bones: always bend the model with bones, even when no other building shares it (more memory); " +
-            "never bake (refused where bones can't follow)" },
-    { value: "Bake", icon: modelBakeIcon, fallback: "Baked: always bake new geometry for this building" },
-];
-
-// The method a MeshRendering name stands for; none while the model is drawn as it is.
-const renderedMethods: Record<string, string> = { Baked: "Bake", Bones: "Bones" };
-
-// Short reasons shown in Auto after the rendering text; keys are C# MeshChoice names (None has none).
-const choiceFallbacks: Record<string, string> = {
-    NotShared: "no other building shares the bent model",
-    Shared: "other buildings share the bent model",
-    Follows: "bones follow this shape",
-    TooBent: "bones can't follow this shape",
-    BonesOff: "bones are off in the options",
-};
-
-const lockedFallback = "Choose Force to pick it yourself";
-
-const renderingFallbacks: Record<string, string> = {
-    Plain: "Model: original",
-    Baked: "Model: baked geometry",
-    Bones: "Model: bent with bones",
-};
-
 // Values are the C# GroundFitMode names.
 const groundFitModes: ToggleEntry[] = [
     { value: "BackOnly", icon: groundFitBackIcon, fallback: "Fit mode: back only, street side at road level (Alt+F)" },
     { value: "AllCorners", icon: groundFitAllIcon, fallback: "Fit mode: all corners follow the ground (Alt+F)" },
 ];
-
-interface ToggleEntry {
-    value: string;
-    icon: string;
-    fallback: string;
-}
-
-// Toggle options with localised tooltips; the key is the prefix followed by the value.
-const toOptions = (entries: ToggleEntry[], keyPrefix: string,
-    translate: ReturnType<typeof useLocalization>["translate"]): SegmentOption[] =>
-    entries.map(({ value, icon, fallback }) =>
-        ({ value, icon, tooltip: translate(`${keyPrefix}${value}`, fallback) ?? fallback }));
-
-interface SectionProps {
-    title: string | null;
-    toggles?: ReactNode;
-    buttons?: ReactNode;
-}
-
-// A labelled group of controls: toggles in the top row, buttons in the bottom row.
-const Section = ({ title, toggles, buttons }: SectionProps) => (
-    <div className={styles.section}>
-        <div className={styles.sectionHeader}>{title}</div>
-        <div className={styles.row}>{toggles}</div>
-        <div className={styles.row}>{buttons}</div>
-    </div>
-);
-
-// A vanilla tool button with the defaults every button in this window shares.
-const ActionButton = ({ icon, tooltip, disabled, onSelect }: {
-    icon: string;
-    tooltip: string | null;
-    disabled?: boolean;
-    onSelect: () => void;
-}) => (
-    <ToolButton
-        src={icon}
-        tooltip={tooltip}
-        selected={false}
-        multiSelect={false}
-        disabled={disabled ?? false}
-        focusKey={focusDisabled}
-        onSelect={onSelect}
-    />
-);
 
 const ToolWindow = () => {
     const anchor = useValue(toolWindow$);
@@ -242,11 +142,6 @@ const ToolWindow = () => {
     const gizmoMode = useValue(gizmoMode$);
     const terrainLift = useValue(terrainLift$);
     const canLiftTerrain = useValue(canLiftTerrain$);
-    const meshMethod = useValue(meshMethod$);
-    const canChooseMesh = useValue(canChooseMesh$);
-    const meshRendering = useValue(meshRendering$);
-    const autoBones = useValue(autoBones$);
-    const meshChoice = useValue(meshChoice$);
     const alignMode = useValue(alignMode$);
     const groundFitMode = useValue(groundFitMode$);
     const editMode = useValue(editMode$);
@@ -267,27 +162,9 @@ const ToolWindow = () => {
     const terrainOptions = buildingMode
         ? toOptions(terrainModes, "Unsquare.ToolWindow.Terrain", translate).map(option => ({
             ...option,
-            tooltip: translate("Unsquare.ToolWindow.TerrainOfLot", terrainOfLot) ?? terrainOfLot,
+            tooltip: textOf(translate, "Unsquare.ToolWindow.TerrainOfLot", terrainOfLot),
         }))
         : toOptions(terrainModes, "Unsquare.ToolWindow.Terrain", translate);
-    const renderingFallback = renderingFallbacks[meshRendering] ?? renderingFallbacks.Plain;
-    const renderingText = translate(`Unsquare.ToolWindow.Rendering.${meshRendering}`, renderingFallback)
-        ?? renderingFallback;
-    const forced = meshMethod !== "Auto";
-    // In Auto the method toggle only shows the choice: its tooltip says why, and how to pick one instead.
-    const choiceFallback = choiceFallbacks[meshChoice];
-    const choiceText = choiceFallback
-        ? translate(`Unsquare.ToolWindow.Choice.${meshChoice}`, choiceFallback) ?? choiceFallback
-        : "";
-    const lockedText = translate("Unsquare.ToolWindow.ModelLockedInAuto", lockedFallback) ?? lockedFallback;
-    const autoTooltip = `${renderingText}${choiceText ? `: ${choiceText}` : ""}. ${lockedText}`;
-    const modelOptions = toOptions(modelMethods, "Unsquare.ToolWindow.Model", translate)
-        .map(option => ({ ...option, tooltip: forced ? `${option.tooltip}. ${renderingText}` : autoTooltip }));
-    const autoFallback = autoFallbacks[autoBones] ?? autoFallbacks.Shared;
-    const autoText = translate(`Unsquare.ToolWindow.ModelChoiceAuto${autoBones}`, autoFallback) ?? autoFallback;
-    const choiceOptions = toOptions(modelChoices, "Unsquare.ToolWindow.ModelChoice", translate)
-        .map(option => option.value === "Auto" ? { ...option, tooltip: autoText } : option);
-    const renderedMethod = renderedMethods[meshRendering] ?? "";
     const levelling = alignKind === "Height";
     const sideButtons = levelling ? groundSides : alignSides;
     return (
@@ -324,23 +201,7 @@ const ToolWindow = () => {
                     </ButtonGroup>}
                 />
                 <div className={styles.divider} />
-                <Section
-                    title={translate("Unsquare.ToolWindow.Section.Model", "Model")}
-                    toggles={<SegmentedToggle
-                        options={choiceOptions}
-                        value={forced ? "Force" : "Auto"}
-                        disabled={!canChooseMesh}
-                        // Force keeps what is drawn now, so switching never changes the look by itself.
-                        onSelect={choice => trigger(group, "selectMeshMethod",
-                            choice === "Auto" ? "Auto" : renderedMethod || "Bake")}
-                    />}
-                    buttons={<SegmentedToggle
-                        options={modelOptions}
-                        value={forced ? meshMethod : renderedMethod}
-                        disabled={!canChooseMesh || !forced}
-                        onSelect={method => trigger(group, "selectMeshMethod", method)}
-                    />}
-                />
+                <ModelSection />
                 <div className={styles.divider} />
                 <Section
                     title={translate("Unsquare.ToolWindow.Section.Pick", "Pick")}
