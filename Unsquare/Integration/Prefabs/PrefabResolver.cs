@@ -27,11 +27,17 @@ namespace Unsquare.Integration.Prefabs
             _prefabSystem = prefabSystem;
         }
 
-        /// <summary>Lookup by PrefabID, falling back to a scan for prefabs not indexed yet (e.g. during preload).</summary>
+        /// <summary>
+        /// Lookup by PrefabID, falling back to a scan for base prefabs whose ID carries an asset hash. Variants have
+        /// none and are indexed as they are added, so a miss means the variant doesn't exist yet.
+        /// </summary>
         public bool TryFind(string typeName, string name, out PrefabBase prefab)
         {
             if (_prefabSystem.TryGetPrefab(new PrefabID(typeName, name, default(Hash128)), out prefab) && prefab != null)
                 return true;
+            // The scan takes ~25 ms with many assets, and every new variant misses: a minute per 2,000 on a load.
+            if (VariantNaming.IsVariantName(name))
+                return false;
             prefab = ScanPrefabList(typeName, name);
             return prefab != null;
         }
