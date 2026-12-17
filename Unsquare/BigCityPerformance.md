@@ -135,6 +135,24 @@ bakes; HowTo section 3). Same setup, single runs, time-boxed to 20 min:
 - **Tour hitches:** 67 frames over 100 ms against 5 in the other distinct runs, but 55 in the plain run: first-tour
   streaming varies run to run. Unexplained until repeated; close and far views were unchanged.
 
+## 17 Dec: load time with 2,229 deformed buildings
+
+Save `UnsquareTest-Ruston-Pilot` (2,229 buildings on 2,224 shapes), Debug build, fresh game start per load unless noted.
+
+| Load | Total s | Restoring shapes s |
+| --- | --- | --- |
+| Pilot before the fix (16 Dec, two loads) | 165 / 153 | 84.6 (17 new assets) / 75.4 |
+| Plain Ruston, 16 Dec | 71 | - |
+| Pilot after the fix (17 Dec, two loads) | 112 / 108 | 20.5 / 19.7 |
+| Plain Ruston, 17 Dec (two loads) | 88 / 86 | - |
+| Pilot again in the same session | 32 | 3.4 |
+
+- **Cause:** every new variant missed the lookup by ID in `PrefabResolver.TryFind`, which then read the name of every
+  prefab in the game (~24 ms per variant). Variants are indexed as they are added, so they now skip that scan (~2 ms).
+- **Left:** about 9 ms per new shape: ~3 s for counting the shapes per rig, the rest mesh choice, attachments, logging.
+- **Outlier:** one more pilot load after the fix took 238 s (restore 20.9 s). It waited 132 s before any Unsquare load
+  work was logged, on the first game start after a reboot. Cause unknown, not seen again in five loads.
+
 ## Next steps
 
 1. **Same-shape Bones outliers:** +18 s load and +131 MB VRAM against its bake, not seen in distinct-Bones. Repeat
