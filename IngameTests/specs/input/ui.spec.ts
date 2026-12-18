@@ -26,6 +26,11 @@ async function expectAboveRoof(window: Rect, what: string) {
 
 const session = () => bridge.session();
 
+/** The "Unsquare mode" label is laid out on screen (it has no icon, so it is found by its text). */
+const modeLabel = () =>
+  evaluate<boolean>(`[...document.querySelectorAll('div')].some(e => e.children.length === 0 &&
+    e.textContent.trim() === 'Unsquare mode' && e.getBoundingClientRect().width > 0)`);
+
 describe("UI – the tool window and the mode button", () => {
   useInputCity();
 
@@ -293,16 +298,13 @@ describe("UI – the tool window and the mode button", () => {
     });
   });
 
-  it("UI-012 the mod menu position puts the button in the game's mod panel; it turns the mode on, a label shows the mode", async () => {
+  it("UI-012 the mod menu position puts the button in the game's mod panel; it turns the mode on and the panel closes", async () => {
     const saved = (await bridge.settings()).ButtonPosition;
     const shots: Record<string, string> = {};
     const visible = (icon: string) => async () => {
       const found = await button(icon);
       return found?.visible ? found : null;
     };
-    const modeLabel = () =>
-      evaluate<boolean>(`[...document.querySelectorAll('div')].some(e => e.children.length === 0 &&
-        e.textContent.trim() === 'Unsquare mode' && e.getBoundingClientRect().width > 0)`);
     try {
       await bridge.setSettings({ ButtonPosition: "ModMenu" });
       await bridge.frames(5);
@@ -313,24 +315,16 @@ describe("UI – the tool window and the mode button", () => {
       await tap("Escape");
       await waitForUi(visible("ParadoxMods"), "the game's mod menu button");
       expect(await iconCount("unsquare-mode"), "nowhere else while the panel is closed").toBe(0);
-      expect(await modeLabel(), "no label while the mode is off").toBe(false);
       await clickButton("ParadoxMods");
       await waitForUi(visible("unsquare-mode"), "the Unsquare button in the mod panel");
       expect(await iconCount("unsquare-mode"), "shown once").toBe(1);
       shots.panel = await shot("UI-012-panel", { maxPx: 1600 });
       await clickButton("unsquare-mode");
       expect((await session()).mode, "the button turns the mode on").toBe(true);
-      // Turning a tool on closes the game's panels.
+      // Turning a tool on closes the game's panels; the label (UI-014) is then the sign that the mode is on.
       await waitForUi(async () => (await iconCount("unsquare-mode")) === 0, "the mod panel to close");
       await waitForUi(modeLabel, "the Unsquare mode label");
       shots.on = await shot("UI-012-on", { maxPx: 1600 });
-      await bridge.mode(false);
-      await bridge.frames(5);
-      expect(await modeLabel(), "the label goes with the mode").toBe(false);
-      await bridge.setSettings({ ButtonPosition: "Bottom" });
-      await bridge.mode(true);
-      await bridge.frames(5);
-      expect(await modeLabel(), "only in the mod menu position").toBe(false);
     } finally {
       if ((await button("ParadoxMods"))?.active) await clickButton("ParadoxMods");
       await bridge.setSettings({ ButtonPosition: saved });
@@ -341,8 +335,38 @@ describe("UI – the tool window and the mode button", () => {
       shots,
       focus:
         "First shot: the game's mod panel open beside the Paradox Mods button (bottom right) with the Unsquare button " +
-        "in it. Second: the panel closed and a small 'Unsquare mode' label at the top centre, readable, not covering " +
-        "the PAUSED badge or other UI.",
+        "in it. Second: the panel closed and the 'Unsquare mode' label at the top centre.",
+    });
+  });
+
+  it("UI-014 an Unsquare mode label shows at the top while the mode is on, in every button position", async () => {
+    const saved = (await bridge.settings()).ButtonPosition;
+    const shots: Record<string, string> = {};
+    try {
+      for (const position of ["Bottom", "TopLeft", "TopRight", "ModMenu"]) {
+        await bridge.setSettings({ ButtonPosition: position });
+        await bridge.mode(true);
+        await waitForUi(modeLabel, `${position}: the label while the mode is on`);
+        await bridge.mode(false);
+        await bridge.frames(5);
+        expect(await modeLabel(), `${position}: hidden while the mode is off`).toBe(false);
+        await bridge.mode(true);
+        await waitForUi(modeLabel, `${position}: the label again`);
+        if (position === "TopLeft") shots.on = await shot("UI-014-on", { maxPx: 1600 });
+      }
+      await bridge.mode(false);
+      await bridge.frames(5);
+      shots.off = await shot("UI-014-off", { maxPx: 1600 });
+    } finally {
+      await bridge.setSettings({ ButtonPosition: saved });
+      if (!(await session()).mode) await bridge.mode(true);
+    }
+    await pack("UI-014", {
+      pack: "toolwindow",
+      shots,
+      focus:
+        "First shot (mode on, button top left): a small readable 'Unsquare mode' label at the top centre, below the " +
+        "PAUSED badge, covering neither it nor the top-row mod buttons. Second (mode off): no label.",
     });
   });
 
