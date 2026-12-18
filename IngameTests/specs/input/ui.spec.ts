@@ -298,7 +298,7 @@ describe("UI – the tool window and the mode button", () => {
     });
   });
 
-  it("UI-012 the mod menu position puts the button in the game's mod panel; it turns the mode on and the panel closes", async () => {
+  it("UI-012 the mod menu position puts the button in the game's mod panel; it turns the mode on, reopening the panel turns it off", async () => {
     const saved = (await bridge.settings()).ButtonPosition;
     const shots: Record<string, string> = {};
     const visible = (icon: string) => async () => {
@@ -325,6 +325,16 @@ describe("UI – the tool window and the mode button", () => {
       await waitForUi(async () => (await iconCount("unsquare-mode")) === 0, "the mod panel to close");
       await waitForUi(modeLabel, "the Unsquare mode label");
       shots.on = await shot("UI-012-on", { maxPx: 1600 });
+      // Turning off: opening the panel turns any tool off, so the player sees the mode end as the panel opens.
+      await clickButton("ParadoxMods");
+      await waitForUi(visible("unsquare-mode"), "the Unsquare button in the reopened panel");
+      expect((await session()).mode, "opening the panel turns the mode off").toBe(false);
+      await waitForUi(async () => !(await modeLabel()), "the label to go with the mode");
+      shots.off = await shot("UI-012-off", { maxPx: 1600 });
+      await clickButton("ParadoxMods");
+      await waitForUi(async () => (await iconCount("unsquare-mode")) === 0, "the mod panel to close again");
+      expect((await session()).mode, "closing the panel leaves the mode off").toBe(false);
+      expect(await modeLabel(), "no label after the panel closes").toBe(false);
     } finally {
       if ((await button("ParadoxMods"))?.active) await clickButton("ParadoxMods");
       await bridge.setSettings({ ButtonPosition: saved });
@@ -335,7 +345,8 @@ describe("UI – the tool window and the mode button", () => {
       shots,
       focus:
         "First shot: the game's mod panel open beside the Paradox Mods button (bottom right) with the Unsquare button " +
-        "in it. Second: the panel closed and the 'Unsquare mode' label at the top centre.",
+        "in it. Second: the panel closed and the 'Unsquare mode' label at the top centre. Third: the panel reopened " +
+        "with the Unsquare button not highlighted and no label (the mode is off).",
     });
   });
 
