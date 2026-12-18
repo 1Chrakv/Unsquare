@@ -92,7 +92,7 @@ namespace Unsquare.UI.Overlay
             DeformStatus.Applied => new Color(0.3f, 1f, 0.4f, 0.9f),
             DeformStatus.Pending => new Color(1f, 0.85f, 0.2f, 0.9f),
             DeformStatus.Applying => new Color(1f, 0.85f, 0.2f, 0.9f),
-            DeformStatus.Failed => new Color(1f, 0.25f, 0.25f, 0.9f),
+            DeformStatus.Failed or DeformStatus.BonesRefused => new Color(1f, 0.25f, 0.25f, 0.9f),
             _ => new Color(1f, 1f, 1f, 0.9f),
         };
     }

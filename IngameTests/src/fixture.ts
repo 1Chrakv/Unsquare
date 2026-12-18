@@ -29,6 +29,7 @@ export const fixtureBuildings = {
   school: { what: "Elementary school with the classroom extension wing", fallback: { prefab: "ElementarySchool", upgrades: true, variant: false } },
   hospital: { what: "Hospital with a ward wing and a helipad", fallback: { prefab: "Hospital", upgrades: true, variant: false } },
   growableL1: { what: "Level-1 zoned growable house", fallback: undefined },
+  animatedBuilding: { what: "Deformable building with an animated mesh (own bones)", fallback: undefined },
 } as const;
 
 export type FixtureName = keyof typeof fixtureBuildings;

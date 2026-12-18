@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bridge, type HandleKind } from "../../src/bridge.js";
 import { Face, offsets } from "../../src/expect.js";
+import { SpecBoneTolerance, trapezoid, usePinnedSettings } from "../../src/bones.js";
 import { building } from "../../src/fixture.js";
 import { press, useInputCity } from "../../src/input.js";
 import { LogWatch } from "../../src/log.js";
@@ -289,6 +290,41 @@ describe("UI – the tool window and the mode button", () => {
       pack: "toolwindow",
       shots,
       focus: "Each shot shows the Unsquare button once, highlighted, at the named place (top left, top right, bottom toolbar).",
+    });
+  });
+
+  describe("with bones only when shared", () => {
+    usePinnedSettings({ BendWithBones: true, BoneTolerance: SpecBoneTolerance, BonesOnlyWhenShared: true });
+
+    it("UI-013 in Auto the method toggle shows Auto's choice with its reason and ignores clicks; Force unlocks it", async (context) => {
+      const house = await building(context, "sameTypeA");
+      await target(house);
+      await lookAt(house, "front", 130);
+      // A shape no other spec makes: its variant keeps the method it got for the whole session.
+      const auto = await trapezoid(1.7);
+      expect(auto.meshMethod).toBe("Auto");
+      expect(auto.meshRendering, "alone on its rig").toBe("Baked");
+      expect(auto.meshChoice, "the reason the tooltip names").toBe("NotShared");
+      for (const icon of ["model-bones", "model-bake"])
+        expect((await button(icon))?.disabled, `${icon} locked in Auto`).toBe(true);
+      expect((await button("model-bake"))?.active, "shows Auto's choice").toBe(true);
+      const locked = await shot("UI-013-auto", { maxPx: 1600 });
+      await clickButton("model-bones");
+      const after = await bridge.settled();
+      expect([after.meshMethod, after.meshRendering], "a click in Auto changes nothing").toEqual(["Auto", "Baked"]);
+      await clickButton("model-force");
+      const forced = await bridge.settled();
+      expect(forced.meshMethod, "Force keeps what is drawn").toBe("Bake");
+      expect(forced.meshChoice, "no reason once forced").toBe("None");
+      expect((await button("model-bones"))?.disabled, "unlocked by Force").toBe(false);
+      await clickButton("model-bones");
+      const bones = await bridge.settled();
+      expect([bones.meshMethod, bones.meshRendering]).toEqual(["Bones", "Bones"]);
+      await pack("UI-013", {
+        pack: "toolwindow",
+        shots: { locked, forced: await shot("UI-013-forced", { maxPx: 1600 }) },
+        focus: "In the first shot the Bones/Baked toggle is dimmed with the thumb on Baked; in the second it is bright on Bones.",
+      });
     });
   });
 });

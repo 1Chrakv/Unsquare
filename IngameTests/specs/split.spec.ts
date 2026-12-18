@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { bends } from "../src/bones.js";
 import { bridge } from "../src/bridge.js";
 import { corner, distanceXZ, Face, offsets, sameBounds } from "../src/expect.js";
 import { building, readFixture, skip, skipAfterChanges } from "../src/fixture.js";
 import { LogWatch } from "../src/log.js";
-import { move, refused, ReloadTimeout, saveAndReload, target, useCity } from "../src/setup.js";
+import { move, rebuildProps, refused, ReloadTimeout, saveAndReload, target, useCity } from "../src/setup.js";
 import { pack } from "../src/review.js";
 import { lookAt, shot } from "../src/view.js";
 import { expectSamePlan } from "../src/expect.js";
@@ -137,7 +138,7 @@ describe("SPLIT – edit modes and split cages", () => {
     expect(cage.lotDeformed, "the lot stays").toBe(false);
     await bridge.frames(10);
     expect((await bridge.info(storey.id)).prefab).toMatch(/__uq/);
-    expect(sameBounds((await bridge.meshes(storey.id)).meshes, before), "the storey leans").toBe(false);
+    expect(bends(await bridge.meshes(storey.id), before), "the storey leans").toBe(true);
     if (!(await flatExtension())) await skipAfterChanges(context, "storey checked; no ground-level extension beside a building in the fixture");
   });
 
@@ -160,7 +161,7 @@ describe("SPLIT – edit modes and split cages", () => {
     expect(cage.lotDeformed, "the lot cage stays").toBe(false);
     await bridge.frames(10);
     expect((await bridge.info(ward.id)).prefab).toMatch(/__uq/);
-    expect(sameBounds((await bridge.meshes(ward.id)).meshes, wardMeshes), "the wing bends").toBe(false);
+    expect(bends(await bridge.meshes(ward.id), wardMeshes), "the wing bends").toBe(true);
     const after = (await bridge.nets(hospital)).nodes;
     nodes.forEach((node, i) => expect(distanceXZ(after[i].local, node.local), `path node ${node.id}`).toBeLessThan(0.05));
 
@@ -222,22 +223,35 @@ describe("SPLIT – edit modes and split cages", () => {
   it("SPLIT-004 widening the building over its garden keeps door paths connected (with a ground review)", async (context) => {
     const house = await building(context, "gardenHouse");
     await target(house);
+    await rebuildProps();
     await bridge.editMode("Building");
-    await lookAt(house, "top");
-    const before = await shot("SPLIT-004-before", { crop: "target", ui: false });
+    await bridge.blend("All");
+    await bridge.clearHandle();
+    const before = await lotShots(house, "before");
     const log = LogWatch.fromNow();
-    await move("Face", Face.front, [0, 0, 3]);
+    // The garden with the door path, steps and bins lies behind the house.
+    await move("Face", Face.back, [0, 0, -3]);
     expect(log.matching(/could not be remapped/), "no unmapped path parts").toEqual([]);
     for (const node of (await bridge.nets(house)).nodes) expect(node.edges, `path node ${node.id} connected`).toBeGreaterThan(0);
     await bridge.clearHandle();
     await pack("SPLIT-004", {
       pack: "ground",
-      shots: { before, after: await shot("SPLIT-004-after", { crop: "target", ui: false }) },
+      shots: { ...before, ...(await lotShots(house, "after")) },
       log,
-      focus: "The front wall moved 3 m into the garden: paths to the doors bend around the building in a ring, steps and bins moved along, trees further out stayed.",
+      focus: "The back wall moved 3 m into the garden (blend All): the path to the back door bends around the building in a ring and still meets the steps, steps and bins moved along, the courtyard's shift fades out and its far edge and lamps stayed.",
     });
   });
 });
+
+/** The whole lot from above and from its garden side; a crop to the building cage would cut off most of the lot. */
+async function lotShots(house: string, when: string): Promise<Record<string, string>> {
+  const shots: Record<string, string> = {};
+  for (const [view, distance] of [["top", 90], ["back", 60]] as const) {
+    await lookAt(house, view, distance);
+    shots[`${when}-${view}`] = await shot(`SPLIT-004-${when}-${view}`, { ui: false, maxPx: 1600 });
+  }
+  return shots;
+}
 
 /** An on-lot extension of a fixture building that lies flat on the ground (car park lot, ground helipad). */
 async function flatExtension() {

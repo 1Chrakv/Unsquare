@@ -9,6 +9,8 @@ using Unity.Entities;
 using Unsquare.Core.Cage;
 using Unsquare.Core.Naming;
 using Unsquare.Core.Persistence;
+using Unsquare.Integration.Entities;
+using Unsquare.Integration.Prefabs;
 using Unsquare.Integration.Saves;
 
 namespace Unsquare.Integration.Systems
@@ -166,8 +168,7 @@ namespace Unsquare.Integration.Systems
         private bool LoadState()
         {
             EnsureLegacyLoaded();
-            BoundsCache.Load(ModPaths.BoundsCacheFile, out var bounds);
-            _renderBuilder.BoundsCache = bounds;
+            _geometry.Load();
             return _legacyTrusted;
         }
 
@@ -185,7 +186,7 @@ namespace Unsquare.Integration.Systems
         {
             try
             {
-                new VariantHousekeeper(_store).Run(_legacy.Manifest, _renderBuilder.BoundsCache, DateTime.UtcNow,
+                new VariantHousekeeper(_geometry.Store).Run(_legacy.Manifest, _geometry.Bounds, DateTime.UtcNow,
                     _options.GeometryCacheBytes);
             }
             catch (Exception e)
@@ -271,7 +272,7 @@ namespace Unsquare.Integration.Systems
                 if (slash > 0 && _resolver.TryFind(key.Substring(0, slash), key.Substring(slash + 1), out var found) &&
                     found is BuildingExtensionPrefab extensionBase &&
                     TryGetOrCreateExtensionVariant(ownerBase, spec, ownerVariantName, extensionBase,
-                        VariantOrigin.Legacy, out _))
+                        VariantOrigin.Legacy, out _, out _))
                     restored++;
                 else
                     Mod.Log.Warn($"Restoring upgrade extension {key} of {entry.Key} failed.");
@@ -286,10 +287,11 @@ namespace Unsquare.Integration.Systems
             if (_savedCageQuery.IsEmptyIgnoreFilter)
                 return;
             var stopwatch = Stopwatch.StartNew();
-            int createdBefore = _renderBuilder.CreatedAssetCount;
+            int createdBefore = _geometry.CreatedCount;
             var variants = new Dictionary<(ObjectGeometryPrefab, DeformSpec), (Entity Entity, string Name)>();
             int queued = 0, unreadable = 0, failed = 0;
             using var buildings = _savedCageQuery.ToEntityArray(Allocator.Temp);
+            CountSavedShapes(buildings);
             foreach (var building in buildings)
             {
                 if (!SavedCages.TryReadBuilding(EntityManager, _prefabSystem, building, _savedScratch,
@@ -320,7 +322,7 @@ namespace Unsquare.Integration.Systems
             }
             stopwatch.Stop();
             Mod.Log.Info($"Saved cages: {queued} buildings on {variants.Count} variants " +
-                         $"({_renderBuilder.CreatedAssetCount - createdBefore} new assets, {stopwatch.ElapsedMilliseconds} ms), " +
+                         $"({_geometry.CreatedCount - createdBefore} new assets, {stopwatch.ElapsedMilliseconds} ms), " +
                          $"{failed} failed, {unreadable} not restored (plain, on a variant or unreadable).");
             if (queued > 0)
                 Enabled = true;

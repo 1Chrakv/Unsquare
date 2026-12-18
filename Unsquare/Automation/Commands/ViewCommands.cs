@@ -45,7 +45,7 @@ namespace Unsquare.Automation.Commands
             routes.Add("POST view/infoPanel", InfoPanel);
         }
 
-        private static bool TryController(out CameraController controller) =>
+        internal static bool TryController(out CameraController controller) =>
             CameraController.TryGet(out controller) && controller != null;
 
         private CommandRun GetCamera(BridgeArgs args)
@@ -97,9 +97,9 @@ namespace Unsquare.Automation.Commands
             });
         }
 
-        private static float Wrap(float degrees) => (degrees % 360f + 540f) % 360f - 180f;
+        internal static float Wrap(float degrees) => (degrees % 360f + 540f) % 360f - 180f;
 
-        private static JObject CameraJson(CameraController controller) => new()
+        internal static JObject CameraJson(CameraController controller) => new()
         {
             ["pivot"] = BridgeContext.Json(controller.pivot),
             ["yaw"] = BridgeContext.Round(controller.angle.x),

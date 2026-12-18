@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -9,7 +10,8 @@ namespace Unsquare.Integration.PlacemakerCompatibility
 {
     /// <summary>
     /// Reads Placemaker's bent row houses through the public members of its shape system, found by reflection (no
-    /// compile-time reference). The whole contract is checked at load; a changed member turns off only its feature.
+    /// compile-time reference), and keeps Unsquare's variants from triggering its catalog rescan. The whole contract
+    /// is checked at load; a changed member turns off only its feature.
     /// </summary>
     internal sealed class PlacemakerBridge
     {
@@ -18,6 +20,9 @@ namespace Unsquare.Integration.PlacemakerCompatibility
 
         private const string AssemblyName = "Placemaker";
         private const string SystemTypeName = "Placemaker.Game.Shapes.ShapeSystem";
+        private const string CatalogTypeName = "Placemaker.Game.Assets.AssetCatalogSystem";
+        // Private: the prefab entities its catalog has seen (read from 1.6.1; no public member offers this).
+        private const string ScannedFieldName = "_scanned";
         private static readonly string[] ShapeFieldNames =
             { "Min", "Max", "BackLeft", "BackRight", "FrontLeft", "FrontRight" };
 
@@ -29,9 +34,12 @@ namespace Unsquare.Integration.PlacemakerCompatibility
         private readonly FieldInfo[] _shapeFields;
         private readonly MethodInfo _tryGetPlanned;
         private readonly FieldInfo[] _plannedFields; // JoinedLeft, JoinedRight, LeftNeighbour, RightNeighbour
+        private object _catalog;
+        private FieldInfo _scanned;
         private bool _detectBroken;
         private bool _convertBroken;
         private bool _rowsBroken;
+        private bool _catalogBroken;
 
         private PlacemakerBridge(object system, string version, Func<Entity, bool> isVariant, MethodInfo baseOf,
             MethodInfo isRequested, MethodInfo tryGetCage, FieldInfo[] shapeFields, MethodInfo tryGetPlanned,
@@ -58,6 +66,9 @@ namespace Unsquare.Integration.PlacemakerCompatibility
 
         /// <summary>Reads which neighbours Placemaker joined a house to.</summary>
         public bool CanReadRows => _tryGetPlanned != null && !_rowsBroken;
+
+        /// <summary>Marks prefabs as seen by Placemaker's asset catalog, so they trigger no rescan.</summary>
+        public bool CanMarkScanned => _scanned != null && !_catalogBroken;
 
         /// <summary>
         /// False if Placemaker is not loaded or has no shape system; otherwise a bridge with the features its
@@ -111,9 +122,11 @@ namespace Unsquare.Integration.PlacemakerCompatibility
                     new[] { "JoinedLeft", "JoinedRight", "LeftNeighbour", "RightNeighbour" },
                     typeof(bool), typeof(bool), typeof(Entity), typeof(Entity));
 
+                var catalog = FindCatalog(world, found, out var scanned, out string catalogStatus);
+
                 string status = $"Placemaker {version} (tested with {TestedWith}): detect {detect.Describe()}, " +
-                                $"convert {convert.Describe()}, rows {rows.Describe()}.";
-                if (detect.IsComplete && convert.IsComplete && rows.IsComplete)
+                                $"convert {convert.Describe()}, rows {rows.Describe()}, catalog {catalogStatus}.";
+                if (detect.IsComplete && convert.IsComplete && rows.IsComplete && scanned != null)
                     Mod.Log.Info(status);
                 else
                     Mod.Log.Warn(status + " The missing features are off; please report this with Unsquare.Mod.log.");
@@ -127,6 +140,8 @@ namespace Unsquare.Integration.PlacemakerCompatibility
                         rows.IsComplete ? tryGetPlanned : null, plannedFields)
                     : new PlacemakerBridge(system, version, ask, null, null, null, null,
                         rows.IsComplete ? tryGetPlanned : null, plannedFields);
+                bridge._catalog = catalog;
+                bridge._scanned = scanned;
                 return true;
             }
             catch (Exception e)
@@ -134,6 +149,31 @@ namespace Unsquare.Integration.PlacemakerCompatibility
                 Mod.Log.Error(e, "Looking up Placemaker's shape system failed.");
                 return false;
             }
+        }
+
+        // The catalog system and its set of scanned prefabs; null (with the reason in status) if either is missing.
+        private static object FindCatalog(World world, Assembly assembly, out FieldInfo scanned, out string status)
+        {
+            scanned = null;
+            var type = assembly.GetType(CatalogTypeName, false);
+            if (type == null)
+            {
+                status = "missing AssetCatalogSystem";
+                return null;
+            }
+            var contract = new ReflectionContract(type);
+            var field = contract.PrivateField(ScannedFieldName, typeof(HashSet<Entity>));
+            status = contract.Describe();
+            if (field == null)
+                return null;
+            var system = world.GetExistingSystemManaged(type);
+            if (system == null)
+            {
+                status = "not running";
+                return null;
+            }
+            scanned = field;
+            return system;
         }
 
         private static FieldInfo[] Fields(ReflectionContract owner, Type type, string[] names, params Type[] types)
@@ -271,6 +311,26 @@ namespace Unsquare.Integration.PlacemakerCompatibility
             {
                 TurnOff(ref _rowsBroken, "reading its row plan", e);
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Tells Placemaker's asset catalog it has already seen a prefab Unsquare just added. Otherwise each new variant
+        /// makes it rebuild the whole catalog (about 2 s on the main thread); its next full scan still includes it.
+        /// </summary>
+        public void MarkScanned(Entity prefab)
+        {
+            if (!CanMarkScanned)
+                return;
+            try
+            {
+                // Null until the first scan, which takes every prefab anyway; each scan replaces the set.
+                if (_scanned.GetValue(_catalog) is HashSet<Entity> scanned)
+                    scanned.Add(prefab);
+            }
+            catch (Exception e)
+            {
+                TurnOff(ref _catalogBroken, "taking a prefab into its catalog", e);
             }
         }
 

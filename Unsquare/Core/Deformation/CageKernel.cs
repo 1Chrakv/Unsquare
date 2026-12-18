@@ -39,6 +39,12 @@ namespace Unsquare.Core.Deformation
             _shift = shift;
         }
 
+        /// <summary>The cage box's lower corner in this kernel's frame.</summary>
+        public float3 BoxMin => _min - _shift;
+
+        /// <summary>The cage box's upper corner in this kernel's frame.</summary>
+        public float3 BoxMax => _min - _shift + 1f / _invSize;
+
         /// <summary>The same cage seen from a frame placed at <paramref name="offset"/> (adds to earlier shifts).</summary>
         public CageKernel Shifted(float3 offset) => new(this, _shift + offset);
 

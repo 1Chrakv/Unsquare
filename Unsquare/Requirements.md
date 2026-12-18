@@ -136,6 +136,34 @@ features add requirements and tests in the same change.
 |---|---|---|---|
 | LOD-001 | Far out the building stays deformed: every LOD mesh is deformed | 4 | suite |
 
+## BONES – Bone variants (`specs/bones.spec.ts`)
+
+Shapes bones can follow (stretches, whole-building leans, plan shapes with upright walls) draw the base mesh bent by
+bones instead of baked geometry; `BoneVariants.md` explains the tiers. Except BONES-018/019, the specs pin Bones
+only when shared off, so they test the planner rather than the city's rig sharing.
+
+| ID | Requirement | Rows | Check |
+|---|---|---|---|
+| BONES-001 | A lean is drawn with bones: every mesh and LOD on one piece, bone buffers on the building | – | suite |
+| BONES-002 | A plan trapezoid picks the cheapest grid within the tolerance: 1.5 m on a row house 3×3, 6 m 6×6 | – | suite |
+| BONES-003 | A building bent with bones is clicked like its baked twin (`specs/input/bones.spec.ts`) | – | suite, input |
+| BONES-004 | Changing a bone shape into another one of the same grid gives the building the new pose | – | suite |
+| BONES-005 | A shape bones can't follow (columns of different heights) is baked, also coming from bones | – | suite |
+| BONES-006 | With Bend with bones off, new shapes are baked | – | suite |
+| BONES-007 | Force + Baked (tool window) bakes the building and is undoable; refused while its meshes are undeformed | – | suite |
+| BONES-008 | A car park's storey bends with bones together with the building, with its own bone buffers | – | suite |
+| BONES-012 | Two shapes on the same rig draw the same render prefab, each building with its own pose | – | suite |
+| BONES-013 | A bone shape comes back when the building returns into the camera's range (the game frees and refills its bones) | – | suite |
+| BONES-014 | A bone variant gets the bent height and terraform area, the same as its baked twin | – | suite |
+| BONES-015 | Force + Bones bends a shape beyond the bone accuracy (one column taller, baked in Auto) on bones; undoable back to Auto | – | suite |
+| BONES-016 | In Auto the tool window's Model section shows the method the planner chose; forcing that method keeps the look | – | suite |
+| BONES-017 | Force + Bones never bakes: a building with an animated mesh is refused (BonesRefused hint) and keeps its shape; Auto bakes it again | – | suite |
+| BONES-018 | With Bones only when shared on (default), Auto bakes a shape alone on its rig, also while it is dragged; a second shape of another building on the same rig takes bones, the first stays baked until the game restarts (variant prefabs live for the session) | – | suite |
+| BONES-009 | Save and load keep bone shapes, forced bake and forced bones (`specs/slow/bones.spec.ts`) | – | suite-slow |
+| BONES-010 | A growable on bones keeps its shape on bones when it levels up | – | suite-slow |
+| BONES-011 | Forty plan shapes on a few house types draw less mesh data on bones than baked (one copy per rig); loaded mesh memory, disk, bake and frame time are logged | – | suite-slow |
+| BONES-019 | With Bones only when shared on, a shape baked while alone draws with bones after a save, restart and load once a second shape shares its rig (`specs/slow/bones.spec.ts`) | – | suite-slow |
+
 ## PROPS – Props and ground items (`specs/props.spec.ts`)
 
 | ID | Requirement | Rows | Check |
@@ -360,6 +388,7 @@ features add requirements and tests in the same change.
 | UI-009 | Switching the align section to height turns the side buttons into level buttons (log `Levelling …`) and dims the align mode toggle; switching back aligns again | 181 | suite+review:toolwindow |
 | UI-010 | The window's undo and redo buttons work and are disabled when there is nothing to undo or redo | 182 | suite+review:toolwindow |
 | UI-011 | The button position option moves the Unsquare button at once (top left, top right, bottom toolbar); it is never shown twice, highlights while the mode is on and toggles it everywhere | 183 | suite+review:toolwindow |
+| UI-013 | In Auto the Bones/Baked toggle shows the method Auto chose, dimmed, with a short reason in its tooltip (e.g. no other building shares the bent model), and ignores clicks; after Force it is enabled and switches the method | – | suite+review:toolwindow |
 
 ## FLEXIT – FlexIt import (`specs/flexit.spec.ts`)
 
@@ -385,8 +414,9 @@ features add requirements and tests in the same change.
 | PLACEMAKER-008 | Convert whole row swaps all N houses in one frame with their shapes; neighbours stay joined; log `Row conversion of building …: N of N converted`; Placemaker's next plan moves none of them | 173 | suite, input, needs-mod:Placemaker |
 | PLACEMAKER-009 | Converting a single house of a row lets Placemaker straighten its neighbours (known behaviour) | 174 | suite, input, needs-mod:Placemaker |
 | PLACEMAKER-010 | Resetting one converted house of a row turns only that one plain | 175 | suite, input, needs-mod:Placemaker |
-| PLACEMAKER-011 | Each load logs `Placemaker <version> (tested with <TestedWith>): detect ok, convert ok, rows ok.` once | 176 | suite, needs-mod:Placemaker |
+| PLACEMAKER-011 | Each load logs `Placemaker <version> (tested with <TestedWith>): detect ok, convert ok, rows ok, catalog ok.` once | 176 | suite, needs-mod:Placemaker |
 | PLACEMAKER-012 | Converted houses keep their shapes over save and reload; undecided ones are bent by Placemaker again; no house changes shape after the load | 196 | suite-slow, needs-mod:Placemaker |
+| PLACEMAKER-013 | Reshaping with Placemaker active doesn't freeze the game: new variants make Placemaker log `… that are no assets …; no rescan.`, never `rescanning` | – | suite, needs-mod:Placemaker |
 
 ## COPY – Copies of deformed buildings (`specs/copy.spec.ts`)
 

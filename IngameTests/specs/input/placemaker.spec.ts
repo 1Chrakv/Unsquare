@@ -1,8 +1,9 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { bridge, type BuildingJson } from "../../src/bridge.js";
 import { hasMod, requireMod, skip, type TestContext } from "../../src/fixture.js";
-import { click, hover, press, releaseInput, useInput } from "../../src/input.js";
+import { click, hover, press, releaseInput, toWorld, useInput } from "../../src/input.js";
 import { LogWatch } from "../../src/log.js";
+import { placemakerLog } from "../../src/paths.js";
 import { pack } from "../../src/review.js";
 import { openSave, saveAndReload, useOtherSave } from "../../src/setup.js";
 import { clickText, dialog, toolWindow, waitForUi } from "../../src/ui.js";
@@ -42,6 +43,9 @@ function rowHouse(context: TestContext, houses: BuildingJson[], size?: number): 
 /** A point on the house's roof area, for hovering and clicking (it has no cage before the conversion). */
 const roof = (house: BuildingJson) => ({ world: [house.position[0], house.position[1] + 6, house.position[2]] as [number, number, number] });
 
+/** Ground on the street side of the lot, off every building (`groundBefore` needs a cage, which the house lacks). */
+const street = (house: BuildingJson) => ({ world: toWorld(house, [0, 0, house.lotSize![1] * 4 + 12]) });
+
 /** Asks about the house as a click would; the dialog must open and nothing gets selected. */
 async function ask(house: BuildingJson) {
   const session = (await bridge.select(house.id)).session!;
@@ -68,13 +72,40 @@ describe("PLACEMAKER – Placemaker compatibility", () => {
     await requireMod(context, "Placemaker");
     const log = LogWatch.fromNow();
     await openSave(context, "Placemaker", { fresh: true });
-    await log.waitFor(/Placemaker \S+ \(tested with \S+\): detect ok, convert ok, rows ok\./, 30_000);
+    await log.waitFor(/Placemaker \S+ \(tested with \S+\): detect ok, convert ok, rows ok, catalog ok\./, 30_000);
     expect(log.matching(/Placemaker \S+ \(tested with/)).toHaveLength(1);
   });
 
+  it("PLACEMAKER-013 new variants don't make Placemaker rescan its asset catalog", async (context) => {
+    await placemakerCity(context);
+    const plain = (await bridge.find({ variant: false, placemaker: false, limit: 200 })).find((b) => b.deformable && !b.variant && !b.placemaker);
+    if (!plain) skip(context, "the Placemaker save has no plain deformable building");
+    const placemaker = LogWatch.fromNow(placemakerLog);
+    await bridge.select(plain.ref);
+    try {
+      // Shapes no earlier run made in this session, so each release adds new variant prefabs.
+      const metres = () => (3 + Math.floor(Math.random() * 15)) / 10;
+      for (const index of [6, 7, 6]) {
+        await bridge.handle("Corner", index);
+        await bridge.drag({ translate: [metres(), 0, 0], frames: 3 });
+        await bridge.settled();
+      }
+      expect((await bridge.building(plain.ref)).variant, "the edits swapped in a variant").toBe(true);
+      await bridge.frames(300); // Placemaker compares its prefab count every 120 frames
+      expect(placemaker.matching(/rescanning/), placemaker.text()).toHaveLength(0);
+      expect(placemaker.matching(/that are no assets .*; no rescan\./).length, placemaker.text()).toBeGreaterThan(0);
+    } finally {
+      await bridge.reset();
+      await bridge.settled();
+      for (let i = 0; i < 4 && (await bridge.session()).target; i++) await bridge.stepBack();
+      await bridge.clearHistory();
+    }
+  });
+
   it("PLACEMAKER-001 hovering previews the cage, clicking opens the dialog without cage or tool window", async (context) => {
-    const house = rowHouse(context, await placemakerCity(context));
-    await lookAt(house.id, "front", 50);
+    const houses = await placemakerCity(context);
+    const house = rowHouse(context, houses);
+    await lookAt(house.id, "front", 120); // far enough for the street before the lot
     await hover(roof(house));
     await bridge.frames(5);
     expect((await bridge.session()).preview, "the hover preview shows this house").toBe(house.id);
@@ -85,13 +116,17 @@ describe("PLACEMAKER – Placemaker compatibility", () => {
     expect(session.decisionOpen).toBe(true);
     expect(session.target, "no cage is selected").toBeNull();
     expect(await toolWindow(), "no tool window").toBeNull();
-    // Off the house, so a hover preview under the pointer is not mistaken for a selected cage.
-    await hover({ world: [house.position[0] + 10, house.position[1], house.position[2] + 10] });
+    // Off every house, so a hover preview under the pointer is not mistaken for a selected cage.
+    await hover(street(house));
     await bridge.frames(5);
+    expect((await bridge.session()).preview, "the pointer rests on no building").toBeNull();
     const asked = await shot("placemaker-001-dialog");
-    // Other clicks (the house again, the ground) neither select nor close it.
+    // Other clicks (the house again, its neighbour, the ground) neither select nor close it.
+    const distance = (other: BuildingJson) => Math.hypot(other.position[0] - house.position[0], other.position[2] - house.position[2]);
+    const neighbour = houses.filter((h) => h.id !== house.id).sort((a, b) => distance(a) - distance(b))[0];
     await click(roof(house));
-    await click({ world: [house.position[0] + 10, house.position[1], house.position[2] + 10] });
+    await click(roof(neighbour));
+    await click(street(house));
     expect(await decisionOpen()).toBe(true);
     expect((await bridge.session()).target).toBeNull();
     await clickText("Cancel");

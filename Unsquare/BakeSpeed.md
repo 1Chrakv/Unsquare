@@ -153,9 +153,16 @@ the cause is in `Placemaker.log` (same run, from log timing only, not yet confir
   every tenth edit lands on one.
 - Find It re-indexes after every bake too, but takes 1–2 ms.
 
-Unsquare must register its variants as prefabs, so it can't avoid triggering the rescan. The fix belongs in
-Placemaker: skip variant prefabs (names containing `__uq`), update its catalog incrementally, or scan off the main
-thread. To confirm, deform 20–30 times with Placemaker disabled.
+Placemaker's author won't change this for Unsquare, so Unsquare works around it (11 Dec 2026, Placemaker 1.6.1):
+
+- `AssetCatalogSystem` counts prefab entities every 120 frames. When the count grows, it skips the rescan only if
+  every entity missing from its private `_scanned` set is its own prefab or has no building, net, area or zone data.
+- After each `AddPrefab`, `VariantSystem` calls `IForeignPrefabs.VariantAdded`, and `PlacemakerBridge.MarkScanned`
+  adds the variant's entity to `_scanned`. Placemaker then logs "+N prefab(s) that are no assets (); no rescan."
+- Its next full scan (another mod's prefab) still takes our variants in, as before. Before its first scan the set
+  is null and nothing is marked. A variant prefab removed later would trigger a rescan again; Unsquare removes none.
+- `_scanned` is private: the feature is `catalog` in the bridge's load line and turns off alone if it changes
+  (PLACEMAKER-011, PLACEMAKER-013).
 
 ## Replacing the bake with bones: downsides
 

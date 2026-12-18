@@ -37,6 +37,7 @@ namespace Unsquare.Automation
             new ProbeCommands(_context).Register(_routes);
             new CityCommands(_context).Register(_routes);
             new ViewCommands(_context).Register(_routes);
+            new PerfCommands(_context).Register(_routes);
             try
             {
                 _server = new BridgeServer(config.Port, config.Token);

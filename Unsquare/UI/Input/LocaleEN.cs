@@ -54,7 +54,7 @@ namespace Unsquare.UI.Input
                 { "Unsquare.ToolWindow.OffGround",
                     "The building is not on its ground: use Fit to ground in Building mode" },
                 { "Unsquare.ToolWindow.TerrainOfLot", "The terrain belongs to the lot: switch to Lot or Both" },
-                // Keys end in the EditProblem names (plus BakeFailed), shown under the tool window.
+                // Keys end in the EditProblem names (plus BakeFailed, BonesRefused), shown under the tool window.
                 { "Unsquare.Problem.CageFolds", "Refused: the cage would fold the building inside out" },
                 { "Unsquare.Problem.BlendFolds",
                     "Blend refused: the ground would fold over. Bring lot and building closer together" },
@@ -62,6 +62,7 @@ namespace Unsquare.UI.Input
                 { "Unsquare.Problem.TerrainUnavailable", "Could not read the terrain: try again" },
                 { "Unsquare.Problem.AlreadyLinked", "Building and lot already move together" },
                 { "Unsquare.Problem.LotUndeformed", "Deform the lot first: its terrain has nothing to follow" },
+                { "Unsquare.Problem.BuildingUndeformed", "Deform the building first: its model has nothing to bake" },
                 { "Unsquare.Problem.TerrainOfLot", "The terrain belongs to the lot: switch to Lot or Both" },
                 { "Unsquare.Problem.GroundFitOfLot", "The fit mode belongs to the lot: switch to Lot or Both" },
                 { "Unsquare.Problem.NoHandle", "Select a corner, edge or face first" },
@@ -69,6 +70,7 @@ namespace Unsquare.UI.Input
                 { "Unsquare.Problem.NothingToRedo", "Nothing to redo" },
                 { "Unsquare.Problem.NotDeformable", "This building cannot be deformed" },
                 { "Unsquare.Problem.BakeFailed", "Deforming failed: see Unsquare.Mod.log" },
+                { "Unsquare.Problem.BonesRefused", "Bones can't bend this shape: choose Auto or Baked" },
                 { "Unsquare.ConvertDialog.Title", "Building shaped by Placemaker" },
                 { "Unsquare.ConvertDialog.Message",
                     "Placemaker has bent this building to fit its row. Convert it to an Unsquare cage of the same " +
@@ -108,6 +110,7 @@ namespace Unsquare.UI.Input
                     "The building could not be converted. See Unsquare.Mod.log." },
                 { "Unsquare.ToolWindow.SeatBuilding", "Set the building onto its lot's ground (Alt+G)" },
                 { "Unsquare.ToolWindow.Section.Pick", "Pick" },
+                { "Unsquare.ToolWindow.Section.Model", "Model" },
                 { "Unsquare.ToolWindow.Section.Terrain", "Terrain" },
                 { "Unsquare.ToolWindow.Section.Align", "Align to neighbour" },
                 { "Unsquare.ToolWindow.Section.Reset", "Reset" },
@@ -123,6 +126,26 @@ namespace Unsquare.UI.Input
                 { "Unsquare.ToolWindow.Undo", "Undo the last cage edit (Ctrl+Z)" },
                 { "Unsquare.ToolWindow.Redo", "Redo the cage edit (Ctrl+Y)" },
                 { "Unsquare.ToolWindow.TerrainLift", "Terrain follows the building (Alt+T)" },
+                { "Unsquare.ToolWindow.ModelChoiceAutoShared",
+                    "Auto: bend the model with bones where they follow the shape and other buildings share the bent " +
+                    "model, which saves memory; else bake new geometry" },
+                { "Unsquare.ToolWindow.ModelChoiceAutoAlways",
+                    "Auto: bend the model with bones where they follow the shape, else bake new geometry" },
+                { "Unsquare.ToolWindow.ModelChoiceAutoOff", "Auto: bake new geometry (bones are off in the options)" },
+                { "Unsquare.ToolWindow.ModelChoiceForce", "Force: always draw the model the way chosen next to this" },
+                { "Unsquare.ToolWindow.ModelBones",
+                    "Bones: always bend the model with bones, even when no other building shares it (more memory); " +
+                    "never bake (refused where bones can't follow)" },
+                { "Unsquare.ToolWindow.ModelBake", "Baked: always bake new geometry for this building" },
+                { "Unsquare.ToolWindow.Choice.NotShared", "no other building shares the bent model" },
+                { "Unsquare.ToolWindow.Choice.Shared", "other buildings share the bent model" },
+                { "Unsquare.ToolWindow.Choice.Follows", "bones follow this shape" },
+                { "Unsquare.ToolWindow.Choice.TooBent", "bones can't follow this shape" },
+                { "Unsquare.ToolWindow.Choice.BonesOff", "bones are off in the options" },
+                { "Unsquare.ToolWindow.ModelLockedInAuto", "Choose Force to pick it yourself" },
+                { "Unsquare.ToolWindow.Rendering.Plain", "Model: original" },
+                { "Unsquare.ToolWindow.Rendering.Baked", "Model: baked geometry" },
+                { "Unsquare.ToolWindow.Rendering.Bones", "Model: bent with bones" },
                 { "Unsquare.ToolWindow.TerrainFlat", "Keep a flat pad under the building (Alt+T)" },
                 { "Unsquare.ToolWindow.FitToGround", "Fit the bottom corners to the original ground (Alt+G)" },
                 { "Unsquare.ToolWindow.GroundFitModeBackOnly",
@@ -272,6 +295,17 @@ namespace Unsquare.UI.Input
             Option(entries, nameof(UnsquareSettings.GeometryCacheGigabytes), "Geometry cache size (GB)",
                 "At startup, deletes the least recently used deformed geometry beyond this size; it is rebuilt when " +
                 "needed. Geometry that saves from before version 1.2 still need is kept and doesn't count.");
+            Option(entries, nameof(UnsquareSettings.BendWithBones), "Bend with bones",
+                "Shapes that bones can follow (stretches, whole-building leans and changes to the ground plan) are " +
+                "drawn by bending a copy of the original model with bones; its pieces follow the shape at every " +
+                "distance. Other shapes, and buildings set to always bake, get new geometry." + NewDeformations);
+            Option(entries, nameof(UnsquareSettings.BoneTolerance), "Bone accuracy (m)",
+                "How far bones may stray from the exact shape before a building gets new geometry instead. Higher: " +
+                "more buildings on bones, slightly less exact shapes." + NewDeformations);
+            Option(entries, nameof(UnsquareSettings.BonesOnlyWhenShared), "Bones only when shared",
+                "Use bones only for models that several shapes in this city bend, where one bent copy replaces " +
+                "many baked ones and saves memory. A one-off shape gets new geometry, which is smaller than a bent " +
+                "copy. Off: bones for every shape they can follow." + NewDeformations);
             Option(entries, nameof(UnsquareSettings.HideLegacySavesPrompt), "Hide the old-saves reminders",
                 "Don't show the popups asking to convert old saves (from before version 1.2): when one is loaded, " +
                 "and when a converted save is loaded while old saves still slow down every start. A save whose " +

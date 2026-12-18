@@ -5,9 +5,11 @@ using Game.Buildings;
 using Game.Common;
 using Game.Net;
 using Game.Prefabs;
+using Game.Rendering;
 using Game.Simulation;
 using Game.UI;
 using Newtonsoft.Json.Linq;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unsquare.Api;
@@ -17,6 +19,7 @@ using Unsquare.UI.Overlay;
 using AreaNode = Game.Areas.Node;
 using AreaSubArea = Game.Areas.SubArea;
 using NetSubNet = Game.Net.SubNet;
+using Secondary = Game.Objects.Secondary;
 using SubObject = Game.Objects.SubObject;
 using Transform = Game.Objects.Transform;
 
@@ -69,17 +72,86 @@ namespace Unsquare.Automation.Commands
                     json["lods"] = lods;
                     list.Add(json);
                 }
-            return new JObject { ["prefab"] = _context.PrefabName(building), ["meshes"] = list };
+            var prefabEntity = Entities.GetComponentData<PrefabRef>(building).m_Prefab;
+            var result = new JObject
+            {
+                ["prefab"] = _context.PrefabName(building),
+                ["meshes"] = list,
+                ["boneBuffer"] = Entities.TryGetBuffer<Bone>(building, true, out var bones) ? bones.Length : -1,
+                ["skeletons"] = Entities.TryGetBuffer<Skeleton>(building, true, out var skeletons) ? skeletons.Length : -1,
+                ["pose"] = PoseJson(building, prefabEntity),
+            };
+            if (Entities.TryGetComponent(prefabEntity, out ObjectGeometryData geometry))
+                result["geometry"] = new JObject
+                {
+                    ["min"] = BridgeContext.Json(geometry.m_Bounds.min),
+                    ["max"] = BridgeContext.Json(geometry.m_Bounds.max),
+                    ["size"] = BridgeContext.Json(geometry.m_Size),
+                };
+            if (Entities.TryGetComponent(prefabEntity, out BuildingTerraformData terraform))
+                result["terraformFlat"] = new JObject
+                {
+                    ["x0"] = BridgeContext.Json(terraform.m_FlatX0), ["z0"] = BridgeContext.Json(terraform.m_FlatZ0),
+                    ["x1"] = BridgeContext.Json(terraform.m_FlatX1), ["z1"] = BridgeContext.Json(terraform.m_FlatZ1),
+                };
+            return result;
         });
 
-        private static JObject MeshJson(RenderPrefab render) => new()
+        // Whether the building's bones hold the pose registered for its prefab (BonePoseSystem); null without one.
+        private JToken PoseJson(Entity building, Entity prefab)
         {
-            ["name"] = render.name,
-            ["asset"] = render.geometryAsset != null ? render.geometryAsset.name : null,
-            ["min"] = BridgeContext.Json(render.bounds.min),
-            ["max"] = BridgeContext.Json(render.bounds.max),
-            ["vertices"] = render.vertexCount,
-        };
+            var poses = _context.World.GetOrCreateSystemManaged<Integration.Systems.BonePoseSystem>();
+            if (!poses.TryGetPose(prefab, out var pose))
+                return JValue.CreateNull();
+            float worst = float.MaxValue;
+            if (Entities.TryGetBuffer<Bone>(building, true, out var bones) && bones.Length == pose.BoneCount)
+            {
+                worst = 0f;
+                foreach (var mesh in pose.Meshes)
+                    worst = math.max(worst, SkinError(mesh, bones));
+            }
+            return new JObject { ["registered"] = pose.BoneCount, ["matches"] = worst < 1e-3f, ["worst"] = worst };
+        }
+
+        // Chains the building's bones through the game's hierarchy, as its skinning does, and compares each bone's
+        // map with the one the layout intends for its bind index: catches bones written in the wrong order.
+        private float SkinError(Integration.Entities.BuildingPose.MeshPose mesh, DynamicBuffer<Bone> bones)
+        {
+            if (!Entities.TryGetBuffer<ProceduralBone>(mesh.Mesh, true, out var meshBones) ||
+                mesh.BoneOffset + meshBones.Length > bones.Length)
+                return float.MaxValue;
+            var intended = Core.Bones.BoneLayout.SkinMatrices(mesh.Layout);
+            float worst = 0f;
+            var chain = new float4x4[meshBones.Length];
+            for (int i = 0; i < meshBones.Length; i++)
+            {
+                var bone = bones[mesh.BoneOffset + i];
+                chain[i] = float4x4.TRS(bone.m_Position, bone.m_Rotation, bone.m_Scale);
+                if (meshBones[i].m_ParentIndex >= 0)
+                    chain[i] = math.mul(chain[meshBones[i].m_ParentIndex], chain[i]);
+                var want = intended[meshBones[i].m_BindIndex];
+                for (int c = 0; c < 4; c++)
+                    worst = math.max(worst, math.cmax(math.abs(chain[i][c] - want[c])));
+            }
+            return worst;
+        }
+
+        // Bone variants carry two bones per piece (RigMeshBuilder, BonedPrefab): 2 = affine, 18 = 3x3, 72 = 6x6.
+        private static JObject MeshJson(RenderPrefab render)
+        {
+            var animation = render.GetComponent<ProceduralAnimationProperties>();
+            int bones = animation != null && animation.m_Bones != null ? animation.m_Bones.Length : 0;
+            return new JObject
+            {
+                ["name"] = render.name,
+                ["asset"] = render.geometryAsset != null ? render.geometryAsset.name : null,
+                ["min"] = BridgeContext.Json(render.bounds.min),
+                ["max"] = BridgeContext.Json(render.bounds.max),
+                ["vertices"] = render.vertexCount,
+                ["bones"] = bones,
+                ["pieces"] = bones / 2,
+            };
+        }
 
         /// <summary>Sizes the cage overlay draws with now (from the options).</summary>
         private CommandRun Overlay(BridgeArgs args)
@@ -145,6 +217,8 @@ namespace Unsquare.Automation.Commands
                     {
                         ["id"] = BridgeContext.Id(sub.m_SubObject),
                         ["prefab"] = _context.PrefabName(sub.m_SubObject),
+                        // Made by the game, not the prefab: e.g. road utility hook-ups at the building's origin.
+                        ["secondary"] = Entities.HasComponent<Secondary>(sub.m_SubObject),
                         ["world"] = BridgeContext.Json(own.m_Position),
                         ["local"] = BridgeContext.Json(BuildingSpace.PointToBuilding(transform, own.m_Position)),
                         ["forward"] = BridgeContext.Json(BuildingSpace.DirectionToBuilding(transform,

@@ -61,6 +61,17 @@ export async function move(kind: HandleKind, index: number, delta: [number, numb
   return bridge.settled();
 }
 
+/**
+ * Lets the game rebuild the target's props once (a small deformation, then Reset). A save keeps the random props
+ * picked when it was made; since the game update of 6 Dec 2026 a rebuild picks others, so compare rebuilt props only.
+ */
+export async function rebuildProps() {
+  await move("Corner", 0, [0.5, 0, 0]);
+  await bridge.reset();
+  await bridge.settled();
+  await bridge.clearHistory();
+}
+
 /** Timeout for tests that save and load the city. */
 export const ReloadTimeout = 600_000;
 

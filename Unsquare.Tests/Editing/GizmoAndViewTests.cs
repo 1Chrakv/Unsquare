@@ -72,7 +72,7 @@ namespace Unsquare.Tests.Editing
         [Test]
         public void ViewScale_Fov90_ConvertsPixelsAndFractions()
         {
-            var scale = new ViewScale(90f, 1000f);
+            var scale = ViewScale.FromProjection(1f, 1000f);
             Assert.That(scale.ViewHeightPerMeter, Is.EqualTo(2f).Within(1e-5f));
             Assert.That(scale.AngularSizeOfPixels(10f), Is.EqualTo(0.02f).Within(1e-6f));
             Assert.That(scale.AngularSizeOfViewFraction(0.1f), Is.EqualTo(0.2f).Within(1e-6f));
@@ -81,8 +81,17 @@ namespace Unsquare.Tests.Editing
         [Test]
         public void ViewScale_InvalidInput_Throws()
         {
-            Assert.Throws<ArgumentException>(() => new ViewScale(0f, 1000f));
-            Assert.Throws<ArgumentException>(() => new ViewScale(60f, 0f));
+            Assert.Throws<ArgumentException>(() => ViewScale.FromProjection(0f, 1000f));
+            Assert.Throws<ArgumentException>(() => ViewScale.FromProjection(1f, 0f));
+        }
+
+        [Test]
+        public void ViewScale_FromProjection_MatchesFieldOfView()
+        {
+            float yScale = 1f / (float)Math.Tan(37.3 * Math.PI / 360.0);
+            var fromProjection = ViewScale.FromProjection(yScale, 1080f);
+            Assert.That(fromProjection.ViewHeightPerMeter, Is.EqualTo(2f * math.tan(math.radians(37.3f) / 2f)).Within(1e-5f));
+            Assert.That(fromProjection.ScreenHeightPixels, Is.EqualTo(1080f));
         }
 
         [Test]

@@ -18,6 +18,7 @@ export const modData = path.join(userData, "ModsData", "Unsquare");
 export const automationDir = path.join(modData, "automation");
 export const tokenFile = path.join(automationDir, "token");
 export const modLog = path.join(userData, "Logs", "Unsquare.Mod.log");
+export const placemakerLog = path.join(userData, "Logs", "Placemaker.log");
 export const playerLog = path.join(userData, "Player.log");
 export const deployedMod = path.join(userData, "Mods", "Unsquare");
 /** The player's saves, one folder per platform account. */
