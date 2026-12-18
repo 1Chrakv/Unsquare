@@ -6,6 +6,7 @@ import { FloatingButton, Tooltip } from "cs2/ui";
 import { ComponentType } from "react";
 import icon from "images/unsquare-mode.svg";
 import { Guard } from "mods/guard";
+import styles from "./unsquare-toggle.module.scss";
 import { focusDisabled, ToolButton } from "mods/vanilla";
 
 // Group and names must match UnsquareUISystem on the C# side.
@@ -66,7 +67,12 @@ const UnsquareModMenuToggle = () => {
     };
     return (
         <Tooltip tooltip={translate(tooltipKey, tooltipFallback)} direction="left">
-            <FloatingButton src={icon} selected={active} onSelect={select} />
+            <FloatingButton
+                src={icon}
+                selected={active}
+                className={active ? styles.modMenuOn : undefined}
+                onSelect={select}
+            />
         </Tooltip>
     );
 };

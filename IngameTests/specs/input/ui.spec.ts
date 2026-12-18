@@ -331,7 +331,8 @@ describe("UI – the tool window and the mode button", () => {
       shots,
       focus:
         "First shot: no Unsquare button anywhere, the game's Paradox Mods button bottom right. Second: the mod panel " +
-        "open with the Unsquare button in it, highlighted. Third: the panel closed after pressing it.",
+        "open with the Unsquare button in it, white with a dark icon (mode on), clearly unlike the blue buttons of " +
+        "other mods. Third: the panel closed after pressing it.",
     });
   });
 
