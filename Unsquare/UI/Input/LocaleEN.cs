@@ -38,6 +38,7 @@ namespace Unsquare.UI.Input
                 { _settings.GetOptionGroupLocaleID(UnsquareSettings.OldSavesGroup), "Saves from before version 1.2" },
                 { _settings.GetBindingMapLocaleID(), "Unsquare" },
                 { "Unsquare.ModeButton.Tooltip", "Unsquare: deform buildings (Alt+U)" },
+                { "Unsquare.ModeLabel", "Unsquare mode" },
                 { "Unsquare.ToolWindow.Section.Deform", "Deform" },
                 { "Unsquare.ToolWindow.EditModeBuilding",
                     "Building: edits move the building and what hangs on it; the lot stays (Alt+D)" },
@@ -182,6 +183,7 @@ namespace Unsquare.UI.Input
                 { _settings.GetEnumValueLocaleID(ButtonPosition.Bottom), "Bottom toolbar" },
                 { _settings.GetEnumValueLocaleID(ButtonPosition.TopLeft), "Top left" },
                 { _settings.GetEnumValueLocaleID(ButtonPosition.TopRight), "Top right" },
+                { _settings.GetEnumValueLocaleID(ButtonPosition.ModMenu), "Mod menu (bottom right)" },
                 { _settings.GetOptionWarningLocaleID(nameof(UnsquareSettings.ResetSettings)),
                     "Reset all settings to their defaults? Key bindings are kept." },
                 { _settings.GetOptionWarningLocaleID(nameof(UnsquareSettings.RetireLegacyManifest)),
@@ -212,7 +214,8 @@ namespace Unsquare.UI.Input
 
             Option(entries, nameof(UnsquareSettings.ButtonPosition), "Unsquare button position",
                 "Where the button that turns Unsquare mode on sits: in the bottom toolbar next to the photo mode " +
-                "button, or among the mod buttons at the top left or top right.");
+                "button, among the mod buttons at the top left or top right, or in the game's mod menu (the " +
+                "Paradox Mods button at the bottom right).");
             Option(entries, nameof(UnsquareSettings.SmallStep), "Small nudge step (m)",
                 "Smallest step of the step-size hotkey. Snapped to 0.1 m.");
             Option(entries, nameof(UnsquareSettings.MediumStep), "Medium nudge step (m)",
