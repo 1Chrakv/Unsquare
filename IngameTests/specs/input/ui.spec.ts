@@ -3,7 +3,7 @@ import { bridge, type HandleKind } from "../../src/bridge.js";
 import { Face, offsets } from "../../src/expect.js";
 import { SpecBoneTolerance, trapezoid, usePinnedSettings } from "../../src/bones.js";
 import { building } from "../../src/fixture.js";
-import { press, useInputCity } from "../../src/input.js";
+import { press, tap, useInputCity } from "../../src/input.js";
 import { LogWatch } from "../../src/log.js";
 import { pack } from "../../src/review.js";
 import { target } from "../../src/setup.js";
@@ -303,7 +303,12 @@ describe("UI – the tool window and the mode button", () => {
     try {
       await bridge.setSettings({ ButtonPosition: "ModMenu" });
       await bridge.frames(5);
-      // The game's own mod menu button (bottom right) shows once anything is appended to its panel.
+      // The game's mod menu button only appears when its menu redraws; a player gets that by leaving the options.
+      await bridge.mode(false);
+      await tap("Escape");
+      await bridge.frames(10);
+      await tap("Escape");
+      await bridge.mode(true);
       await waitForUi(visible("ParadoxMods"), "the game's mod menu button");
       expect(await iconCount("unsquare-mode"), "nowhere else while the panel is closed").toBe(0);
       shots.closed = await shot("UI-012-closed", { maxPx: 1600 });
