@@ -1,13 +1,21 @@
-// In the game's mod panel every button is blue, and a selected one only turns lighter blue; on inverts instead.
-button.modMenuOn {
-    background-color: rgb(250, 250, 250);
+// Top centre, below the game's PAUSED badge; never takes clicks meant for the city.
+.modeLabelRow {
+    position: absolute;
+    top: 52rem;
+    left: 0;
+    right: 0;
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+    pointer-events: none;
+}
 
-    &:hover {
-        background-color: rgb(225, 235, 240);
-    }
-
-    // The icon element sets its own --iconColor, so it is overridden there.
-    > div {
-        --iconColor: var(--selectedColor);
-    }
+.modeLabel {
+    padding: 4rem 14rem;
+    border-radius: 14rem;
+    background-color: rgba(24, 33, 51, 0.85);
+    border: 2rem solid rgb(75, 195, 241);
+    color: rgb(255, 255, 255);
+    font-size: 14rem;
+    white-space: nowrap;
 }

@@ -53,21 +53,16 @@ const UnsquareFloatingToggle = ({ at }: { at: ButtonPosition }) => {
     );
 };
 
-// The game's universal mod panel; it stays open, so the button shows the new state right away.
+// The game's universal mod panel. Opening it turns any tool off and turning the mode on closes it, so the button
+// is never seen highlighted; ModMenuModeLabel shows the mode instead.
 const UnsquareModMenuToggle = () => {
-    const active = useValue(modeActive$);
     const position = useValue(buttonPosition$);
     const { translate } = useLocalization();
     if (position !== "ModMenu")
         return null;
     return (
         <Tooltip tooltip={translate(tooltipKey, tooltipFallback)} direction="left">
-            <FloatingButton
-                src={icon}
-                selected={active}
-                className={active ? styles.modMenuOn : undefined}
-                onSelect={toggleMode}
-            />
+            <FloatingButton src={icon} onSelect={toggleMode} />
         </Tooltip>
     );
 };
@@ -75,6 +70,29 @@ const UnsquareModMenuToggle = () => {
 const GuardedModMenuToggle = () => (
     <Guard name="mod menu button">
         <UnsquareModMenuToggle />
+    </Guard>
+);
+
+const modeLabelKey = "Unsquare.ModeLabel";
+const modeLabelFallback = "Unsquare mode";
+
+// With the button in the closed mod panel nothing else shows that the mode is on.
+const ModMenuModeLabel = () => {
+    const active = useValue(modeActive$);
+    const position = useValue(buttonPosition$);
+    const { translate } = useLocalization();
+    if (!active || position !== "ModMenu")
+        return null;
+    return (
+        <div className={styles.modeLabelRow}>
+            <div className={styles.modeLabel}>{translate(modeLabelKey, modeLabelFallback)}</div>
+        </div>
+    );
+};
+
+export const GuardedModMenuModeLabel = () => (
+    <Guard name="mode label">
+        <ModMenuModeLabel />
     </Guard>
 );
 
@@ -97,7 +115,7 @@ export const registerModMenuToggle = (moduleRegistry: ModuleRegistry) => {
     appendOnce(live.value);
 };
 
-export const withUnsquareToggle =(Original: ComponentType<any>) => (props: any) => (
+export const withUnsquareToggle = (Original: ComponentType<any>) => (props: any) => (
     <>
         <Guard name="toolbar button">
             <UnsquareToggle />

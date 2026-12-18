@@ -38,6 +38,7 @@ namespace Unsquare.UI.Input
                 { _settings.GetOptionGroupLocaleID(UnsquareSettings.OldSavesGroup), "Saves from before version 1.2" },
                 { _settings.GetBindingMapLocaleID(), "Unsquare" },
                 { "Unsquare.ModeButton.Tooltip", "Unsquare: deform buildings (Alt+U)" },
+                { "Unsquare.ModeLabel", "Unsquare mode" },
                 { "Unsquare.ToolWindow.Section.Deform", "Deform" },
                 { "Unsquare.ToolWindow.EditModeBuilding",
                     "Building: edits move the building and what hangs on it; the lot stays (Alt+D)" },

@@ -3,6 +3,7 @@ import { GuardedLegacySavesDialog } from "mods/legacy-saves/legacy-saves-dialog"
 import { GuardedPlacemakerDialog } from "mods/placemaker-compatibility/placemaker-dialog";
 import { GuardedToolWindow } from "mods/tool-window";
 import {
+    GuardedModMenuModeLabel,
     GuardedTopLeftToggle,
     GuardedTopRightToggle,
     registerModMenuToggle,
@@ -19,6 +20,8 @@ const register: ModRegistrar = (moduleRegistry) => {
     moduleRegistry.append("GameTopRight", GuardedTopRightToggle);
     // The game's mod panel only once the option picks it (see registerModMenuToggle).
     registerModMenuToggle(moduleRegistry);
+    // With the button in the mod panel, a label at the top shows that the mode is on.
+    moduleRegistry.append("Game", GuardedModMenuModeLabel);
     // Floating window above the building edited in Unsquare mode.
     moduleRegistry.append("Game", GuardedToolWindow);
     // Asks before Unsquare edits a building Placemaker has bent.

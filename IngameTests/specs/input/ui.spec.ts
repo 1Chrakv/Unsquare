@@ -293,13 +293,16 @@ describe("UI – the tool window and the mode button", () => {
     });
   });
 
-  it("UI-012 the mod menu position puts the button in the game's mod panel; pressing it toggles the mode, the panel stays open", async () => {
+  it("UI-012 the mod menu position puts the button in the game's mod panel; it turns the mode on, a label shows the mode", async () => {
     const saved = (await bridge.settings()).ButtonPosition;
     const shots: Record<string, string> = {};
     const visible = (icon: string) => async () => {
       const found = await button(icon);
       return found?.visible ? found : null;
     };
+    const modeLabel = () =>
+      evaluate<boolean>(`[...document.querySelectorAll('div')].some(e => e.children.length === 0 &&
+        e.textContent.trim() === 'Unsquare mode' && e.getBoundingClientRect().width > 0)`);
     try {
       await bridge.setSettings({ ButtonPosition: "ModMenu" });
       await bridge.frames(5);
@@ -308,28 +311,28 @@ describe("UI – the tool window and the mode button", () => {
       await tap("Escape");
       await bridge.frames(10);
       await tap("Escape");
-      await bridge.mode(true);
       await waitForUi(visible("ParadoxMods"), "the game's mod menu button");
       expect(await iconCount("unsquare-mode"), "nowhere else while the panel is closed").toBe(0);
-      shots.closed = await shot("UI-012-closed", { maxPx: 1600 });
+      expect(await modeLabel(), "no label while the mode is off").toBe(false);
       await clickButton("ParadoxMods");
-      const inPanel = await waitForUi(visible("unsquare-mode"), "the Unsquare button in the mod panel");
+      await waitForUi(visible("unsquare-mode"), "the Unsquare button in the mod panel");
       expect(await iconCount("unsquare-mode"), "shown once").toBe(1);
-      const before = (await session()).mode;
-      expect(inPanel.active, "highlighted while on").toBe(before);
       shots.panel = await shot("UI-012-panel", { maxPx: 1600 });
-      for (const on of [!before, before]) {
-        await clickButton("unsquare-mode");
-        expect((await session()).mode, "the button toggles").toBe(on);
-        const after = await button("unsquare-mode");
-        expect(after?.visible, "the panel stays open").toBe(true);
-        expect(after?.active, `shows the mode ${on ? "on" : "off"} at once`).toBe(on);
-        if (!on) shots.off = await shot("UI-012-off", { maxPx: 1600 });
-      }
-      await clickButton("ParadoxMods");
+      await clickButton("unsquare-mode");
+      expect((await session()).mode, "the button turns the mode on").toBe(true);
+      // Turning a tool on closes the game's panels.
       await waitForUi(async () => (await iconCount("unsquare-mode")) === 0, "the mod panel to close");
+      await waitForUi(modeLabel, "the Unsquare mode label");
+      shots.on = await shot("UI-012-on", { maxPx: 1600 });
+      await bridge.mode(false);
+      await bridge.frames(5);
+      expect(await modeLabel(), "the label goes with the mode").toBe(false);
+      await bridge.setSettings({ ButtonPosition: "Bottom" });
+      await bridge.mode(true);
+      await bridge.frames(5);
+      expect(await modeLabel(), "only in the mod menu position").toBe(false);
     } finally {
-      if ((await button("unsquare-mode"))?.visible) await clickButton("ParadoxMods");
+      if ((await button("ParadoxMods"))?.active) await clickButton("ParadoxMods");
       await bridge.setSettings({ ButtonPosition: saved });
       if (!(await session()).mode) await bridge.mode(true);
     }
@@ -337,9 +340,9 @@ describe("UI – the tool window and the mode button", () => {
       pack: "toolwindow",
       shots,
       focus:
-        "First shot: no Unsquare button anywhere, the game's Paradox Mods button bottom right. Second: the mod panel " +
-        "open with the Unsquare button white with a dark icon (mode on), clearly unlike the blue buttons of other " +
-        "mods. Third: the panel still open after pressing it, the button blue like the others (mode off).",
+        "First shot: the game's mod panel open beside the Paradox Mods button (bottom right) with the Unsquare button " +
+        "in it. Second: the panel closed and a small 'Unsquare mode' label at the top centre, readable, not covering " +
+        "the PAUSED badge or other UI.",
     });
   });
 
