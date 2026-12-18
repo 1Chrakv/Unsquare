@@ -28,6 +28,11 @@ angled streets and slopes.
 - **The lot follows.** Props, sub-buildings, ground areas (paving, grass), lanes and paths on the lot move with the
   cage. Props stay rigid but follow position and rotation, and turn with the nearest facade; ground props stay upright.
   Path ends at the road slide along it and stay connected.
+- **Bones.** Stretches, whole-building leans and changes to the ground plan are drawn by bending a copy of the
+  original model with bones; other shapes are baked into new geometry as before. The tool window can force either
+  per building (Force with Bones or Baked; forced bones never bake and refuse shapes they can't bend), and the
+  options switch bones off or set how exact they must be. By default bones are used only where several shapes in
+  the city bend the same model and one bent copy saves memory; a one-off shape is baked, which is smaller.
 - **Terrain lift.** When the bottom of the cage is raised or lowered, the ground under the lot follows. It can be
   switched off per building to keep a flat pad.
 - **Fit to ground.** Moves the bottom corners onto the original terrain: the back follows the slope and the street
@@ -91,9 +96,9 @@ Highly recommended, but not required; Unsquare works without them:
 
   Placemaker leaves converted buildings alone. Reset returns the plain building, which Placemaker may bend again;
   picking it then asks again.
-- **Short pauses while reshaping.** Each time Unsquare adds a reshaped model, Placemaker rescans its asset catalog,
-  which freezes the game for about 2 seconds. Placemaker does this at most about every 10 seconds, so when you
-  reshape a lot, roughly every tenth change pauses briefly. It comes from Placemaker and doesn't happen without it.
+- **No pauses while reshaping.** Placemaker rebuilds its asset catalog (about 2 seconds) whenever another mod adds
+  a building model. Unsquare tells Placemaker that its reshaped models need no rescan, so reshaping doesn't pause
+  the game. Should a Placemaker update break this, the pauses return and `Unsquare.Mod.log` says so.
 - **Fences.** Placemaker may meddle with fence and prop placement, especially for row houses. A test showed that it
   hides fences between neighbouring lots and hides them again whenever they move, so the fences of a reshaped row
   house stayed hidden while a building on its own was fine.
@@ -128,7 +133,9 @@ ground. The mode is remembered.
 ### Tool window
 
 While a building is selected, a small window floats above its roof, in labelled sections with toggles in the top
-row and buttons below: the edit mode (building, lot, both) and Link; the pick mode (corners, edges, faces) with the
+row and buttons below: the edit mode (building, lot, both), blending and Link; the model, Auto or Force over Bones or
+Baked (in Auto the lower toggle only shows what was chosen and its tooltip says why, e.g. no other building
+shares the bent model; Force unlocks it); the pick mode (corners, edges, faces) with the
 move/rotate gizmo toggle under it; terrain lift (follow or flat) and fit to ground with its mode (back only or all
 corners); four side buttons that align the sides to their neighbours or level them with their ground (toggles pick
 which, and the align mode: angle, flush or full); reset the selected handle or the whole building, and undo/redo.
@@ -170,8 +177,8 @@ the hovered one cyan.
 ### Options
 
 Options → Unsquare → Settings holds the tunables: cage limits, which attachments follow the cage, facade alignment,
-nudge step sizes, picking and gizmo sizes, neighbour alignment reach and angle, overlay style, and the geometry cache
-size.
+nudge step sizes, picking and gizmo sizes, neighbour alignment reach and angle, overlay style, the geometry cache
+size, and whether (and how exactly) bones bend the model instead of baking it.
 
 ### Saves from before version 1.2
 

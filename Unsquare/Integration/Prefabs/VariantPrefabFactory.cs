@@ -1,10 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Prefabs;
-using Unity.Mathematics;
-using Unsquare.Core.Cage;
-using Unsquare.Core.Deformation;
-using Unsquare.Core.Naming;
+using Unsquare.Core.Options;
 using Unsquare.Integration.Prefabs.Attachments;
 using Object = UnityEngine.Object;
 
@@ -20,79 +17,43 @@ namespace Unsquare.Integration.Prefabs
         private const string FindItCategory = "FindIt";
 
         private readonly PrefabSystem _prefabSystem;
-        private readonly RenderVariantBuilder _renderBuilder;
+        private readonly VariantMeshBuilder _meshBuilder;
         private readonly IReadOnlyList<IAttachmentDeformer> _attachmentDeformers;
 
-        public VariantPrefabFactory(PrefabSystem prefabSystem, RenderVariantBuilder renderBuilder,
+        public VariantPrefabFactory(PrefabSystem prefabSystem, VariantMeshBuilder meshBuilder,
             IReadOnlyList<IAttachmentDeformer> attachmentDeformers)
         {
             _prefabSystem = prefabSystem;
-            _renderBuilder = renderBuilder;
+            _meshBuilder = meshBuilder;
             _attachmentDeformers = attachmentDeformers;
         }
 
-        /// <param name="box">The lot cage box.</param>
-        /// <param name="buildingBox">The building's mesh box; props align to its faces (facades).</param>
-        /// <param name="frameOrigin">Where <paramref name="basePrefab"/>'s origin sits in the cage's building space:
-        /// zero for the building itself, the extension's position for an upgrade extension.</param>
-        /// <param name="meshesFollowLot">Bake the meshes (and what hangs on them) with the lot cage, e.g. a car park
-        /// extension beside the building.</param>
-        /// <param name="coarseLodTwistMeters">Cages twisting more than this drop the coarsest LOD.</param>
-        public bool TryCreate(ObjectGeometryPrefab basePrefab, string variantName, CageBox box,
-            CageBox buildingBox, float3 frameOrigin, DeformSpec spec, bool meshesFollowLot,
-            AttachmentOptions attachments, float coarseLodTwistMeters, ISet<string> usedAssets,
-            out ObjectGeometryPrefab variant)
+        /// <param name="options">Attachments, the coarse LOD twist limit and whether bones may bend the meshes.</param>
+        /// <param name="rigShapes">See <see cref="VariantMeshBuilder.TryBuild"/>.</param>
+        /// <param name="bonesRefused">Forced bones can't bend a mesh; nothing was baked in its place.</param>
+        public bool TryCreate(VariantRequest request, PipelineOptions options, Func<string, int> rigShapes,
+            out ObjectGeometryPrefab variant, out VariantMeshes meshes, out bool bonesRefused)
         {
             variant = null;
-            var split = SplitDeformations.Create(box, buildingBox, spec);
-            IDeformation building = meshesFollowLot ? split.Lot : split.Building;
-            IDeformation ground = split.Ground, lot = split.Lot;
-            var meshOffsets = meshesFollowLot ? spec.LotOffsets : spec.BuildingOffsets;
-            float twist = meshesFollowLot
-                ? CageTwist.MaxResidualMeters(meshOffsets)
-                : SplitDeformations.BuildingTwistMeters(box, buildingBox, spec);
-            if (!frameOrigin.Equals(float3.zero))
-            {
-                building = new TranslatedDeformation(building, frameOrigin);
-                ground = new TranslatedDeformation(ground, frameOrigin);
-                lot = new TranslatedDeformation(lot, frameOrigin);
-                box = box.RelativeTo(frameOrigin);
-                buildingBox = buildingBox.RelativeTo(frameOrigin);
-            }
-            var context = new AttachmentContext(building, ground, lot, box, buildingBox, -frameOrigin.y, attachments);
+            if (!_meshBuilder.TryBuild(request, options, rigShapes, out meshes, out bonesRefused))
+                return false;
 
-            ObjectMeshInfo[] meshes;
-            if (meshOffsets.IsIdentity)
-            {
-                // Only the lot is deformed: the base meshes fit as they are, no bake and no assets.
-                Mod.Log.Info($"Meshes of {variantName}: undeformed, reusing the base meshes");
-                meshes = new ObjectMeshInfo[basePrefab.m_Meshes.Length];
-                for (int i = 0; i < meshes.Length; i++)
-                    meshes[i] = PrefabCloning.ShallowCopy(basePrefab.m_Meshes[i]);
-            }
-            else
-            {
-                bool skipCoarsestLod = twist > coarseLodTwistMeters;
-                Mod.Log.Info($"LODs of {variantName}: twist {twist:0.00} m, coarsest LOD " +
-                    (skipCoarsestLod ? "dropped" : "kept"));
-                if (!TryDeformMeshes(basePrefab, building, DeformKey.Create(box, meshOffsets), skipCoarsestLod,
-                        usedAssets, out meshes))
-                    return false;
-            }
-
+            var basePrefab = request.BasePrefab;
+            string variantName = request.VariantName;
             ObjectGeometryPrefab clone = null;
             try
             {
                 clone = (ObjectGeometryPrefab)basePrefab.Clone(variantName);
-                clone.m_Meshes = meshes;
+                clone.m_Meshes = meshes.Infos;
                 clone.Remove<SpawnableBuilding>();   // the zone spawner must never pick a variant
                 clone.Remove<ObsoleteIdentifiers>(); // would alias the base prefab's old IDs
                 KeepOutOfMenus(clone, basePrefab);
                 HideFromAssetBrowsers(clone, basePrefab);
+                var context = request.AttachmentContext(options.Attachments);
                 var counts = new List<string>(_attachmentDeformers.Count);
                 foreach (var attachmentDeformer in _attachmentDeformers)
                 {
-                    counts.Add(attachments.IsEnabled(attachmentDeformer.Kind)
+                    counts.Add(options.Attachments.IsEnabled(attachmentDeformer.Kind)
                         ? attachmentDeformer.Apply(clone, basePrefab, context).ToString()
                         : $"{attachmentDeformer.Kind} off");
                 }
@@ -114,26 +75,6 @@ namespace Unsquare.Integration.Prefabs
                     Object.Destroy(clone);
                 return false;
             }
-        }
-
-        private bool TryDeformMeshes(ObjectGeometryPrefab basePrefab, IDeformation deformation, string deformKey,
-            bool skipCoarsestLod, ISet<string> usedAssets, out ObjectMeshInfo[] meshes)
-        {
-            meshes = new ObjectMeshInfo[basePrefab.m_Meshes.Length];
-            for (int i = 0; i < meshes.Length; i++)
-            {
-                var info = PrefabCloning.ShallowCopy(basePrefab.m_Meshes[i]);
-                meshes[i] = info;
-                if (!(info.m_Mesh is RenderPrefab render))
-                    continue;
-                var transform = new SubmeshTransform(info.m_Position, info.m_Rotation);
-                var deformed = _renderBuilder.GetOrBuild(render, transform, deformation, deformKey, skipCoarsestLod,
-                    usedAssets);
-                if (deformed == null)
-                    return false;
-                info.m_Mesh = deformed;
-            }
-            return true;
         }
 
         // The info panel lists installed upgrades only if their prefab has UIObjectData, so upgrades keep a UIObject

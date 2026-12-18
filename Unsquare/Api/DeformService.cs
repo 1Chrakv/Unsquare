@@ -91,7 +91,8 @@ namespace Unsquare.Api
             return new CageState(building, target, BoxOf(description, target),
                 View(building, description, target, applied), View(building, description, target, requested),
                 applied, requested, status, description.LotBox, ghostBox, ghost, description.HasOwnBuildingBox,
-                BuildingSeat.IsOffGround(description.LotBox, description.BuildingBox, requested));
+                BuildingSeat.IsOffGround(description.LotBox, description.BuildingBox, requested),
+                description.Rendering, description.Choice);
         }
 
         // Flat or meshless lots (parks) have no building of their own: their only cage is the lot's.
@@ -201,6 +202,15 @@ namespace Unsquare.Api
             if (spec.LotOffsets.IsIdentity)
                 return DeformRequestResult.LotUndeformed;
             return Request(building, description, spec.WithFlatTerrain(!lift));
+        }
+
+        public DeformRequestResult SetMeshMethod(Entity building, MeshMethod method)
+        {
+            if (!TryDescribeTarget(building, out var description, out var spec))
+                return DeformRequestResult.NotDeformable;
+            if (spec.BuildingOffsets.IsIdentity)
+                return DeformRequestResult.BuildingUndeformed;
+            return Request(building, description, spec.WithMethod(method));
         }
 
         public bool TryFitToGround(Entity building, CageTarget target, GroundFitMode mode,
@@ -320,13 +330,19 @@ namespace Unsquare.Api
         }
 
         /// <summary>Requests both cages as given on the lot box (what <see cref="CageState.TargetSpec"/> holds).</summary>
-        public DeformRequestResult Apply(Entity building, DeformSpec spec)
+        public DeformRequestResult Apply(Entity building, DeformSpec spec, CageOffsets editView = null)
         {
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
             if (!_pipeline.TryDescribe(building, out var description))
                 return DeformRequestResult.NotDeformable;
-            return Request(building, description, spec);
+            var result = Request(building, description, spec, out var requested);
+            var editBox = description.EditBox;
+            if (editView != null && !editBox.Equals(description.LotBox) &&
+                (result == DeformRequestResult.Accepted || result == DeformRequestResult.Clamped) &&
+                ExtendedCage.Convert(editBox, editView, description.LotBox).Equals(requested.LotOffsets))
+                _editOffsets[building] = new EditOffsets(editBox, requested.LotOffsets, editView);
+            return result;
         }
 
         private DeformRequestResult Request(Entity building, in BuildingDescription description, DeformSpec spec) =>
@@ -340,7 +356,7 @@ namespace Unsquare.Api
             var limits = Options.Limits;
             var lot = CageValidator.Clamp(lotBox, spec.LotOffsets, limits);
             requested = spec.IsLinked
-                ? new DeformSpec(lot, lot, spec.FlatTerrain, spec.BlendMode)
+                ? new DeformSpec(lot, lot, spec.FlatTerrain, spec.BlendMode, spec.Method)
                 : SplitCageEdit.ClampBuilding(lotBox, description.BuildingBox, spec.WithLotOffsets(lot), limits);
             switch (CageValidator.ValidateSplit(lotBox, description.BuildingBox, requested, limits))
             {
@@ -460,6 +476,7 @@ namespace Unsquare.Api
             VariantStatus.Pending => DeformStatus.Pending,
             VariantStatus.WaitingForPrefab => DeformStatus.Applying,
             VariantStatus.Failed => DeformStatus.Failed,
+            VariantStatus.BonesRefused => DeformStatus.BonesRefused,
             _ => applied.IsIdentity ? DeformStatus.Undeformed : DeformStatus.Applied,
         };
     }

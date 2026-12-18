@@ -14,5 +14,8 @@ namespace Unsquare.Integration.Systems
 
         /// <summary>The last request could not be baked or applied.</summary>
         Failed,
+
+        /// <summary>The last request forced bones on a shape they can't bend; nothing was baked or swapped.</summary>
+        BonesRefused,
     }
 }

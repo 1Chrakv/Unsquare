@@ -81,6 +81,20 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
 - Never edit shared meshes; `Object.Instantiate` first and `Object.Destroy` every temporary mesh.
 - Game meshes pack normals (SNorm16×2) and tangents (Float32×1, sign bit = handedness) octahedrally. Never use
   `mesh.normals`/`tangents` on them; go through `PackedVertexChannel` + `OctahedralPacking` (see `HowTo.md`).
+- **Bone variants** (`BoneVariants.md`, `HowTo.md` section 3): shapes `BonePlanner` (Core/Bones) can follow within
+  `PipelineOptions.BoneToleranceMeters` draw a shared rig asset (`RigNaming`, `RigMeshBuilder`) through one render
+  prefab per rig at rest (`BonedPrefab`, identity poses); the rest is baked. The shape is never in the render prefab:
+  `BonePoseSystem` writes each building's pose after the game refills its bones, and `VariantBoneSetup` gives the
+  variant the bent height and terraform area after init. The game sorts mesh bones by depth: poses go by
+  `m_BindIndex`, never in layout order. Plan the tier once per variant from the cage and tolerance only.
+  `VariantMeshBuilder` decides per mesh between `RigPrefabBuilder` (bones) and `RenderVariantBuilder` (bake).
+  Whether a mesh takes its rig depends on the city (`BonesOnlyWhenShared`, on by default): Auto uses bones only
+  when the shapes sharing the rig (`RigDemand`, counted per building on swaps and before a load creates variants)
+  reach the rig's size in bakes (`RigCost`, measured sizes in `RigSizeCache`); one-off shapes bake. Decided once per
+  variant and session, it may differ after a restart, so it must never reach names, saves or asset names.
+  Every swap goes through `PrefabSwapper` (`BoneBuffers.Apply`); never remove bone buffers (that leaks the game's
+  skeleton heap). `DeformSpec.Method` (tool window Model: Auto/Force, Bones/Baked): Auto plans within the tolerance,
+  Bake always bakes, Bones takes Auto's tier or else the closest and never bakes (refused: `DeformStatus.BonesRefused`).
 - Mesh vertices are deformed by the Burst job `VertexDeformJob` (`VertexBufferDeformer`), completed in the same
   frame. Code it calls (`CageKernel`, `VertexDeformer.DeformVertex`, `OctahedralPacking`) must stay Burst-friendly:
   structs and static methods only, no managed arrays, classes, interfaces or exceptions.
@@ -95,17 +109,17 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
   lines as `CustomMeshType.Cylinder` via `DrawCustomMesh` (see `SegmentPose`).
 - Custom meshes are only rendered in frames whose overlay buffer also holds a regular primitive (circle, line);
   `CageOverlaySystem` draws a near-invisible keep-alive circle every frame.
-- Prefab names, deform keys, asset names, GUID seeds, the manifest format (also used by the legacy archive
+- Prefab names, deform keys, asset and rig names, GUID seeds, the manifest format (also used by the legacy archive
   `variants.archive.json`), the `SavedCage` component (type and namespace name) and `SavedCageCodec`'s value format
-  are what saves depend on. Since the public 1.0.0 release they
-  must stay compatible: a manifest change bumps `VariantManifest.FormatVersion` and migrates older entries (never
-  drops them); a codec change bumps `SavedCageCodec.FormatVersion` and keeps decoding older formats. Any change to
-  them needs the user's confirmation first.
+  (v2 adds the forced methods, baked or bones; v1 still decodes) are what saves depend on.
+  Since the public 1.0.0 release they must stay compatible: a manifest change bumps `VariantManifest.FormatVersion`
+  and migrates older entries (never drops them); a codec change bumps `SavedCageCodec.FormatVersion` and keeps
+  decoding older formats. Any change to them needs the user's confirmation first.
 
 ## Options (settings tab)
 
 - Tunables are option objects with a `Default`, not consts: `PipelineOptions` (Core: `CageLimits`,
-  `AttachmentOptions`, rebake delay, geometry cache size, source mesh budget (no slider), sync tolerances, coarse LOD twist limit), `CageEditOptions` and `CageOverlayStyle` (UI).
+  `AttachmentOptions`, rebake delay, geometry cache size, source mesh budget (no slider), sync tolerances, coarse LOD twist limit, bones on and their tolerance), `CageEditOptions` and `CageOverlayStyle` (UI).
 - Flow: `UnsquareSettings` (Settings tab) → `SettingsApplier` → `IBuildingDeformService.Configure` →
   `IVariantPipeline.Options` → Core method parameters; edit and overlay options go to the session and overlay.
 - The rebake delay only applies to nudges, undo/redo and pauses within a drag; drag release and one-shot commands
@@ -133,7 +147,8 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
 - With deformed on-lot upgrades (e.g. a storey), the cage shown and edited (`BuildingDescription.EditBox`,
   `CageState.Box`) is raised to their top. Variants are still named and baked on the lot box; `DeformService`
   converts offsets between the two (`ExtendedCage.Convert`, exact up to the 0.1 m grid) and keeps the last edit
-  offsets per building, so converting back never swallows a nudge.
+  offsets per building, so converting back never swallows a nudge. History entries carry the offsets shown
+  (`CageEdit.BeforeView`/`AfterView`), so undo returns to the step the user saw even when the lot spec didn't change.
 - The building's mesh box (`TryMeasureMeshes`) is only used as the facade-alignment box for props. Flat or
   meshless lots (parks) fall back to the lot box. The Unsquare tool raycasts building lots, so parks are pickable.
 - All attachments (`IAttachmentDeformer`, per kind switchable in `AttachmentOptions`) are deformed in the clone's
@@ -146,6 +161,8 @@ The deploy wipes `Mods\Unsquare`; then the build runs `npm run build` in `UiModu
     the game splits prefab curves at junctions. Path ends side-connected to a road (the road edge's
     `ConnectedNode` buffer) slide along it (`LotRemap.TryRemapAlong`, distance to the road kept) and get their
     curve position updated; nodes that are the start or end of an outside edge never move.
+- Road utility hook-ups (`Secondary` utility objects of `RoadConnectionSystem`, e.g. `Sewage Pipe Node`) are placed
+  by the game at the building entity's origin and stay there when its shape moves; they are not prefab props (#24).
 - Ground items keep their heights (the game projects them on the terrain). Lot size, zone cells and the terrain
   flattening outline stay rectangular; a lot outline leaving its plot only warns (`LotBounds`). Deforming the
   terraform footprint was researched and tried without success: see `Unsquare/LotFootprint.md` before retrying.
@@ -293,12 +310,15 @@ All Placemaker code lives in `PlacemakerCompatibility/` folders, one per layer (
     land in one frame.
   - There is no deforming on top of Placemaker's variant: such variants may not survive a reload. Unsquare
     variants on a Placemaker base in older saves still resolve by name (`PrefabResolver`).
+- **Catalog rescan:** Placemaker rebuilds its whole asset catalog (~2 s, main thread) for every new building prefab
+  and its author won't exempt ours. `IForeignPrefabs.VariantAdded` → `PlacemakerBridge.MarkScanned` adds each new
+  variant entity to its private `AssetCatalogSystem._scanned` set, so it skips the rescan (`BakeSpeed.md`).
 - Adoption is runtime only (cleared on load); saves only ever hold Unsquare variants and their bases. It ends with
   the building's next swap (it is then off Placemaker's variant), so after a Reset a house Placemaker bends again
   asks again.
-- Placemaker updates itself, so the bridge is defensive. The whole contract (members, out-struct fields) is listed in
-  `PlacemakerBridge` and checked at load with `ReflectionContract`. One log line gives the version (`TestedWith`) and
-  the features detect, convert and rows; a missing member or a runtime exception turns off only its feature.
+- Placemaker updates itself, so the bridge is defensive. The whole contract (members, out-struct fields, the one private field) is
+  listed in `PlacemakerBridge` and checked at load with `ReflectionContract`. One log line gives the version
+  (`TestedWith`) and the features detect, convert, rows and catalog; a missing member or a runtime exception turns off only its feature.
   Read shapes must be `PlacemakerCage.IsPlausible`, and a base that is an Unsquare variant is refused (that would
   mean Placemaker no longer skips ours). After a Placemaker update: check that line, run the PLACEMAKER requirements' tests, then
   raise `TestedWith`.

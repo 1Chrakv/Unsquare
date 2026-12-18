@@ -25,6 +25,14 @@ namespace Unsquare.Tests.Automation
         }
 
         [Test]
+        public void Objects_ListOfObjects_ReadsEach()
+        {
+            var args = new BridgeArgs(JObject.Parse("{\"w\": [{\"d\": 1}, {\"d\": 2}], \"bad\": [1]}"));
+            Assert.That(args.Objects("w")[1].Float("d"), Is.EqualTo(2f));
+            Assert.Throws<BridgeArgumentException>(() => args.Objects("bad"));
+        }
+
+        [Test]
         public void Enum_IgnoresCase_AndRejectsUnknown()
         {
             var args = new BridgeArgs(JObject.Parse("{\"kind\": \"face\", \"bad\": \"Sphere\", \"num\": \"7\"}"));

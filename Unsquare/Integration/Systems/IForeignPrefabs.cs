@@ -22,6 +22,9 @@ namespace Unsquare.Integration.Systems
         /// <summary>True for a prefab the other mod creates at runtime, so it is missing when a save loads.</summary>
         bool IsRuntimePrefab(PrefabBase prefab);
 
+        /// <summary>Unsquare registered a variant prefab; the other mod should take no notice of it.</summary>
+        void VariantAdded(Entity prefab);
+
         /// <summary>The building left its foreign prefab (swapped), or its takeover was cancelled before the swap.</summary>
         void Release(Entity building);
 

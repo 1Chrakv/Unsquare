@@ -71,6 +71,39 @@ namespace Unsquare.Tests.Cage
             Assert.That(spec.BuildingOffsets, Is.EqualTo(Widened));
         }
 
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void Equality_IncludesMethod(MeshMethod method)
+        {
+            var spec = new DeformSpec(Raised, false);
+            Assert.That(spec.WithMethod(method), Is.Not.EqualTo(spec));
+            Assert.That(spec.WithMethod(method).WithMethod(MeshMethod.Auto), Is.EqualTo(spec));
+            Assert.That(spec.WithMethod(method).WithFlatTerrain(true).WithBlendMode(BlendMode.All).Method,
+                Is.EqualTo(method));
+        }
+
+        [Test]
+        public void Equality_BakeAndBones_Differ()
+        {
+            var spec = new DeformSpec(Raised, false);
+            Assert.That(spec.WithMethod(MeshMethod.Bake), Is.Not.EqualTo(spec.WithMethod(MeshMethod.Bones)));
+        }
+
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void Normalized_UndeformedForced_IsIdentity(MeshMethod method)
+        {
+            Assert.That(DeformSpec.Identity.WithMethod(method).Normalized(), Is.EqualTo(DeformSpec.Identity));
+        }
+
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void ForVariant_KeepsMethod(MeshMethod method)
+        {
+            var spec = new DeformSpec(Raised, Raised, true, BlendMode.All, method);
+            Assert.That(spec.ForVariant().Method, Is.EqualTo(method));
+        }
+
         [Test]
         public void Equality_IncludesBlendMode()
         {

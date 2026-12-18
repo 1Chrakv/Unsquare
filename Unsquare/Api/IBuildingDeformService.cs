@@ -48,6 +48,12 @@ namespace Unsquare.Api
         DeformRequestResult SetTerrainLift(Entity building, bool lift);
 
         /// <summary>
+        /// Sets whether bones or a bake draw the building's meshes, or the planner picks; saved with the building.
+        /// BuildingUndeformed while its own meshes are not deformed.
+        /// </summary>
+        DeformRequestResult SetMeshMethod(Entity building, MeshMethod method);
+
+        /// <summary>
         /// Lot and Both: moves the bottom corners onto the original terrain, before lots and roads flattened it (see
         /// <see cref="GroundFitMode"/>). Building: seats the building on its lot's ground. <paramref name="done"/> gets
         /// the deformation before the fit and the result, possibly before this returns.
@@ -72,7 +78,9 @@ namespace Unsquare.Api
             NeighbourAlignOptions options);
 
         /// <summary>Requests both cages and the terrain flag as given on the lot box, e.g. to replay an undo step.</summary>
-        DeformRequestResult Apply(Entity building, DeformSpec spec);
+        /// <param name="editView">Edit-cage offsets shown when the spec was made (undo history); kept for display when
+        /// they convert to the spec on the lot box, so a raised cage shows the step the user saw.</param>
+        DeformRequestResult Apply(Entity building, DeformSpec spec, CageOffsets editView = null);
 
         /// <summary>Nudges a handle of the target cage relative to its current view, e.g. for +/- buttons.</summary>
         DeformRequestResult MoveHandle(Entity building, CageTarget target, CageHandle handle, float3 delta);

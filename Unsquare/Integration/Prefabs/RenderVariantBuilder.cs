@@ -5,7 +5,6 @@ using Colossal.Mathematics;
 using Game.Prefabs;
 using Unsquare.Core.Deformation;
 using Unsquare.Core.Naming;
-using Unsquare.Core.Persistence;
 using Unsquare.Integration.Assets;
 using Unsquare.Integration.Meshes;
 using Object = UnityEngine.Object;
@@ -13,28 +12,22 @@ using Object = UnityEngine.Object;
 namespace Unsquare.Integration.Prefabs
 {
     /// <summary>
-    /// Produces deformed clones of render prefabs (incl. LODs) backed by baked GeometryAssets.
-    /// Results are cached per asset name; failures are cached too so they are not retried every frame.
+    /// Produces deformed clones of render prefabs (incl. LODs) backed by baked GeometryAssets. Results are cached
+    /// per clone name; failures are cached too so they are not retried every frame.
     /// </summary>
     internal sealed class RenderVariantBuilder
     {
         private const string SkippedLodSuffix = "-fine";
 
-        private readonly GeometryAssetStore _store;
+        private readonly GeometryCache _geometry;
         private readonly SourceMeshCache _sources;
-        private readonly Dictionary<string, Built> _cache = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, BuiltRender> _cache = new(StringComparer.Ordinal);
 
-        public RenderVariantBuilder(GeometryAssetStore store, SourceMeshCache sources)
+        public RenderVariantBuilder(GeometryCache geometry, SourceMeshCache sources)
         {
-            _store = store;
+            _geometry = geometry;
             _sources = sources;
         }
-
-        /// <summary>Replaced on every preload; lets restores skip vertex work.</summary>
-        public BoundsCache BoundsCache { get; set; } = new();
-
-        /// <summary>Geometry assets written to disk this session; lets callers report reuse.</summary>
-        public int CreatedAssetCount { get; private set; }
 
         /// <summary>Returns the deformed clone or null; adds every asset name it relies on to <paramref name="usedAssets"/>.</summary>
         /// <param name="skipCoarsestLod">Leaves out the coarsest LOD, whose large triangles can't follow a twist.</param>
@@ -45,22 +38,17 @@ namespace Unsquare.Integration.Prefabs
             string assetName = AssetNaming.AssetName(hash);
             // Both LOD sets may exist in one session (threshold changed), so they need distinct prefab names.
             string cloneName = skipCoarsestLod ? assetName + SkippedLodSuffix : assetName;
+
             if (!_cache.TryGetValue(cloneName, out var built))
             {
                 built = TryBuild(source, transform, deformation, deformKey, skipCoarsestLod, hash, assetName,
                     cloneName);
                 _cache[cloneName] = built;
             }
-            if (built.Prefab == null)
-                return null;
-            usedAssets.UnionWith(built.Assets);
-            return built.Prefab;
+            return built.Use(usedAssets);
         }
 
-        /// <summary>Forgets cached results, e.g. after assets were deleted.</summary>
-        public void Clear() => _cache.Clear();
-
-        private Built TryBuild(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
+        private BuiltRender TryBuild(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
             string deformKey, bool skipCoarsestLod, StableHash hash, string assetName, string cloneName)
         {
             try
@@ -76,24 +64,24 @@ namespace Unsquare.Integration.Prefabs
                 if (!TryDeformLods(clone, source, transform, deformation, deformKey, skipCoarsestLod, assets))
                 {
                     Object.Destroy(clone);
-                    return Built.Failed;
+                    return BuiltRender.Failed;
                 }
-                return new Built(clone, assets);
+                return new BuiltRender(clone, assets);
             }
             catch (Exception e)
             {
                 Mod.Log.Error(e, $"Baking render variant of {source.name} failed.");
-                return Built.Failed;
+                return BuiltRender.Failed;
             }
         }
 
         private GeometryAsset ObtainAsset(RenderPrefab source, SubmeshTransform transform, IDeformation deformation,
             StableHash hash, string assetName, out MinMaxBounds bounds)
         {
-            bool exists = _store.TryGet(hash, out var asset);
-            if (exists && BoundsCache.TryGet(assetName, out bounds))
+            bool exists = _geometry.Store.TryGet(hash, out var asset);
+            if (exists && _geometry.Bounds.TryGet(assetName, out bounds))
             {
-                BoundsCache.Touch(assetName, DateTime.UtcNow); // the cache's eviction order
+                _geometry.Touch(assetName);
                 return asset;
             }
 
@@ -103,12 +91,9 @@ namespace Unsquare.Integration.Prefabs
             if (exists)
                 MeshDeformer.Destroy(meshes); // only needed the bounds
             else
-            {
-                asset = _store.Create(assetName, hash, meshes); // asset owns the meshes now
-                CreatedAssetCount++;
-            }
-            BoundsCache.Set(assetName, bounds);
-            BoundsCache.Touch(assetName, DateTime.UtcNow);
+                asset = _geometry.Create(assetName, hash, meshes);
+            _geometry.Bounds.Set(assetName, bounds);
+            _geometry.Touch(assetName);
             return asset;
         }
 
@@ -149,20 +134,6 @@ namespace Unsquare.Integration.Prefabs
                     coarsest = i;
             }
             return present >= 2 ? coarsest : -1;
-        }
-
-        private sealed class Built
-        {
-            public static readonly Built Failed = new(null, Array.Empty<string>());
-
-            public Built(RenderPrefab prefab, ICollection<string> assets)
-            {
-                Prefab = prefab;
-                Assets = assets;
-            }
-
-            public RenderPrefab Prefab { get; }
-            public ICollection<string> Assets { get; }
         }
     }
 }

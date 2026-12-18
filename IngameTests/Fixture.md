@@ -38,6 +38,7 @@ Left, right and back are as seen from the street the building faces (standing on
 | `school` | An elementary school with the classroom extension wing installed | UPGRADE-004/005, SEL-008 |
 | `hospital` | A hospital with a ward wing and the helipad installed | SPLIT-014/015 |
 | `growableL1` | A zoned level-1 house with residents (for level-up tests) | LEVELUP-001 to 003, ZONING-001/002, BAKE-008 |
+| `animatedBuilding` | A deformable building whose model is animated (own bones, e.g. a crane or turbine on a lot) | BONES-017 |
 
 Not in the fixture yet (the tests skip that part and say so):
 

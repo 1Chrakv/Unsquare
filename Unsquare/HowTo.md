@@ -16,8 +16,9 @@ Cage edit ─▶ IBuildingDeformService ─▶ VariantSystem (building, DeformSp
                ▼
           Debouncer (PipelineOptions.RebakeDelaySeconds; BakeNow on drag release and one-shot commands)
           ─▶ VariantPrefabFactory:
-              clone prefab, RenderVariantBuilder deforms meshes + LODs, GeometryAssetStore saves them,
-              attachment deformers place props/areas/lanes/nets, AddPrefab
+              VariantMeshBuilder picks bones or bake (BonePlanner, RigCost) and gets meshes + LODs from
+              RigPrefabBuilder (bones) or RenderVariantBuilder (bake), both through GeometryCache;
+              clone prefab, attachment deformers place props/areas/lanes/nets, AddPrefab
           ─▶ wait until the prefab entity loses `Created` ─▶ PrepareVariantPrefab ─▶ PrefabSwapper
 Save:         SavedCageWriteSystem ─▶ base + SavedCage in the save ─▶ SavedCageRestoreSystem (same frame)
 Next session: first OnGamePreload ─▶ archive legacy entries ─▶ VariantHousekeeper (legacy prune, cache eviction)
@@ -26,6 +27,7 @@ Next session: first OnGamePreload ─▶ archive legacy entries ─▶ VariantHo
               OnGameLoadingComplete ─▶ PrepareVariantPrefab ─▶ mark used legacy variants
 
 PrepareVariantPrefab = SimDataCopier + VariantArchetype + upgrade setup (UpgradeRegistration, UpgradeOwnership).
+PrefabSwapper fits bone buffers to the target (BoneBuffers) for the building and every swapped extension.
 On-lot upgrade extensions get their own variants with the owner's cage and swap with the owner; the UI edits a
 cage raised over them (ExtendedCage). Details: Upgrades.md.
 ```
@@ -88,6 +90,51 @@ to the culling distance. Affine cages keep it: moving vertices reproduces them e
 
 Deformed render prefabs are cached per asset name; many building prefabs share render prefabs.
 
+**Bones instead of a bake** (`BoneVariants.md`): `DeformSpec.Method` (tool window Model section) decides. Auto (unless
+the option `BendWithBones` is off) plans once per variant (`BonePlanner.TryPlan`, Core): the cheapest of one affine
+piece, a 3×3 or a 6×6 plan grid whose error stays within `BoneToleranceMeters`. Bake always bakes. Bones takes Auto's
+tier, else the one closest to the cage however far off (`TryPlanForced`), and never bakes: a plan that folds, or a
+mesh or LOD with its own bones, refuses the variant (`VariantStatus.BonesRefused`, also when an extension can't take
+bones) and the building keeps its shape. `VariantMeshBuilder` makes these decisions; with a plan, `RigPrefabBuilder`
+draws each mesh and LOD from a **rig asset**: the base mesh cut along the plan's piece borders (`TriangleCutter`,
+`RigMeshBuilder`; raycasts drop triangles whose vertices name different bones), each vertex weighted to its piece's
+child bone. A rig depends only on the mesh, the tier and (for grids) the box and placement (`RigNaming`), so every
+shape with that layout shares it, and so does **one render prefab per rig** (`<rig>-rig`, `BonedPrefab`): rest bounds,
+identity bind and default poses. The game uploads the main mesh once per render prefab (only LODs above 0 are shared
+by asset), so sharing the render prefab is what saves GPU memory and lets shapes instance together. Bones keep the
+coarsest LOD. In Auto any failure bakes that mesh; forced bones refuse instead.
+
+**Bones only where they save memory** (option `BonesOnlyWhenShared`, on by default; `BoneVariants.md`,
+`BigCityPerformance.md`): a bake costs one mesh set per shape, a rig one cut, wider mesh set (cut factor × the 20 B
+bone stream) shared by all its shapes. So in Auto each mesh takes its rig only if the shapes in the city that would
+share it (`RigDemand`, this one included) reach the rig's size in bakes (`RigCost.PrefersBones`); otherwise that mesh
+is baked. The size is measured when a rig is built (`MeshBytes`, kept in `rig-sizes.json`, `RigSizeCache`) and
+estimated per tier until then (`RigCost.DefaultRatio`: affine 1.5, 3×3 1.9, 6×6 2.4 bakes). Rigs are counted per
+building: a variant counts for the rigs its plan uses while a building is on it (assigned on every swap); the
+building being re-shaped and its extensions are left out, so a drag doesn't count its own earlier shapes. A load
+counts every saved building before the first variant is created (`CountSavedShapes`), so the choice there is exact.
+The tier still comes from the cage and tolerance only; bones or bake follows the city. Variant prefabs live for the
+session, so the choice is made once per variant and session: a shape baked while alone switches to bones (within the
+bone tolerance) at the next game start once another shape shares its rig. Names, saves and
+assets don't depend on it: Auto variants carry no method in their name, rigs and bakes have their own asset names.
+
+The shape lives in each building's bones. `VariantMeshBuilder` returns per rigged mesh the shape's bone values
+(`BoneLayout.Values`: per piece a parent bone t·U·Σ and a child bone Vᵀ from `AffineSplit`) and its bent bounds
+(`VariantBones`). Once the variant prefab is initialized, `VariantBoneSetup` registers the values with
+`BonePoseSystem` and gives the prefab the bent height and terraform flat area (the game took both from the rest
+bounds; for buildings it sets the plan extent to the lot anyway). `BonePoseSystem` runs in the Rendering phase
+right after the game's `InitializeBonesSystem` refills bones from the render prefab (a building entering view or
+updated) and writes the pose into those buildings' `Bone` buffers; raycasts read them, so clicks stay exact.
+The game sorts a mesh's bones by depth (unstably) when it loads the prefab, so a building's bones are not in our
+layout order: `BonePoseSystem.Register` puts each slot's value by its `ProceduralBone.m_BindIndex`. Layout order
+tears every grid shape (pieces get other pieces' bones); the meshes probe compares the skinned result with
+`BoneLayout.SkinMatrices` and catches it.
+
+Instances get bone buffers only when created: `PrefabSwapper` calls `BoneBuffers.Apply` to add them; the swap's
+update makes the game refill them and the pose system write the new pose. A swap away keeps them: the game's bone
+init frees their heap blocks. Buildings loaded on a boned variant (legacy saves) get them through
+`VariantInstanceRepair`, queued when the variant is set up and after each load.
+
 ---
 
 ## 4. Geometry assets
@@ -96,6 +143,7 @@ Deformed render prefabs are cached per asset name; many building prefabs share r
 `AssetDatabase.user.AddAsset<GeometryAsset, Mesh[]>` under `ModsData/Unsquare`, saves it and unloads it (the game
 reloads on demand). Assets land in `%LocalLow%\Colossal Order\Cities Skylines II\ModsData\Unsquare\`.
 `BoundsCache` (`bounds.json`) stores each asset's bounds, so restoring variants at preload needs no vertex work.
+Rig assets are cache entries too (touched on use, evicted like baked geometry, rebuilt on demand).
 
 ---
 

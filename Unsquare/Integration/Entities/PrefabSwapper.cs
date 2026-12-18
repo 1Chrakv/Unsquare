@@ -37,9 +37,15 @@ namespace Unsquare.Integration.Entities
                 return false;
 
             if (buildingChanged)
+            {
                 entityManager.SetComponentData(building, new PrefabRef(targetPrefab));
+                BoneBuffers.Apply(entityManager, building, targetPrefab);
+            }
             foreach (var (swap, _) in changed)
+            {
                 entityManager.SetComponentData(swap.Extension, new PrefabRef(swap.TargetPrefab));
+                BoneBuffers.Apply(entityManager, swap.Extension, swap.TargetPrefab);
+            }
             if (syncLot)
                 LotInstanceSync.Sync(entityManager, building, current.m_Prefab, targetPrefab, changed, areaMatchMeters,
                     buildingChanged ? netRemap : null);

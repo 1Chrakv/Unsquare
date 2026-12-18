@@ -3,7 +3,7 @@ import { tokenFile } from "./paths.js";
 
 /** A cage as the bridge reports it (building space, metres). */
 export interface CageJson {
-  status: "Undeformed" | "Applied" | "Pending" | "Applying" | "Failed";
+  status: "Undeformed" | "Applied" | "Pending" | "Applying" | "Failed" | "BonesRefused";
   settled: boolean;
   target: "Both" | "Building" | "Lot";
   box: { min: Vec3; max: Vec3 };
@@ -18,12 +18,21 @@ export interface CageJson {
   split: boolean;
   blendMode: string;
   terrainLift: boolean;
+  /** The requested mesh method (C# MeshMethod); Auto while the building's meshes are undeformed. */
+  meshMethod: MeshMethod;
+  /** How the applied shape draws the model (C# MeshRendering). */
+  meshRendering: "Plain" | "Baked" | "Bones";
+  /** Why Auto drew it that way (C# MeshChoice); None when forced or plain. */
+  meshChoice: "None" | "BonesOff" | "TooBent" | "NotShared" | "Shared" | "Follows";
   offGround: boolean;
   exceedsLot: boolean;
   hasGhost: boolean;
 }
 
 export type Vec3 = [number, number, number];
+
+/** Auto lets the planner pick bones or a bake; Bake and Bones force one (tool window). */
+export type MeshMethod = "Auto" | "Bake" | "Bones";
 
 export interface SessionJson {
   mode: boolean;
@@ -104,12 +113,65 @@ export interface BuildingJson {
   cage?: CageJson;
 }
 
+/** A building's meshes, bone buffers and the prefab data the game derives from mesh bounds. */
+export interface MeshesJson {
+  prefab: string;
+  meshes: (MeshJson & { lods: MeshJson[] })[];
+  /** Bones in the building's bone buffer; -1 without one, 0 while the game has its skeleton freed (out of view). */
+  boneBuffer: number;
+  skeletons: number;
+  /** The poses registered for the prefab (BonePoseSystem); matches if the bones hold them and skin each piece right. */
+  pose: { registered: number; matches: boolean; worst: number } | null;
+  geometry?: { min: Vec3; max: Vec3; size: Vec3 };
+  terraformFlat?: { x0: Vec3; z0: Vec3; x1: Vec3; z1: Vec3 };
+}
+
 export interface MeshJson {
   name: string;
   asset: string | null;
   min: Vec3;
   max: Vec3;
   vertices: number;
+  /** Bones of the render prefab: two per piece of a bone variant (2 affine, 36 for 3x3, 144 for 6x6), else 0. */
+  bones: number;
+  pieces: number;
+}
+
+export interface RenderStatsJson {
+  /** Vertex and index bytes of the meshes the game has loaded for drawing (BatchMeshSystem). */
+  meshMemoryBytes: number;
+  loadedMeshes: number;
+  /** Batch groups the game draws (ManagedBatchSystem): one group per baked shape, one per rig. */
+  batchGroups: number;
+  /** The GPU heap of procedural skeletons (ProceduralSkeletonSystem), shared with Placemaker. */
+  skeletonHeap: { allocatedBytes: number; bufferBytes: number; };
+  buildingsWithBones: number;
+  bones: number;
+  /** Buildings on Unsquare variants and their distinct prefabs, all and drawn with bones. */
+  variants: { buildings: number; bonedBuildings: number; prefabs: number; bonedPrefabs: number };
+  allocatedBytes: number;
+  smoothFrameMs: number;
+}
+
+/** Frame time percentiles over a run of frames (milliseconds), and how many frames were slower than 30/20/10 fps. */
+export interface FrameStatsJson {
+  frames: number;
+  seconds: number;
+  meanMs: number;
+  medianMs: number;
+  p95Ms: number;
+  p99Ms: number;
+  maxMs: number;
+  over33: number;
+  over50: number;
+  over100: number;
+}
+
+export interface Waypoint {
+  point: Vec3;
+  yaw?: number;
+  pitch?: number;
+  distance?: number;
 }
 
 export interface InfoJson {
@@ -131,6 +193,8 @@ export interface InfoJson {
 export interface SubObjectJson {
   id: string;
   prefab: string;
+  /** Placed by the game, not the prefab (road utility hook-ups at the building's origin); never deformed. */
+  secondary: boolean;
   world: Vec3;
   local: Vec3;
   forward: Vec3;
@@ -305,6 +369,8 @@ export class Bridge {
   resetAll = () => this.call<{ result: string }>("POST", "session/resetAll", {});
   clearHistory = () => this.call("POST", "session/clearHistory", {});
   toggleTerrain = () => this.call<{ result: string }>("POST", "session/terrain", {});
+  /** Sets how the target's meshes are drawn (tool window Model toggles). */
+  setMeshMethod = (method: MeshMethod) => this.call<{ result: string }>("POST", "session/meshMethod", { method });
   fit = () => this.call<{ result: string }>("POST", "session/fit", {});
   fitMode = (mode: "BackOnly" | "AllCorners") => this.call("POST", "session/fitMode", { mode });
   align = (side: Side) => this.call<{ result: string }>("POST", "session/align", { side });
@@ -329,9 +395,15 @@ export class Bridge {
   /** Terrain heights at building-space ground points, relative to the building's ground (or world with no building). */
   heights = async (points: [number, number][], building?: string) =>
     (await this.call<{ heights: number[] }>("POST", "terrain/heights", { points, building })).result.heights;
-  meshes = async (ref: string) =>
-    (await this.call<{ prefab: string; meshes: (MeshJson & { lods: MeshJson[] })[] }>("GET", `buildings/${encodeURIComponent(ref)}/meshes`))
-      .result;
+  meshes = async (ref: string) => (await this.call<MeshesJson>("GET", `buildings/${encodeURIComponent(ref)}/meshes`)).result;
+  /** Bone counts, memory and frame time of the city, for comparing bones with bakes. */
+  renderStats = async () => (await this.call<RenderStatsJson>("GET", "stats/render")).result;
+  /** Frame times of the next `frames` frames, collected in game (no polling gaps). */
+  frameStats = async (frames = 600) =>
+    (await this.call<FrameStatsJson>("POST", "stats/frames", { frames }, 900_000)).result;
+  /** Flies the camera through waypoints over a fixed number of frames; the frame times on the way. */
+  tour = async (waypoints: Waypoint[], frames = 1200) =>
+    (await this.call<FrameStatsJson & { camera: CameraJson }>("POST", "view/tour", { waypoints, frames }, 1_800_000)).result;
   overlay = async () =>
     (
       await this.call<{ lineRadius: number; handleDiameter: number; selectedHandleDiameter: number; axisLength: number; gizmoScreenSize: number }>(
