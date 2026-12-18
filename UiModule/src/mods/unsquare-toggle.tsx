@@ -54,7 +54,7 @@ const UnsquareFloatingToggle = ({ at }: { at: ButtonPosition }) => {
 };
 
 // The game's universal mod panel. Opening it turns any tool off and turning the mode on closes it, so the button
-// is never seen highlighted; ModMenuModeLabel shows the mode instead.
+// is never seen highlighted; ModeLabel shows the mode instead.
 const UnsquareModMenuToggle = () => {
     const position = useValue(buttonPosition$);
     const { translate } = useLocalization();
@@ -76,12 +76,11 @@ const GuardedModMenuToggle = () => (
 const modeLabelKey = "Unsquare.ModeLabel";
 const modeLabelFallback = "Unsquare mode";
 
-// With the button in the closed mod panel nothing else shows that the mode is on.
-const ModMenuModeLabel = () => {
+// Shows the mode is on in every button position; in the mod menu position it is the only sign, the panel closes.
+const ModeLabel = () => {
     const active = useValue(modeActive$);
-    const position = useValue(buttonPosition$);
     const { translate } = useLocalization();
-    if (!active || position !== "ModMenu")
+    if (!active)
         return null;
     return (
         <div className={styles.modeLabelRow}>
@@ -90,9 +89,9 @@ const ModMenuModeLabel = () => {
     );
 };
 
-export const GuardedModMenuModeLabel = () => (
+export const GuardedModeLabel = () => (
     <Guard name="mode label">
-        <ModMenuModeLabel />
+        <ModeLabel />
     </Guard>
 );
 
