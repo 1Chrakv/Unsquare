@@ -1,5 +1,4 @@
 import { bindValue, trigger, useValue } from "cs2/api";
-import { game } from "cs2/bindings";
 import { useLocalization } from "cs2/l10n";
 import { ModuleRegistry } from "cs2/modding";
 import { FloatingButton, Tooltip } from "cs2/ui";
@@ -54,24 +53,20 @@ const UnsquareFloatingToggle = ({ at }: { at: ButtonPosition }) => {
     );
 };
 
-// The game's universal mod panel; the panel closes so it doesn't cover the building to edit.
+// The game's universal mod panel; it stays open, so the button shows the new state right away.
 const UnsquareModMenuToggle = () => {
     const active = useValue(modeActive$);
     const position = useValue(buttonPosition$);
     const { translate } = useLocalization();
     if (position !== "ModMenu")
         return null;
-    const select = () => {
-        toggleMode();
-        game.closeGamePanel(game.GamePanelType.ModsMenu);
-    };
     return (
         <Tooltip tooltip={translate(tooltipKey, tooltipFallback)} direction="left">
             <FloatingButton
                 src={icon}
                 selected={active}
                 className={active ? styles.modMenuOn : undefined}
-                onSelect={select}
+                onSelect={toggleMode}
             />
         </Tooltip>
     );

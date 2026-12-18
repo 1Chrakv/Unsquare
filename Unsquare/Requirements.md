@@ -388,7 +388,7 @@ only when shared off, so they test the planner rather than the city's rig sharin
 | UI-009 | Switching the align section to height turns the side buttons into level buttons (log `Levelling …`) and dims the align mode toggle; switching back aligns again | 181 | suite+review:toolwindow |
 | UI-010 | The window's undo and redo buttons work and are disabled when there is nothing to undo or redo | 182 | suite+review:toolwindow |
 | UI-011 | The button position option moves the Unsquare button at once (top left, top right, bottom toolbar); it is never shown twice, highlights while the mode is on and toggles it everywhere | 183 | suite+review:toolwindow |
-| UI-012 | The mod menu position puts the Unsquare button in the game's mod panel (Paradox Mods button, bottom right) and nowhere else; it is white while the mode is on and blue while off; pressing it toggles the mode and closes the panel | – | suite+review:toolwindow |
+| UI-012 | The mod menu position puts the Unsquare button in the game's mod panel (Paradox Mods button, bottom right) and nowhere else; it is white while the mode is on and blue while off; pressing it toggles the mode and the panel stays open, showing the new state at once | – | suite+review:toolwindow |
 | UI-013 | In Auto the Bones/Baked toggle shows the method Auto chose, dimmed, with a short reason in its tooltip (e.g. no other building shares the bent model), and ignores clicks; after Force it is enabled and switches the method | – | suite+review:toolwindow |
 
 ## FLEXIT – FlexIt import (`specs/flexit.spec.ts`)

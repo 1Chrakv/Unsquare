@@ -293,7 +293,7 @@ describe("UI – the tool window and the mode button", () => {
     });
   });
 
-  it("UI-012 the mod menu position puts the button in the game's mod panel; pressing it toggles the mode and closes the panel", async () => {
+  it("UI-012 the mod menu position puts the button in the game's mod panel; pressing it toggles the mode, the panel stays open", async () => {
     const saved = (await bridge.settings()).ButtonPosition;
     const shots: Record<string, string> = {};
     const visible = (icon: string) => async () => {
@@ -318,11 +318,18 @@ describe("UI – the tool window and the mode button", () => {
       const before = (await session()).mode;
       expect(inPanel.active, "highlighted while on").toBe(before);
       shots.panel = await shot("UI-012-panel", { maxPx: 1600 });
-      await clickButton("unsquare-mode");
-      expect((await session()).mode, "the button toggles").toBe(!before);
+      for (const on of [!before, before]) {
+        await clickButton("unsquare-mode");
+        expect((await session()).mode, "the button toggles").toBe(on);
+        const after = await button("unsquare-mode");
+        expect(after?.visible, "the panel stays open").toBe(true);
+        expect(after?.active, `shows the mode ${on ? "on" : "off"} at once`).toBe(on);
+        if (!on) shots.off = await shot("UI-012-off", { maxPx: 1600 });
+      }
+      await clickButton("ParadoxMods");
       await waitForUi(async () => (await iconCount("unsquare-mode")) === 0, "the mod panel to close");
-      shots.toggled = await shot("UI-012-toggled", { maxPx: 1600 });
     } finally {
+      if ((await button("unsquare-mode"))?.visible) await clickButton("ParadoxMods");
       await bridge.setSettings({ ButtonPosition: saved });
       if (!(await session()).mode) await bridge.mode(true);
     }
@@ -331,8 +338,8 @@ describe("UI – the tool window and the mode button", () => {
       shots,
       focus:
         "First shot: no Unsquare button anywhere, the game's Paradox Mods button bottom right. Second: the mod panel " +
-        "open with the Unsquare button in it, white with a dark icon (mode on), clearly unlike the blue buttons of " +
-        "other mods. Third: the panel closed after pressing it.",
+        "open with the Unsquare button white with a dark icon (mode on), clearly unlike the blue buttons of other " +
+        "mods. Third: the panel still open after pressing it, the button blue like the others (mode off).",
     });
   });
 
