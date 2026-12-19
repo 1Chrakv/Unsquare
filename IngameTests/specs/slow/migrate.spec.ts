@@ -57,7 +57,17 @@ async function load(save: string) {
   await bridge.load(save);
   await bridge.speed(0);
   await bridge.mode(true);
+  expectGameContent(save);
   return log;
+}
+
+/** A pending mod update (Paradox Mods) can start the game without asset packs: their buildings then load unknown. */
+function expectGameContent(save: string) {
+  const missing = (fs.readFileSync(playerLog, "utf8").match(/Unknown prefab ID[^\n]*/g) ?? [])
+    .filter((line) => !/__uq|Placemaker Shape/.test(line));
+  if (missing.length > 0)
+    throw new Error(`${save} loaded without game content (${missing.length} unknown prefab IDs, e.g. ${missing[0]}); `
+      + "check Modding.log for a pending mod update");
 }
 
 /** Loads an old save through the legacy manifest; returns the restore counts and the old-format building count. */

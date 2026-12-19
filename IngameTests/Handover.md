@@ -26,9 +26,13 @@ The upgrade is tested on a data folder that the real 1.1.0 build wrote (profile 
   004, 005, 006, 007 and 008 passed; MIGRATE-006 prunes A's shapes and *Restore shapes* brings them back.
   - The saves have no dash, so the bridge refuses to save over them. MIGRATE-003 now converts them into a run copy.
   - MIGRATE-009 ran after MIGRATE-003 had converted Old11 in place and found no old-format line; it now runs first.
-- **Next:** rerun MIGRATE-003 and 009. The rerun at 18:44 doesn't count: Placemaker 2.0.1's auto-update hung from
-  18:43 (`.cache\Mods\pdx_mods\.downloading\163638_27`), and every start since then lacked Placemaker and the
-  regional packs (233 unknown prefab IDs, 182 failed restores on Old11). Check `Modding.log` lists Placemaker first.
+- **Rerun with Placemaker 2.0.1 (19:32):** MIGRATE-009 passed, and MIGRATE-003 passed for Old11 and Old10. Old11's
+  10 row houses now convert without differences, so #48 did not show with 2.0.1.
+- **Pending mod updates hide game content:** while Paradox Mods downloads a mod update (Placemaker 2.0.1 from 18:43,
+  2.0.2 from 19:45, `.cache\Mods\pdx_mods\.downloading`), the game starts without that mod and the regional packs.
+  Runs in that window are void (18:44 rerun; Upgrade11A in the 19:32 rerun lost its 11 regional buildings on both
+  sides). `load()` in `migrate.spec.ts` now fails on any unknown non-variant prefab ID.
+- **Next:** once the update is installed, rerun MIGRATE-003 for Upgrade11A (`-t MIGRATE-003`).
 
 ## Phase 4 status (branch `feature/ingame-phase4`, 2026-12-01)
 
