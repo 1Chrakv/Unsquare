@@ -8,7 +8,8 @@ export interface BuildingShape {
   ref: string;
   prefab: string;
   extensions: string[];
-  areas: { prefab: string; points: Vec3[] }[];
+  /** `mods`: component types other mods put on the area; such areas are theirs and left out of the comparison. */
+  areas: { prefab: string; points: Vec3[]; mods?: string[] }[];
   nodes: Vec3[];
   /** Terrain at four lot points (25 % in from each side), relative to the building's ground. */
   heights: number[];
@@ -21,7 +22,8 @@ export async function cityShapes(): Promise<CityShapes> {
   const shapes: CityShapes = {};
   for (const building of await bridge.find({ variant: true, limit: 5000 })) {
     const info = await bridge.info(building.ref);
-    const areas = (await bridge.areas(building.ref)).map((area) => ({ prefab: area.prefab, points: area.local }));
+    const areas = (await bridge.areas(building.ref))
+      .map((area) => ({ prefab: area.prefab, points: area.local, mods: area.mods ?? [] }));
     const nodes = (await bridge.nets(building.ref)).nodes.filter((node) => !node.deleted).map((node) => node.local);
     const [w, d] = building.lotSize ?? [0, 0];
     const points: [number, number][] = [[-w, -d], [w, -d], [-w, d], [w, d]].map(([x, z]) => [x * 2, z * 2]);
@@ -76,7 +78,11 @@ export function keepShapes(label: string, shapes: CityShapes) {
 }
 
 // Areas come back in another entity order after a load: match each by prefab and nearest centroid in plan.
-function compareAreas(ref: string, before: BuildingShape["areas"], after: BuildingShape["areas"]): string[] {
+// Areas another mod tagged are its own: Placemaker regrows its garden pieces after a swap, its layout, not ours (#48).
+function compareAreas(ref: string, allBefore: BuildingShape["areas"], allAfter: BuildingShape["areas"]): string[] {
+  const own = (areas: BuildingShape["areas"]) => areas.filter((area) => !area.mods?.length);
+  const before = own(allBefore);
+  const after = own(allAfter);
   if (before.length !== after.length) return [`${ref}: ${before.length} → ${after.length} areas`];
   const left = [...after];
   const problems: string[] = [];

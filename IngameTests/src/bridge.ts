@@ -205,6 +205,8 @@ export interface AreaJson {
   id: string;
   prefab: string;
   local: Vec3[];
+  /** Component types other mods put on the area (e.g. Placemaker's `PolishPiece` on its garden pieces). */
+  mods: string[];
 }
 
 export interface NetsJson {
