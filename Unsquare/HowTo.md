@@ -24,6 +24,7 @@ Save:         SavedCageWriteSystem ─▶ base + SavedCage in the save ─▶ Sa
 Next session: first OnGamePreload ─▶ archive legacy entries ─▶ VariantHousekeeper (legacy prune, cache eviction)
               OnGamePreload ─▶ re-create legacy manifest entries (saves from before 1.2)
               first OnUpdate after load ─▶ RestoreSavedCages (assets + BoundsCache reused, else rebaked)
+              ─▶ swaps once initialized, still during the loading screen
               OnGameLoadingComplete ─▶ PrepareVariantPrefab ─▶ mark used legacy variants
 
 PrepareVariantPrefab = SimDataCopier + VariantArchetype + upgrade setup (UpgradeRegistration, UpgradeOwnership).

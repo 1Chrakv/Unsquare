@@ -75,6 +75,7 @@ namespace Unsquare.Integration.Systems
         private EntityQuery _repairQuery; // also upgrade extensions, which have no Building
         private bool _stateLoaded; // housekeeping ran (first preload); the legacy files may be read before
         private bool _simulationReady;
+        private bool _cityLoading; // a game or editor city: load restores swap during its loading screen already
         private Action<Entity> _buildingChanged;
 
         event Action<Entity> IVariantPipeline.BuildingChanged
@@ -128,6 +129,9 @@ namespace Unsquare.Integration.Systems
                 Any = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<Extension>() },
                 None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
             });
+            _legacyCandidateQuery = GetEntityQuery(
+                ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(),
+                ComponentType.Exclude<SavedCage>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             _savedCageQuery = GetEntityQuery(
                 ComponentType.ReadOnly<SavedCage>(), ComponentType.ReadOnly<Building>(),
                 ComponentType.ReadOnly<PrefabRef>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
@@ -185,6 +189,7 @@ namespace Unsquare.Integration.Systems
             SaveSwaps.Clear();
             _savedCagesPending = false;
             _simulationReady = false;
+            _cityLoading = (mode & GameMode.GameOrEditor) != 0;
 
             // First preload of the session: nothing is registered yet, so pruning cannot strand a live prefab.
             if (!_stateLoaded)
@@ -939,7 +944,7 @@ namespace Unsquare.Integration.Systems
                 if (_swapGroups.IsHeld(building))
                     continue;
                 // A new prefab entity keeps Created until PrefabInitializeSystem has filled its data.
-                if (!_simulationReady || !IsInitialized(swap))
+                if (!MaySwap(swap) || !IsInitialized(swap))
                     continue;
                 _finished.Add((building, TrySwap(building, swap)));
             }
@@ -959,11 +964,14 @@ namespace Unsquare.Integration.Systems
         {
             if (_swaps.TryGetValue(building, out var swap))
                 return !EntityManager.Exists(building) || EntityManager.HasComponent<Deleted>(building) ||
-                       (_simulationReady && IsInitialized(swap))
+                       (MaySwap(swap) && IsInitialized(swap))
                     ? SwapMemberState.Ready
                     : SwapMemberState.Waiting;
             return _debouncer.TryPeek(building, out _) ? SwapMemberState.Waiting : SwapMemberState.Done;
         }
+
+        // Load restores go before the loading screen ends: other mods (Placemaker) reshape plain-looking buildings then.
+        private bool MaySwap(PendingSwap swap) => _simulationReady || (_cityLoading && swap.IsLoadRestore);
 
         private bool IsInitialized(PendingSwap swap)
         {
@@ -981,9 +989,13 @@ namespace Unsquare.Integration.Systems
         {
             try
             {
-                if (swap.ExpectedCurrent != Entity.Null &&
+                if (swap.IsLoadRestore &&
                     EntityManager.TryGetComponent(building, out PrefabRef now) && now.m_Prefab != swap.ExpectedCurrent)
-                    return HandOverLoadSwap(building, swap, now.m_Prefab);
+                {
+                    if (!IsForeignReshape(building, swap))
+                        return HandOverLoadSwap(building, swap, now.m_Prefab);
+                    swap = swap.FromAnyPrefab();
+                }
                 if (!HasInstanceArchetype(swap))
                     return false;
                 if (_prefabSystem.TryGetEntity(swap.BasePrefab, out var donor) && donor != swap.TargetPrefab)
@@ -1078,6 +1090,13 @@ namespace Unsquare.Integration.Systems
 
             /// <summary>Prefab the building must still be on; Entity.Null to swap from any.</summary>
             public Entity ExpectedCurrent { get; }
+
+            /// <summary>A saved cage restored at load: from the base the save holds, without lot sync.</summary>
+            public bool IsLoadRestore => ExpectedCurrent != Entity.Null;
+
+            /// <summary>The same swap from whatever prefab the building is on, with its lot items moved.</summary>
+            public PendingSwap FromAnyPrefab() =>
+                new(TargetPrefab, BasePrefab, Spec, Extensions, syncLot: true, expectedCurrent: Entity.Null);
         }
 
         private sealed class PendingLevelUp

@@ -23,6 +23,7 @@ namespace Unsquare.Integration.Systems
         private readonly LegacyManifestStore _legacy = new();
         private readonly HashSet<string> _archivedKeys = new(StringComparer.Ordinal); // missing in the loaded city
         private EntityQuery _savedCageQuery;
+        private EntityQuery _legacyCandidateQuery; // buildings without a saved cage
         private bool _savedCagesPending;
         private bool _legacyLoaded;
         private bool _legacyTrusted; // false: the manifest was rebuilt or replaced, so nothing is pruned this session
@@ -94,12 +95,13 @@ namespace Unsquare.Integration.Systems
             }
         }
 
-        // Saved cages are still on their bases here, so a building on a variant was loaded from an old save.
+        // Saved cages may already be swapped to their variants here, but keep SavedCage: a building on a variant
+        // without one was loaded from an old save.
         private int CountLegacyBuildings()
         {
             int count = 0;
             var convertible = new Dictionary<Entity, bool>();
-            using var prefabRefs = _buildingQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp);
+            using var prefabRefs = _legacyCandidateQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp);
             foreach (var prefabRef in prefabRefs)
             {
                 if (!convertible.TryGetValue(prefabRef.m_Prefab, out bool converts))
@@ -146,6 +148,17 @@ namespace Unsquare.Integration.Systems
                 return false;
             name = _prefabSystem.GetObsoleteID(data).GetName();
             return name != null && VariantNaming.IsVariantName(name);
+        }
+
+        // Another mod (Placemaker) bent the saved base before its shape came back: no level-up, so the saved shape
+        // replaces the bend like a takeover, with the lot items moved from the other mod's layout.
+        private bool IsForeignReshape(Entity building, PendingSwap swap)
+        {
+            if (!_foreign.IsReshapeOf(building, swap.ExpectedCurrent))
+                return false;
+            Mod.Log.Info($"Building {building} was reshaped by another mod before its saved shape was restored: " +
+                         "swapping it to the saved shape.");
+            return true;
         }
 
         // The save's base was replaced before its shape came back: a finished level-up carries the cage over, anything
@@ -372,7 +385,7 @@ namespace Unsquare.Integration.Systems
         {
             var keys = new HashSet<string>(StringComparer.Ordinal);
             var seenPrefabs = new HashSet<Entity>();
-            using var prefabRefs = _buildingQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp);
+            using var prefabRefs = _legacyCandidateQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp);
             foreach (var prefabRef in prefabRefs)
             {
                 if (!seenPrefabs.Add(prefabRef.m_Prefab))
@@ -389,7 +402,7 @@ namespace Unsquare.Integration.Systems
                     VariantNaming.IsVariantName(prefab.name))
                     keys.Add(ManifestEntry.MakeKey(prefab.GetType().Name, prefab.name));
             }
-            // Saved cages are still on their base here, so a converted city drops out of its legacy entries.
+            // Saved cages are left out (swapped or not), so a converted city drops out of its legacy entries.
             return keys;
         }
     }
