@@ -1,11 +1,10 @@
 import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { bridge } from "../../src/bridge.js";
 import { corner, Face } from "../../src/expect.js";
 import { building, cleanUp, loadFixture } from "../../src/fixture.js";
 import { game, ModDataBackup, waitUntil } from "../../src/game.js";
+import { gameLoaded, keepLogs, sceneLog } from "../../src/headless.js";
 import { LogWatch } from "../../src/log.js";
 import { deployedMod, playerLog } from "../../src/paths.js";
 import { move, target } from "../../src/setup.js";
@@ -93,32 +92,3 @@ describe("SAVE – saving and loading across restarts", () => {
     }
   }, Timeout);
 });
-
-const gameLogs = () => {
-  const dir = path.join(path.dirname(playerLog), "Logs");
-  return fs.readdirSync(dir).filter((name) => name.endsWith(".log")).map((name) => path.join(dir, name));
-};
-
-/** Copies the game's logs into the run's folder. */
-function keepLogs(label: string) {
-  const dir = path.join(process.env.UNSQUARE_RUN_DIR ?? os.tmpdir(), label);
-  fs.mkdirSync(dir, { recursive: true });
-  for (const file of [playerLog, ...gameLogs()]) fs.copyFileSync(file, path.join(dir, path.basename(file)));
-}
-
-/** The game (not the main menu, which a start may load first) finished loading. */
-function gameLoaded(lines: string[]) {
-  const game = lines.findIndex((line) => /Loading mode Game\b/.test(line));
-  return game >= 0 && lines.slice(game).some((line) => /Loading completed/.test(line));
-}
-
-/**
- * Lines of SceneFlow.log of the start that opened `metadata` (its configuration line names it). Windows doesn't
- * update the modified time of a log the game holds open, so that can't tell the starts apart.
- */
-function sceneLog(metadata: string): string[] {
-  const file = path.join(path.dirname(playerLog), "Logs", "SceneFlow.log");
-  if (!fs.existsSync(file)) return [];
-  const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
-  return lines.some((line) => line.includes(`"startGame":"${metadata}"`)) ? lines : [];
-}

@@ -16,7 +16,8 @@ both; `IngameTests/Fixture.md` describes the test city.
 | `claude:<charter>` | Claude drives the game along a charter (`/ingame-explore <charter>`) |
 
 Flags after the check: `input` (needs synthetic mouse/keys, phase 3), `needs-mod:<mod>` and `needs-save:<kind>`
-(skipped when the precondition is missing), `needs-build` (rebuilds the mod).
+(skipped when the precondition is missing), `needs-build` (rebuilds the mod), `needs-profile:<version>` (a data
+folder an older version wrote, `npm run profile`; see `IngameTests/Fixture.md`).
 
 Rules: a requirement ID is never reused or renumbered; a removed requirement keeps its row with *(removed)*. New
 features add requirements and tests in the same change.
@@ -353,6 +354,23 @@ only when shared off, so they test the planner rather than the city's rig sharin
 | LEGACY-013 | After a retire, an unconverted 1.1 save shows the restore popup with the count; *Restore shapes* restores only this city's variants and the next load shows the convert popup | 218 | suite-slow, input, needs-save:1.1 |
 | LEGACY-014 | A converted save loaded while the manifest has entries shows the finish popup with the entry count; none in a plain city, a new game, or with the reminders hidden | 219 | suite-slow, input, needs-save:1.1 |
 | LEGACY-015 | Pre-release manifests are discarded with `Variant manifest has an old format …` | Setup 5 | suite-slow |
+
+## MIGRATE – Upgrade from 1.1 (`specs/slow/upgrade/migrate.spec.ts`)
+
+Each block starts the game on a copy of the data folder, settings and saves that the 1.1.0 build itself left.
+Temporary: once players are past 1.1, remove the group as `IngameTests/specs/slow/upgrade/README.md` says.
+
+| ID | Requirement | Rows | Check |
+|---|---|---|---|
+| MIGRATE-001 | The first start on a 1.1 data folder archives every manifest entry, prunes none that 1.1 just used, keeps every asset an entry lists, and logs no errors | – | suite-slow, needs-profile:1.1.0 |
+| MIGRATE-002 | Every 1.1 save loads its shapes through the manifest: no failed restore (except Placemaker-base variants), no `Unknown prefab ID …__uq`, no asset rebaked; the popup counts every building on a variant | – | suite-slow, needs-profile:1.1.0 |
+| MIGRATE-003 | A 1.1 save saved over itself loads without the manifest files with the same variants, extensions, lot areas, paths and terrain (1 cm, 5 cm) as the legacy load, and no popup | – | suite-slow+review:mesh, needs-profile:1.1.0 |
+| MIGRATE-004 | Legacy shapes, a legacy building edited in 1.2, a reset legacy building and a new shape saved together all come back from the save | – | suite-slow, needs-profile:1.1.0 |
+| MIGRATE-005 | Saving a 1.1 save under a new name converts the copy; the original still loads in the old format with all its shapes and the popup | – | suite-slow, needs-profile:1.1.0 |
+| MIGRATE-006 | An older save of the same city whose entries were pruned at the first start (with a 0.5 GB cache) shows the archived state; after *Restore shapes* it loads with every shape | – | suite-slow, needs-profile:1.1.0, needs-save:upgrade11A |
+| MIGRATE-007 | A 1.1 city saved while its shapes were archived (popup ignored) gets them back after *Restore shapes* | – | suite-slow, needs-profile:1.1.0 |
+| MIGRATE-008 | A building on a 1.1 variant levels up with its shape; saving converts the new level, which loads without the manifest | – | suite-slow, needs-profile:1.1.0 |
+| MIGRATE-009 | Variants on Placemaker's runtime prefabs are the only failed restores of a 1.1 save; nothing else fails or logs errors | – | suite-slow, needs-profile:1.1.0 |
 
 ## CACHE – Geometry cache (`specs/cache.spec.ts`)
 

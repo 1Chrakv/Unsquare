@@ -1,5 +1,9 @@
 # Handover: in-game test automation, phase 4
 
+## Upgrade tests 1.1.0 → 1.2 (2026-12-19)
+
+Results and the open issue (#48): `specs/slow/upgrade/README.md`.
+
 ## Phase 4 status (branch `feature/ingame-phase4`, 2026-12-01)
 
 Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow after their PR into `develop`.
