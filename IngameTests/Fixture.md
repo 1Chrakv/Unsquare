@@ -82,7 +82,20 @@ Building `v1.1.0` (game closed for every step but the starts):
 2. `npm run profile -- apply v1.1.0-lean`, deploy the `v1.1.0` tag (Release, from a worktree) and open each save once:
    `npm run profile -- start UnsquareTest-Old11 v110-old11 "Restored \d+ variants"` (kills the game after the load,
    before an autosave).
-3. Optionally, in 1.1.0 by hand: `UnsquareTest-Upgrade11A/B` on the fixture city (kinds `upgrade11A/B`).
+3. Optionally, in 1.1.0 by hand: `UnsquareTest-Upgrade11A/B` on the fixture city (kinds `upgrade11A/B`). Load
+   the fixture paused, steps of 0.5 m or more, never save over it:
+   - plainHouse: Both mode, top face up 3 m, one top corner 2 m sideways. sameTypeA and sameTypeB: the same shape
+     (top face 2 m along X).
+   - gardenHouse: Building mode top up 2 m; Lot mode back-left corner 3 m out; Alt+B blending on.
+   - slopeHouse: Alt+G (back only). risingSlopeHouse: top up 2 m, then Alt+T (terrain lift off).
+   - carPark: Alt+4, one top corner 3 m. school: main top 2 m, then the classroom wing's corner 2 m. hospital:
+     Building mode, street face 2 m.
+   - park: Lot mode only, one corner 4 m. growableL1: top up 2 m. turnedNeighbour: Alt+Shift+← in flush mode.
+     storefront: roof up 2 m. backRoad (FR_Hospital): Lot mode, left edge 3 m.
+   - Eyedropper one copy of plainHouse onto a free lot; deform footpathHouse and reset it (Alt+Backspace); change
+     one setting (step size).
+   - Save as `UnsquareTest-Upgrade11A`. Then plainHouse's top another 2 m and sameTypeB's own shape (a top corner
+     1.5 m); save as `UnsquareTest-Upgrade11B`, load B once more and quit.
 4. `npm run profile -- snapshot v1.1.0 1.1.0 UnsquareTest-Old11 UnsquareTest-Old10 [UnsquareTest-Upgrade11A …]`,
    then `npm run profile -- restore` and deploy the current Debug build again.
 

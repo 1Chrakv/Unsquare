@@ -1,5 +1,30 @@
 # Handover: in-game test automation, phase 4
 
+## Upgrade tests 1.1.0 → 1.2 (branch `feature/upgrade-tests`, 2026-12-19)
+
+The upgrade is tested on a data folder that the real 1.1.0 build wrote (profile `v1.1.0`, `Fixture.md`). It holds
+`UnsquareTest-Old11` and `UnsquareTest-Old10`. `migrate.spec.ts` (MIGRATE-001…009) and
+`LegacyCompatibilityTests` (names of 1,406 archived 1.0/1.1 entries unchanged) cover it.
+
+- **Stage A (old saves only), Debug:** MIGRATE-001, 002, 004, 005, 007, 008 and 009 passed. MIGRATE-006 waits for
+  `upgrade11A`.
+  - MIGRATE-003 found #48: with Placemaker 2.0.0, deformed row houses are bent by Placemaker before their saved shape
+    comes back. The level-up carry then remaps their lot areas from Placemaker's layout.
+  - All other differences were heights of areas and paths that the load swap re-projects on the terrain (up to 0.95 m
+    on CityPark03's paths, which look right in game). The snapshot now compares lot items in plan, with terrain
+    tolerance 10 cm.
+- **Rollback 1.2 → 1.1.0 → 1.2** (`rollback` in `.testruns`):
+  - 1.1.0 loads the old save (146 restored, no unknown IDs), and the converted save loads plain. Its Player.log has
+    `Not serializable type: …SavedCage` and no crash.
+  - Its orphan sweep deleted no file (skipped: a lot-only entry lists no assets), and the archive is kept.
+  - Back in 1.2 without saving in 1.1, the converted save restores 124 of 124 and the old one is still legacy.
+- **Release build** (`release`): the first start on the profile writes the archive (146 entries) with nothing
+  pruned or evicted. Old10 restores 146 with no unknown IDs, and its autosave writes `124 … as base + cage`. That
+  autosave loads with manifest and archive aside: `Saved cages: 124 … 0 failed`.
+- **Regression:** `legacy`, `save` and `cache` slow specs, 24 of 24 passed on develop Debug.
+- **Next:** stage B. The user builds `UnsquareTest-Upgrade11A/B` in 1.1.0 (fixture kinds `upgrade11A/B`,
+  checklist in `Fixture.md`), then `npm run profile -- snapshot v1.1.0 …` and a rerun of `migrate.spec.ts`.
+
 ## Phase 4 status (branch `feature/ingame-phase4`, 2026-12-01)
 
 Parts 1 (other mods) and 2 (old saves) are written; the charters (part 3) follow after their PR into `develop`.
