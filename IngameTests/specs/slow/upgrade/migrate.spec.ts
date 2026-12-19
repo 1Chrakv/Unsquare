@@ -1,18 +1,18 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { bridge, type BuildingJson } from "../../src/bridge.js";
-import { corner, Face } from "../../src/expect.js";
-import { readFixture, saveExists, skip, type SaveKind, type TestContext } from "../../src/fixture.js";
-import { game, ModDataBackup } from "../../src/game.js";
-import { LogWatch } from "../../src/log.js";
-import { modData, playerLog } from "../../src/paths.js";
-import { applyProfile, hasProfile, profileManifest, readProfile, restoreDevData, restoreProfileSaves } from "../../src/profile.js";
-import { pack } from "../../src/review.js";
-import { cityShapes, compareShapes, keepShapes, type CityShapes } from "../../src/snapshot.js";
-import { move, target } from "../../src/setup.js";
-import { dialog, waitForUi } from "../../src/ui.js";
-import { lookAt, shot } from "../../src/view.js";
+import { bridge, type BuildingJson } from "../../../src/bridge.js";
+import { corner, Face } from "../../../src/expect.js";
+import { readFixture, saveExists, skip, type SaveKind, type TestContext } from "../../../src/fixture.js";
+import { game, ModDataBackup } from "../../../src/game.js";
+import { LogWatch } from "../../../src/log.js";
+import { modData, playerLog } from "../../../src/paths.js";
+import { pack } from "../../../src/review.js";
+import { move, target } from "../../../src/setup.js";
+import { dialog, waitForUi } from "../../../src/ui.js";
+import { lookAt, shot } from "../../../src/view.js";
+import { applyProfile, hasProfile, profileManifest, readProfile, restoreDevData, restoreProfileSaves } from "./profile.js";
+import { cityShapes, compareShapes, keepShapes, type CityShapes } from "./snapshot.js";
 
 // The upgrade from 1.1.0: every block starts the game on a copy of the data folder, settings and saves that the
 // 1.1.0 build itself left (profile, `npm run profile`), and puts the developer's folder back afterwards.
@@ -21,8 +21,14 @@ const Popup = "Changes in how Unsquare saves its deformations";
 const Timeout = 2_400_000;
 const ManifestFiles = ["variants.json", "variants.json.bak", "variants.archive.json", "variants.archive.json.bak"];
 
-/** Old saves of the profile by kind; Upgrade11A/B only exist once the user built them in 1.1.0 (stage B). */
-const oldSaves: SaveKind[] = ["1.1", "1.0", "upgrade11A"];
+/** Saves built by hand in 1.1.0 on the fixture city (README.md); they live only in the profile, not in fixture.json. */
+const UpgradeSaves = { upgrade11A: "UnsquareTestUpgrade11A", upgrade11B: "UnsquareTestUpgrade11B" };
+type OldSave = SaveKind | keyof typeof UpgradeSaves;
+const saveName = (kind: OldSave): string | undefined =>
+  kind in UpgradeSaves ? UpgradeSaves[kind as keyof typeof UpgradeSaves] : readFixture().saves?.[kind as SaveKind];
+
+/** Old saves of the profile by kind; Upgrade11A/B only exist in a profile built with them. */
+const oldSaves: OldSave[] = ["1.1", "1.0", "upgrade11A"];
 
 let assetsAtStart: string[] = [];
 
@@ -44,9 +50,9 @@ function useProfile() {
 }
 
 /** The save of that kind if the profile holds it; else the test is skipped. */
-function profileSave(context: TestContext, kind: SaveKind): string {
+function profileSave(context: TestContext, kind: OldSave): string {
   if (!hasProfile(Profile)) skip(context, `no profile '${Profile}' (npm run profile, see Fixture.md)`);
-  const name = readFixture().saves?.[kind];
+  const name = saveName(kind);
   if (!name || !readProfile(Profile).saves.includes(name) || !saveExists(name))
     skip(context, `profile '${Profile}' holds no '${kind}' save`);
   return name!;
@@ -134,10 +140,10 @@ describe("MIGRATE – the first start of 1.2 on a 1.1 data folder", () => {
   }, Timeout);
 
   it("MIGRATE-002 every 1.1 save loads its shapes from the manifest without rebaking", async (context) => {
-    const saves = oldSaves.filter((kind) => readFixture().saves?.[kind] && readProfile(Profile).saves.includes(readFixture().saves![kind]!));
+    const saves = oldSaves.filter((kind) => saveName(kind) && readProfile(Profile).saves.includes(saveName(kind)!));
     if (saves.length === 0 || !hasProfile(Profile)) skip(context, "no old save in the profile");
     for (const kind of saves) {
-      const save = readFixture().saves![kind]!;
+      const save = saveName(kind)!;
       const files = ModDataBackup.assetFiles();
       const result = await loadLegacy(save);
       expect(result.restored, `${save}: restored variants`).toBeGreaterThan(0);
@@ -245,12 +251,12 @@ describe("MIGRATE – converting 1.1 saves", () => {
   }, Timeout);
 
   it("MIGRATE-003 a 1.1 save saved over itself loads the same shapes, lot items and terrain from the save alone", async (context) => {
-    const saves = oldSaves.filter((kind) => readFixture().saves?.[kind] && hasProfile(Profile) && readProfile(Profile).saves.includes(readFixture().saves![kind]!));
+    const saves = oldSaves.filter((kind) => saveName(kind) && hasProfile(Profile) && readProfile(Profile).saves.includes(saveName(kind)!));
     if (saves.length === 0) skip(context, "no old save in the profile");
     const shots: Record<string, string> = {};
     const problems: string[] = [];
     for (const kind of saves) {
-      const save = readFixture().saves![kind]!;
+      const save = saveName(kind)!;
       const tag = kind.replace(/\W/g, "_"); // screenshot names allow no dots
       await loadLegacy(save);
       const legacy = await cityShapes();

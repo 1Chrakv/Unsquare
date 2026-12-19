@@ -1,12 +1,12 @@
-// Data folders of older mod versions for upgrade tests (src/profile.ts). The game must be closed for every command
+// Data folders of older mod versions for upgrade tests (profile.ts beside this file, `npm run profile`). The game must be closed for every command
 // but `start`, which starts it on a save without the bridge and kills it after the load.
 // Usage:
-//   tsx scripts/profile.ts lean <name> <save...>                 profile from the current manifest's entries and assets
-//   tsx scripts/profile.ts snapshot <name> <version> <save...>   profile from the current data folder
-//   tsx scripts/profile.ts apply <name> | restore | status
-//   tsx scripts/profile.ts start <save> <label> [regex...]       start on a save, wait for the log lines, kill
-import { startOnSave } from "../src/headless.js";
-import { applyProfile, leanProfile, profileApplied, restoreDevData, snapshotProfile } from "../src/profile.js";
+//   npm run profile -- lean <name> <save...>                 profile from the current manifest's entries and assets
+//   npm run profile -- snapshot <name> <version> <save...>   profile from the current data folder
+//   npm run profile -- apply <name> | restore | status
+//   npm run profile -- start <save> <label> [regex...]       start on a save, wait for the log lines, kill
+import { startOnSave } from "../../../src/headless.js";
+import { applyProfile, leanProfile, profileApplied, restoreDevData, snapshotProfile } from "./profile.js";
 
 const [command, ...args] = process.argv.slice(2);
 
@@ -42,6 +42,6 @@ switch (command) {
     break;
   }
   default:
-    console.error("Commands: lean, snapshot, apply, restore, status, start (see the header of scripts/profile.ts).");
+    console.error("Commands: lean, snapshot, apply, restore, status, start (see the header of this file).");
     process.exit(2);
 }

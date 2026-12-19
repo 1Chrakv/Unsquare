@@ -24,8 +24,6 @@
     "1.1": "UnsquareTest-Old11",
     "1.0": "UnsquareTest-Old10",
     "Placemaker": "Testfield 21 with placemaker",
-    "FlexIt": "UnsquareTest-FlexIt",
-    "upgrade11A": "UnsquareTestUpgrade11A",
-    "upgrade11B": "UnsquareTestUpgrade11B"
+    "FlexIt": "UnsquareTest-FlexIt"
   }
 }

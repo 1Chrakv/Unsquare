@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { bridge, type Vec3 } from "./bridge.js";
+import { bridge, type Vec3 } from "../../../src/bridge.js";
 
 /** What a deformed building looks like after a load: its variant, extensions, lot items and ground. */
 export interface BuildingShape {

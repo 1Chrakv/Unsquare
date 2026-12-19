@@ -1,39 +1,8 @@
 # Handover: in-game test automation, phase 4
 
-## Upgrade tests 1.1.0 → 1.2 (branch `feature/upgrade-tests`, 2026-12-19)
+## Upgrade tests 1.1.0 → 1.2 (2026-12-19)
 
-The upgrade is tested on a data folder that the real 1.1.0 build wrote (profile `v1.1.0`, `Fixture.md`). It holds
-`UnsquareTest-Old11` and `UnsquareTest-Old10`. `migrate.spec.ts` (MIGRATE-001…009) and
-`LegacyCompatibilityTests` (names of 1,406 archived 1.0/1.1 entries unchanged) cover it.
-
-- **Stage A (old saves only), Debug:** MIGRATE-001, 002, 004, 005, 007, 008 and 009 passed. MIGRATE-006 waits for
-  `upgrade11A`.
-  - MIGRATE-003 found #48: with Placemaker 2.0.0, deformed row houses are bent by Placemaker before their saved shape
-    comes back. The level-up carry then remaps their lot areas from Placemaker's layout.
-  - All other differences were heights of areas and paths that the load swap re-projects on the terrain (up to 0.95 m
-    on CityPark03's paths, which look right in game). The snapshot now compares lot items in plan, with terrain
-    tolerance 10 cm.
-- **Rollback 1.2 → 1.1.0 → 1.2** (`rollback` in `.testruns`):
-  - 1.1.0 loads the old save (146 restored, no unknown IDs), and the converted save loads plain. Its Player.log has
-    `Not serializable type: …SavedCage` and no crash.
-  - Its orphan sweep deleted no file (skipped: a lot-only entry lists no assets), and the archive is kept.
-  - Back in 1.2 without saving in 1.1, the converted save restores 124 of 124 and the old one is still legacy.
-- **Release build** (`release`): the first start on the profile writes the archive (146 entries) with nothing
-  pruned or evicted. Old10 restores 146 with no unknown IDs, and its autosave writes `124 … as base + cage`. That
-  autosave loads with manifest and archive aside: `Saved cages: 124 … 0 failed`.
-- **Regression:** `legacy`, `save` and `cache` slow specs, 24 of 24 passed on develop Debug.
-- **Stage B (full profile with `UnsquareTestUpgrade11A/B`, built by hand in 1.1.0), Debug:** MIGRATE-001, 002,
-  004, 005, 006, 007 and 008 passed; MIGRATE-006 prunes A's shapes and *Restore shapes* brings them back.
-  - The saves have no dash, so the bridge refuses to save over them. MIGRATE-003 now converts them into a run copy.
-  - MIGRATE-009 ran after MIGRATE-003 had converted Old11 in place and found no old-format line; it now runs first.
-- **Rerun with Placemaker 2.0.1 (19:32):** MIGRATE-009 passed, and MIGRATE-003 passed for Old11 and Old10. Old11's
-  10 row houses now convert without differences, so #48 did not show with 2.0.1.
-- **Pending mod updates hide game content:** while Paradox Mods downloads a mod update (Placemaker 2.0.1 from 18:43,
-  2.0.2 from 19:45, `.cache\Mods\pdx_mods\.downloading`), the game starts without that mod and the regional packs.
-  Runs in that window are void (18:44 rerun; Upgrade11A in the 19:32 rerun lost its 11 regional buildings on both
-  sides). `load()` in `migrate.spec.ts` now fails on any unknown non-variant prefab ID.
-- **Rerun with Placemaker 2.0.2 (20:29), all content loaded:** MIGRATE-003 converts Old10 and Upgrade11A (17
-  buildings) without differences. Old11's row houses differ again as in #48 (9 problems); only #48 is open.
+Results and the open issue (#48): `specs/slow/upgrade/README.md`.
 
 ## Phase 4 status (branch `feature/ingame-phase4`, 2026-12-01)
 

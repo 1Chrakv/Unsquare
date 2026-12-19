@@ -355,9 +355,10 @@ only when shared off, so they test the planner rather than the city's rig sharin
 | LEGACY-014 | A converted save loaded while the manifest has entries shows the finish popup with the entry count; none in a plain city, a new game, or with the reminders hidden | 219 | suite-slow, input, needs-save:1.1 |
 | LEGACY-015 | Pre-release manifests are discarded with `Variant manifest has an old format …` | Setup 5 | suite-slow |
 
-## MIGRATE – Upgrade from 1.1 (`specs/slow/migrate.spec.ts`)
+## MIGRATE – Upgrade from 1.1 (`specs/slow/upgrade/migrate.spec.ts`)
 
 Each block starts the game on a copy of the data folder, settings and saves that the 1.1.0 build itself left.
+Temporary: once players are past 1.1, remove the group as `IngameTests/specs/slow/upgrade/README.md` says.
 
 | ID | Requirement | Rows | Check |
 |---|---|---|---|

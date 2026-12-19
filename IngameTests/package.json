@@ -16,7 +16,7 @@
     "fixture:check": "tsx scripts/fixture.ts check",
     "fixture:record": "tsx scripts/fixture.ts record",
     "save:copy": "tsx scripts/save-copy.ts",
-    "profile": "tsx scripts/profile.ts",
+    "profile": "tsx specs/slow/upgrade/profile-cli.ts",
     "perf": "tsx perf/bench.ts",
     "perf:report": "tsx perf/report.ts",
     "bridge:enable": "tsx scripts/game.ts enable",

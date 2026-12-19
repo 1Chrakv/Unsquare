@@ -1,8 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
-import { game } from "./game.js";
-import { modData, profilesDir, savesDir, settingsFile } from "./paths.js";
-import { saveFile } from "./saves.js";
+import { game } from "../../../src/game.js";
+import { modData, runsDir, savesDir, userData } from "../../../src/paths.js";
+import { saveFile } from "../../../src/saves.js";
+
+/** Data folders written by older mod versions (`npm run profile`), not committed. */
+export const profilesDir = path.join(runsDir, "profiles");
+/** Unsquare's options (Settings tab and key bindings), written by the game. */
+const settingsFile = path.join(userData, "Unsquare.coc");
 
 /**
  * Profiles: Unsquare's data folder, settings and saves as an older mod version left them (e.g. 1.1.0), so upgrade
