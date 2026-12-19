@@ -70,6 +70,10 @@ variants in `ModsData\BuildingSkew\variants.json` and rebuilds only those). Plac
 road: one taper, one square end, one skew-only building, one corner fit at about 10° and one at about 30° (at a turned
 street), and one arch. Save it unconverted; the tests import in memory and save only as `UnsquareTest-Run-…`.
 
+## Profiles of older versions (`needs-profile:<version>`)
+
+The upgrade tests from 1.1 and how to build their profiles: `specs/slow/upgrade/README.md`.
+
 ## Recording the buildings
 
 With the city loaded, a Debug build deployed and the bridge enabled (`npm run bridge:enable` before starting

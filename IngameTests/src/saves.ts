@@ -66,6 +66,15 @@ export function restoreCopy(target: string) {
   fs.copyFileSync(stashed, file);
 }
 
+/** The save's metadata asset id: `-startGame=<id>` opens it at start, without the bridge. */
+export function metadataGuid(name: string): string {
+  const file = saveFile(name);
+  if (!file) throw new Error(`No save named '${name}'.`);
+  const cid = readZip(fs.readFileSync(file)).find((entry) => entry.name === `${name}.SaveGameMetadata.cid`);
+  if (!cid) throw new Error(`Save '${name}' has no metadata id.`);
+  return cid.data.toString("utf8").trim().replace(/-/g, "");
+}
+
 function readZip(zip: Buffer): ZipEntry[] {
   let end = zip.length - 22;
   while (end >= 0 && zip.readUInt32LE(end) !== 0x06054b50) end--;

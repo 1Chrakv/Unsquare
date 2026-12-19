@@ -24,7 +24,9 @@ export function readRequirements(file = requirementsFile): Requirement[] {
       continue;
     }
     const row = /^\| ([A-Z]+-\d{3}) \| (.*) \| (.*) \| (.*) \|$/.exec(line);
-    if (row) requirements.push({ id: row[1], group, text: row[2], rows: row[3], check: row[4], spec });
+    // A removed requirement keeps its row (IDs are never reused) but needs no test.
+    if (row && !row[2].includes("*(removed)*"))
+      requirements.push({ id: row[1], group, text: row[2], rows: row[3], check: row[4], spec });
   }
   return requirements;
 }
