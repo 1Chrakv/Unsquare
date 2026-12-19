@@ -8,7 +8,7 @@ export interface BuildingShape {
   ref: string;
   prefab: string;
   extensions: string[];
-  /** `mods`: component types other mods put on the area; such areas are theirs and left out of the comparison. */
+  /** `mods`: component types other mods put on the area; see `compareAreas`. */
   areas: { prefab: string; points: Vec3[]; mods?: string[] }[];
   nodes: Vec3[];
   /** Terrain at four lot points (25 % in from each side), relative to the building's ground. */
@@ -78,25 +78,39 @@ export function keepShapes(label: string, shapes: CityShapes) {
 }
 
 // Areas come back in another entity order after a load: match each by prefab and nearest centroid in plan.
-// Areas another mod tagged are its own: Placemaker regrows its garden pieces after a swap, its layout, not ours (#48).
-function compareAreas(ref: string, allBefore: BuildingShape["areas"], allAfter: BuildingShape["areas"]): string[] {
-  const own = (areas: BuildingShape["areas"]) => areas.filter((area) => !area.mods?.length);
-  const before = own(allBefore);
-  const after = own(allAfter);
-  if (before.length !== after.length) return [`${ref}: ${before.length} → ${after.length} areas`];
-  const left = [...after];
+// On a lot another mod gardens (Placemaker tags its pieces and the lawns it takes), that mod plans its garden again
+// after a swap (#48): areas untagged on both sides must still match, the rest follow its plan.
+function compareAreas(ref: string, before: BuildingShape["areas"], after: BuildingShape["areas"]): string[] {
+  const tagged = (area: BuildingShape["areas"][number]) => (area.mods?.length ?? 0) > 0;
+  const gardened = before.some(tagged) || after.some(tagged);
+  if (!gardened && before.length !== after.length) return [`${ref}: ${before.length} → ${after.length} areas`];
+  const takenOver = (areas: BuildingShape["areas"], prefab: string) =>
+    areas.some((area) => tagged(area) && area.prefab === prefab);
+  const mine = before.filter((area) => !tagged(area));
+  const left = after.filter((area) => !tagged(area));
+  // Closest pairs first, so an untouched lawn is not paired with one the other mod took over.
+  const pairs = mine.flatMap((area) => left
+    .filter((other) => other.prefab === area.prefab && other.points.length === area.points.length)
+    .map((other) => ({ area, other, d: distance(centroid(area.points), centroid(other.points)) })))
+    .sort((x, y) => x.d - y.d);
+  const paired = new Map<BuildingShape["areas"][number], BuildingShape["areas"][number]>();
+  for (const { area, other } of pairs) {
+    if (paired.has(area) || !left.includes(other)) continue;
+    paired.set(area, other);
+    left.splice(left.indexOf(other), 1);
+  }
   const problems: string[] = [];
-  for (const area of before) {
-    const candidates = left.filter((other) => other.prefab === area.prefab && other.points.length === area.points.length);
-    const best = candidates.sort((x, y) => distance(centroid(x.points), centroid(area.points)) - distance(centroid(y.points), centroid(area.points)))[0];
+  for (const area of mine) {
+    const best = paired.get(area);
     if (!best) {
-      problems.push(`${ref}: area ${area.prefab} has no match`);
+      if (!gardened || !takenOver(after, area.prefab)) problems.push(`${ref}: area ${area.prefab} has no match`);
       continue;
     }
-    left.splice(left.indexOf(best), 1);
     const moved = unmatchedPoints(area.points, best.points);
     if (moved.length > 0) problems.push(`${ref}: area ${area.prefab} has ${moved.length} moved points, e.g. ${fmt(moved[0])}`);
   }
+  for (const area of left)
+    if (gardened && !takenOver(before, area.prefab)) problems.push(`${ref}: new area ${area.prefab}`);
   return problems;
 }
 
