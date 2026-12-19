@@ -32,7 +32,8 @@ The upgrade is tested on a data folder that the real 1.1.0 build wrote (profile 
   2.0.2 from 19:45, `.cache\Mods\pdx_mods\.downloading`), the game starts without that mod and the regional packs.
   Runs in that window are void (18:44 rerun; Upgrade11A in the 19:32 rerun lost its 11 regional buildings on both
   sides). `load()` in `migrate.spec.ts` now fails on any unknown non-variant prefab ID.
-- **Next:** once the update is installed, rerun MIGRATE-003 for Upgrade11A (`-t MIGRATE-003`).
+- **Rerun with Placemaker 2.0.2 (20:29), all content loaded:** MIGRATE-003 converts Old10 and Upgrade11A (17
+  buildings) without differences. Old11's row houses differ again as in #48 (9 problems); only #48 is open.
 
 ## Phase 4 status (branch `feature/ingame-phase4`, 2026-12-01)
 
