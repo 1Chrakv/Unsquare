@@ -38,9 +38,10 @@ export async function cityShapes(): Promise<CityShapes> {
   return shapes;
 }
 
-/** Tolerances: lot items are copied as saved (1 cm); the terrain is rebuilt from the lot heights (5 cm). */
+/** Lot items are copied as saved (1 cm in plan); the swap re-projects them on the terrain, so their heights follow
+ *  it. The terrain is rebuilt from the lot heights (10 cm: paths re-projected on load shift park lots slightly). */
 const PointTolerance = 0.01;
-const HeightTolerance = 0.05;
+const HeightTolerance = 0.1;
 
 /** Differences between two loads of the same city, one line each; empty when they match. */
 export function compareShapes(before: CityShapes, after: CityShapes): string[] {
@@ -74,7 +75,7 @@ export function keepShapes(label: string, shapes: CityShapes) {
   fs.writeFileSync(path.join(dir, `${label}.json`), JSON.stringify(shapes, null, 1));
 }
 
-// Areas come back in another entity order after a load: match each by prefab and nearest centroid.
+// Areas come back in another entity order after a load: match each by prefab and nearest centroid in plan.
 function compareAreas(ref: string, before: BuildingShape["areas"], after: BuildingShape["areas"]): string[] {
   if (before.length !== after.length) return [`${ref}: ${before.length} → ${after.length} areas`];
   const left = [...after];
@@ -93,7 +94,7 @@ function compareAreas(ref: string, before: BuildingShape["areas"], after: Buildi
   return problems;
 }
 
-/** Points of `a` without a point of `b` within the tolerance (each point of `b` used once). */
+/** Points of `a` without a point of `b` within the tolerance in plan (each point of `b` used once). */
 function unmatchedPoints(a: Vec3[], b: Vec3[]): Vec3[] {
   const left = [...b];
   const unmatched: Vec3[] = [];
@@ -112,5 +113,5 @@ function unmatchedPoints(a: Vec3[], b: Vec3[]): Vec3[] {
 
 const centroid = (points: Vec3[]): Vec3 =>
   points.reduce<Vec3>((sum, p) => [sum[0] + p[0] / points.length, sum[1] + p[1] / points.length, sum[2] + p[2] / points.length], [0, 0, 0]);
-const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const distance = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 const fmt = (p?: Vec3) => (p ? `(${p.map((v) => v.toFixed(2)).join(", ")})` : "-");
