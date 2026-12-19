@@ -22,8 +22,13 @@ The upgrade is tested on a data folder that the real 1.1.0 build wrote (profile 
   pruned or evicted. Old10 restores 146 with no unknown IDs, and its autosave writes `124 … as base + cage`. That
   autosave loads with manifest and archive aside: `Saved cages: 124 … 0 failed`.
 - **Regression:** `legacy`, `save` and `cache` slow specs, 24 of 24 passed on develop Debug.
-- **Next:** stage B. The user builds `UnsquareTest-Upgrade11A/B` in 1.1.0 (fixture kinds `upgrade11A/B`,
-  checklist in `Fixture.md`), then `npm run profile -- snapshot v1.1.0 …` and a rerun of `migrate.spec.ts`.
+- **Stage B (full profile with `UnsquareTestUpgrade11A/B`, built by hand in 1.1.0), Debug:** MIGRATE-001, 002,
+  004, 005, 006, 007 and 008 passed; MIGRATE-006 prunes A's shapes and *Restore shapes* brings them back.
+  - The saves have no dash, so the bridge refuses to save over them. MIGRATE-003 now converts them into a run copy.
+  - MIGRATE-009 ran after MIGRATE-003 had converted Old11 in place and found no old-format line; it now runs first.
+- **Next:** rerun MIGRATE-003 and 009. The rerun at 18:44 doesn't count: Placemaker 2.0.1's auto-update hung from
+  18:43 (`.cache\Mods\pdx_mods\.downloading\163638_27`), and every start since then lacked Placemaker and the
+  regional packs (233 unknown prefab IDs, 182 failed restores on Old11). Check `Modding.log` lists Placemaker first.
 
 ## Phase 4 status (branch `feature/ingame-phase4`, 2026-12-01)
 

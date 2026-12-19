@@ -224,6 +224,16 @@ describe("MIGRATE – converting 1.1 saves", () => {
     });
   }, Timeout);
 
+  // Before MIGRATE-003, which converts the old saves in place.
+  it("MIGRATE-009 variants on Placemaker's runtime prefabs fail only by design and crash nothing", async (context) => {
+    const save = profileSave(context, "1.1");
+    const result = await loadLegacy(save);
+    const placemaker = result.failures.filter((l) => /Placemaker Shape/.test(l));
+    expect(result.failures.length - placemaker.length, "only Placemaker-base variants fail").toBe(0);
+    expect(errorLines(result.log)).toEqual([]);
+    expect((await bridge.state()).result.inGame, "the city runs").toBe(true);
+  }, Timeout);
+
   it("MIGRATE-003 a 1.1 save saved over itself loads the same shapes, lot items and terrain from the save alone", async (context) => {
     const saves = oldSaves.filter((kind) => readFixture().saves?.[kind] && hasProfile(Profile) && readProfile(Profile).saves.includes(readFixture().saves![kind]!));
     if (saves.length === 0) skip(context, "no old save in the profile");
@@ -240,9 +250,12 @@ describe("MIGRATE – converting 1.1 saves", () => {
         await lookAt(ref, "front");
         shots[`${tag}-${i}-legacy`] = await shot(`migrate-003-${tag}-${i}-legacy`);
       }
-      await bridge.save(save); // what the popup asks: save over the old save
+      // What the popup asks: save over the old save. The bridge saves only under the test prefix, so a save
+      // named without it (the 1.1.0 ones built by hand) is converted into a run copy instead.
+      const target = save.startsWith("UnsquareTest-") ? save : `UnsquareTest-Run-Migrate-${tag}`;
+      await bridge.save(target);
       await withoutManifest(`migrate-003-${kind}`, async () => {
-        const converted = await loadConverted(save);
+        const converted = await loadConverted(target);
         expect(converted.failed, converted.line).toBe(0);
         const after = await cityShapes();
         keepShapes(`${kind}-converted`, after);
@@ -261,15 +274,6 @@ describe("MIGRATE – converting 1.1 saves", () => {
       focus: "Each pair (legacy / converted) shows the same building from the same camera: the shapes must look the same.",
     });
     expect(problems).toEqual([]);
-  }, Timeout);
-
-  it("MIGRATE-009 variants on Placemaker's runtime prefabs fail only by design and crash nothing", async (context) => {
-    const save = profileSave(context, "1.1");
-    const result = await loadLegacy(save);
-    const placemaker = result.failures.filter((l) => /Placemaker Shape/.test(l));
-    expect(result.failures.length - placemaker.length, "only Placemaker-base variants fail").toBe(0);
-    expect(errorLines(result.log)).toEqual([]);
-    expect((await bridge.state()).result.inGame, "the city runs").toBe(true);
   }, Timeout);
 });
 
