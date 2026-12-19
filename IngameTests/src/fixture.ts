@@ -35,7 +35,7 @@ export const fixtureBuildings = {
 export type FixtureName = keyof typeof fixtureBuildings;
 
 /** Saves beside the fixture, by the kind a requirement's `needs-save:` or `needs-mod:` flag names (see Fixture.md). */
-export type SaveKind = "1.0" | "1.1" | "prerelease" | "copies" | "Placemaker" | "FlexIt" | "PlopTheGrowables";
+export type SaveKind = "1.0" | "1.1" | "upgrade11A" | "upgrade11B" | "prerelease" | "copies" | "Placemaker" | "FlexIt" | "PlopTheGrowables";
 
 interface FixtureFile {
   save: string;

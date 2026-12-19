@@ -125,7 +125,7 @@ const isProcessRunning = (image: string) => {
  * A direct start needs a running Steam: without it the game comes up broken (no mods, endless OnGUI errors) and
  * never answers. Starts Steam and gives it time to sign in.
  */
-async function ensureSteam() {
+export async function ensureSteam() {
   if (isProcessRunning("steam.exe")) return;
   spawn("cmd", ["/c", "start", "", "steam://open/main"], { detached: true, stdio: "ignore" }).unref();
   await waitUntil(() => isProcessRunning("steam.exe"), 120_000, "Steam to start");
