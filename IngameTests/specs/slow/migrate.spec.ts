@@ -304,9 +304,15 @@ describe("MIGRATE – an older save of a city whose entries were pruned", () => 
     await game.quit();
     const file = path.join(modData, "variants.json");
     const data = readManifest("variants.json");
-    const aged = data.Entries.filter((e) => e.Cities.length === 0);
-    if (aged.length === 0) skip(context, "no entry of the profile is unused by every city");
-    for (const entry of aged) entry.LastUsedUtc = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    // A's own shapes are those B no longer uses. When B shares every one of them (a copy still on A's old plainHouse
+    // shape), the city is taken off all the fixture city's entries, as for a save whose shapes B replaced.
+    const city = readFixture().save;
+    const aged = data.Entries.filter((e) => e.Cities.length === 0 || e.Cities.includes(city));
+    if (!aged.some((e) => e.Cities.includes(city))) skip(context, `no entry lists the city ${city}`);
+    for (const entry of aged) {
+      entry.Cities = entry.Cities.filter((c) => c !== city);
+      entry.LastUsedUtc = new Date(Date.now() - 30 * 86_400_000).toISOString();
+    }
     fs.writeFileSync(file, JSON.stringify(data, null, 2));
     await game.start();
     const cap = (await bridge.settings()).GeometryCacheGigabytes;
