@@ -70,6 +70,22 @@ variants in `ModsData\BuildingSkew\variants.json` and rebuilds only those). Plac
 road: one taper, one square end, one skew-only building, one corner fit at about 10° and one at about 30° (at a turned
 street), and one arch. Save it unconverted; the tests import in memory and save only as `UnsquareTest-Run-…`.
 
+## Profiles of older versions (`needs-profile:<version>`)
+
+The MIGRATE specs start the game on a data folder, settings file and saves that an older mod build left, as a
+player upgrading has them. A profile lives in `.testruns/profiles/<name>/` (not committed); the specs apply a copy
+and put the developer's folder back afterwards (`npm run profile -- restore` after an aborted run, game closed).
+
+Building `v1.1.0` (game closed for every step but the starts):
+1. With a current Debug build, load each old save and press *Restore shapes* in its popup, so the manifest holds
+   only their entries; then `npm run profile -- lean v1.1.0-lean UnsquareTest-Old11 UnsquareTest-Old10`.
+2. `npm run profile -- apply v1.1.0-lean`, deploy the `v1.1.0` tag (Release, from a worktree) and open each save once:
+   `npm run profile -- start UnsquareTest-Old11 v110-old11 "Restored \d+ variants"` (kills the game after the load,
+   before an autosave).
+3. Optionally, in 1.1.0 by hand: `UnsquareTest-Upgrade11A/B` on the fixture city (kinds `upgrade11A/B`).
+4. `npm run profile -- snapshot v1.1.0 1.1.0 UnsquareTest-Old11 UnsquareTest-Old10 [UnsquareTest-Upgrade11A …]`,
+   then `npm run profile -- restore` and deploy the current Debug build again.
+
 ## Recording the buildings
 
 With the city loaded, a Debug build deployed and the bridge enabled (`npm run bridge:enable` before starting

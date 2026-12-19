@@ -231,13 +231,14 @@ describe("MIGRATE – converting 1.1 saves", () => {
     const problems: string[] = [];
     for (const kind of saves) {
       const save = readFixture().saves![kind]!;
+      const tag = kind.replace(/\W/g, "_"); // screenshot names allow no dots
       await loadLegacy(save);
       const legacy = await cityShapes();
       keepShapes(`${kind}-before-conversion`, legacy);
       const sample = Object.keys(legacy).slice(0, 2);
       for (const [i, ref] of sample.entries()) {
         await lookAt(ref, "front");
-        shots[`${kind}-${i}-legacy`] = await shot(`migrate-003-${kind}-${i}-legacy`);
+        shots[`${tag}-${i}-legacy`] = await shot(`migrate-003-${tag}-${i}-legacy`);
       }
       await bridge.save(save); // what the popup asks: save over the old save
       await withoutManifest(`migrate-003-${kind}`, async () => {
@@ -248,7 +249,7 @@ describe("MIGRATE – converting 1.1 saves", () => {
         problems.push(...compareShapes(legacy, after).map((p) => `${save}: ${p}`));
         for (const [i, ref] of sample.entries()) {
           await lookAt(ref, "front");
-          shots[`${kind}-${i}-converted`] = await shot(`migrate-003-${kind}-${i}-converted`);
+          shots[`${tag}-${i}-converted`] = await shot(`migrate-003-${tag}-${i}-converted`);
         }
         await expectNoPopup("no popup for a converted save without a manifest");
       });
