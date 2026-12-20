@@ -1,5 +1,6 @@
 import { bindValue, trigger, useValue } from "cs2/api";
 import { useLocalization } from "cs2/l10n";
+import { Tooltip } from "cs2/ui";
 import { useState } from "react";
 import alignAngleIcon from "images/align-angle.svg";
 import alignBackIcon from "images/align-back.svg";
@@ -32,6 +33,8 @@ import cageIcon from "images/pick-cage.svg";
 import groundFitAllIcon from "images/ground-fit-all.svg";
 import groundFitBackIcon from "images/ground-fit-back.svg";
 import redoIcon from "images/redo.svg";
+import collapseIcon from "images/section-collapse.svg";
+import expandIcon from "images/section-expand.svg";
 import resetBuildingIcon from "images/reset-building.svg";
 import resetHandleIcon from "images/reset-handle.svg";
 import terrainFlatIcon from "images/terrain-flat.svg";
@@ -153,6 +156,8 @@ const ToolWindow = () => {
     const canUndo = useValue(canUndo$);
     const canRedo = useValue(canRedo$);
     const [alignKind, setAlignKind] = useState("Position");
+    // The Model section is for players who want to pick bones or bakes: hidden until they open it.
+    const [modelShown, setModelShown] = useState(false);
     const { translate } = useLocalization();
     if (!ToolButton || !anchor.visible)
         return null;
@@ -167,9 +172,20 @@ const ToolWindow = () => {
         : toOptions(terrainModes, "Unsquare.ToolWindow.Terrain", translate);
     const levelling = alignKind === "Height";
     const sideButtons = levelling ? groundSides : alignSides;
+    const expander = (
+        <div className={styles.expander}>
+            <Tooltip tooltip={modelShown
+                ? translate("Unsquare.ToolWindow.HideModel", "Hide the model options")
+                : translate("Unsquare.ToolWindow.ShowModel", "More: model options (bones or baked)")}>
+                <button className={styles.expandButton} onClick={() => setModelShown(!modelShown)}>
+                    <img src={modelShown ? collapseIcon : expandIcon} />
+                </button>
+            </Tooltip>
+        </div>
+    );
     return (
         <div className={styles.anchor} style={{ left: `${anchor.x * 100}vw`, top: `${anchor.y * 100}vh` }}>
-            <div className={styles.window}>
+            <div className={modelShown ? `${styles.window} ${styles.windowExtended}` : styles.window}>
                 <Section
                     title={translate("Unsquare.ToolWindow.Section.Deform", "Deform")}
                     toggles={<>
@@ -200,8 +216,6 @@ const ToolWindow = () => {
                         />
                     </ButtonGroup>}
                 />
-                <div className={styles.divider} />
-                <ModelSection />
                 <div className={styles.divider} />
                 <Section
                     title={translate("Unsquare.ToolWindow.Section.Pick", "Pick")}
@@ -308,6 +322,15 @@ const ToolWindow = () => {
                         />
                     </ButtonGroup>}
                 />
+                {!modelShown && expander}
+                {modelShown && (
+                    // Hangs off the right edge, so the centred bar keeps its place when it opens.
+                    <div className={styles.extension}>
+                        <div className={styles.divider} />
+                        <ModelSection />
+                        {expander}
+                    </div>
+                )}
             </div>
             {offGround && (
                 <div className={styles.hint}>

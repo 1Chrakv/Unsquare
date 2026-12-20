@@ -111,6 +111,8 @@ namespace Unsquare.UI.Input
                 { "Unsquare.ToolWindow.SeatBuilding", "Set the building onto its lot's ground (Alt+G)" },
                 { "Unsquare.ToolWindow.Section.Pick", "Pick" },
                 { "Unsquare.ToolWindow.Section.Model", "Model" },
+                { "Unsquare.ToolWindow.ShowModel", "More: model options (bones or baked)" },
+                { "Unsquare.ToolWindow.HideModel", "Hide the model options" },
                 { "Unsquare.ToolWindow.Section.Terrain", "Terrain" },
                 { "Unsquare.ToolWindow.Section.Align", "Align to neighbour" },
                 { "Unsquare.ToolWindow.Section.Reset", "Reset" },

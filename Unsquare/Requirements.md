@@ -410,6 +410,7 @@ Temporary: once players are past 1.1, remove the group as `IngameTests/specs/slo
 | UI-012 | The mod menu position puts the Unsquare button in the game's mod panel (Paradox Mods button, bottom right) and nowhere else; pressing it turns the mode on and the game closes the panel (opening the panel turns any tool off); opening the panel again turns the mode off, and it stays off when the panel closes | – | suite+review:toolwindow |
 | UI-013 | In Auto the Bones/Baked toggle shows the method Auto chose, dimmed, with a short reason in its tooltip (e.g. no other building shares the bent model), and ignores clicks; after Force it is enabled and switches the method | – | suite+review:toolwindow |
 | UI-014 | While Unsquare mode is on, a small "Unsquare mode" label shows at the top centre below the PAUSED badge, in every button position; it hides when the mode is off | – | suite+review:toolwindow |
+| UI-015 | The Model section is hidden at first; a small button in the window's top right corner opens it as a panel on the window's right (the window keeps its place) and closes it again | – | suite+review:toolwindow |
 
 ## FLEXIT – FlexIt import (`specs/flexit.spec.ts`)
 

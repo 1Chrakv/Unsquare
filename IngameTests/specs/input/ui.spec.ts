@@ -17,6 +17,12 @@ async function roof() {
   return { x: middle.x!, top: Math.min(...tops.map((t) => t.y!)) };
 }
 
+/** Opens or closes the tool window's Model section with the button in its top right corner. */
+async function showModel(shown: boolean) {
+  const toggle = shown ? "section-expand" : "section-collapse";
+  if ((await button(toggle))?.visible) await clickButton(toggle);
+}
+
 /** The window is centred over the roof and above its highest corner (pixels of slack). */
 async function expectAboveRoof(window: Rect, what: string) {
   const { x, top } = await roof();
@@ -381,6 +387,43 @@ describe("UI – the tool window and the mode button", () => {
     });
   });
 
+  it("UI-015 the Model section is hidden until the button in the window's top right corner opens it on the right", async (context) => {
+    const house = await building(context, "plainHouse");
+    await target(house);
+    await lookAt(house, "front", 130);
+    await showModel(false);
+    expect(await iconCount("model-auto"), "hidden at first").toBe(0);
+    const bar = (await toolWindow())!;
+    const expand = (await button("section-expand"))!;
+    expect(expand.visible, "the expand button").toBe(true);
+    expect(expand.x + expand.width, "in the right corner").toBeGreaterThan(bar.x + bar.width - 30);
+    expect(expand.y, "at the top").toBeLessThan(bar.y + 20);
+    const closed = await shot("UI-015-closed", { maxPx: 1600 });
+
+    await clickButton("section-expand");
+    const model = await button("model-auto");
+    expect(model?.visible, "open after the click").toBe(true);
+    expect(model!.x, "right of the bar").toBeGreaterThan(bar.x + bar.width - 30);
+    const open = (await toolWindow())!;
+    expect(Math.abs(open.x - bar.x), "the bar keeps its place").toBeLessThan(2);
+    const collapse = (await button("section-collapse"))!;
+    expect(collapse.visible, "the collapse button").toBe(true);
+    expect(collapse.x, "at the right end of the Model section").toBeGreaterThan(model!.x);
+    const opened = await shot("UI-015-open", { maxPx: 1600 });
+
+    await clickButton("section-collapse");
+    expect(await iconCount("model-auto"), "hidden again").toBe(0);
+    expect((await button("section-expand"))?.visible, "the expand button is back").toBe(true);
+    await pack("UI-015", {
+      pack: "toolwindow",
+      shots: { closed, opened },
+      focus:
+        "First shot: the tool window without a Model section and a small right-pointing triangle in its top right " +
+        "corner, overlapping no header. Second: the same window in the same place with a Model panel joined seamlessly " +
+        "on its right (Auto/Force on top, Bones/Baked below) and a left-pointing triangle in the panel's top right corner.",
+    });
+  });
+
   describe("with bones only when shared", () => {
     usePinnedSettings({ BendWithBones: true, BoneTolerance: SpecBoneTolerance, BonesOnlyWhenShared: true });
 
@@ -388,6 +431,7 @@ describe("UI – the tool window and the mode button", () => {
       const house = await building(context, "sameTypeA");
       await target(house);
       await lookAt(house, "front", 130);
+      await showModel(true);
       // A shape no other spec makes: its variant keeps the method it got for the whole session.
       const auto = await trapezoid(1.7);
       expect(auto.meshMethod).toBe("Auto");
@@ -408,9 +452,11 @@ describe("UI – the tool window and the mode button", () => {
       await clickButton("model-bones");
       const bones = await bridge.settled();
       expect([bones.meshMethod, bones.meshRendering]).toEqual(["Bones", "Bones"]);
+      const forcedShot = await shot("UI-013-forced", { maxPx: 1600 });
+      await showModel(false);
       await pack("UI-013", {
         pack: "toolwindow",
-        shots: { locked, forced: await shot("UI-013-forced", { maxPx: 1600 }) },
+        shots: { locked, forced: forcedShot },
         focus: "In the first shot the Bones/Baked toggle is dimmed with the thumb on Baked; in the second it is bright on Bones.",
       });
     });

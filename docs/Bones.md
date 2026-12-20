@@ -25,11 +25,11 @@ made, and what limits it. How the pieces fit together is in [Architecture.md](Ar
   is at rest.
 - **The per-shape variant prefab stays.** Names, saves, attachments, upgrades and level-ups don't know how a shape is
   drawn. `VariantMeshBuilder` decides per mesh between `RigPrefabBuilder` (bones) and `RenderVariantBuilder` (bake).
-- **Method** (`DeformSpec.Method`, tool window Model section): Auto plans as above; Force + Baked always bakes;
-  Force + Bones takes Auto's tier or else the closest one, and refuses shapes it can't bend
-  (`DeformStatus.BonesRefused`) instead of baking them. The method can be chosen before the building's own cage is
-  deformed: `DeformService` keeps it per building (unsaved, like a linked blend mode) and strips it from requests
-  until that cage deforms, so lot-only variants keep their Auto names.
+- **Method** (`DeformSpec.Method`, tool window Model section, opened by the triangle in its corner): Auto plans as
+  above; Force + Baked always bakes; Force + Bones takes Auto's tier or else the closest one, and refuses shapes it
+  can't bend (`DeformStatus.BonesRefused`) instead of baking them. The method can be chosen before the building's
+  own cage is deformed: `DeformService` keeps it per building (unsaved, like a linked blend mode) and strips it from
+  requests until that cage deforms, so lot-only variants keep their Auto names.
 
 ### Bones only where they save memory
 
