@@ -203,7 +203,7 @@ export class ModDataBackup {
   moveAside(...names: string[]) {
     for (const name of names) {
       const from = path.join(modData, name);
-      if (fs.existsSync(from)) fs.renameSync(from, path.join(this.dir, `${name}.moved`));
+      if (fs.existsSync(from)) moveFile(from, path.join(this.dir, `${name}.moved`));
     }
   }
 }

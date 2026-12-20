@@ -88,7 +88,9 @@ variants are in [Bones.md](Bones.md).
 - An orphan sweep against a partial manifest refused every time ("Would delete 1964 of 1964"). The sweep was replaced
   by the LRU cache eviction.
 - **Backups belong outside the game's data folder:** the game scans it, found a second `Unsquare.coc` and logged
-  errors at shutdown.
+  errors at shutdown. It also indexes copied `UQ_` assets by their asset id and may resolve the id to the copy:
+  deleting the copies while the game ran gave "GetAsyncReadDescriptor - Entry … was not found" and "Invalid mesh
+  count" although the originals were intact, until a restart. Test backups live in `.testruns/backups`.
 - **Paradox Mods connects late at boot:** a save loaded before the packs are enabled shows missing-content dialogs
   and grey boxes. Wait in the menu; not an Unsquare problem.
 

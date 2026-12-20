@@ -45,7 +45,7 @@ running. Builds (`dotnet build Unsquare.sln`) need the game closed: `npm run gam
   the legacy manifest run inside `withModData` (`src/legacy.ts`) or a block that backs up and restores the data files.
 - Runs return the game to the main menu at the end, so the city stops autosaving; `UNSQUARE_KEEP_CITY=1` skips that.
 - **Runs clean up after themselves** (`cleanUp` in `scripts/run.ts`): the run's autosaves and every settled data
-  backup are deleted, and after a green run the `UnsquareTest-Run-…` saves too (a red run keeps them for triage).
+  backup (`.testruns/backups`, outside the game's folder, which it indexes) are deleted, and after a green run the `UnsquareTest-Run-…` saves too (a red run keeps them for triage).
   Inputs stay: the fixture, the old-save copies and `UnsquareTestUpgrade11A/B`. `UNSQUARE_KEEP_SAVES=1` keeps
   everything. New tests follow the same rule: save only as `UnsquareTest-Run-…`, and call `restore()` or `settle()`
   on every `ModDataBackup` so the runner may delete it.
@@ -118,7 +118,7 @@ Unknown paths answer 404 with the list of routes.
 **Runs**
 - One run at a time: two runs on one game reset each other's buildings. `scripts/run.ts` holds `.testruns/run.lock`;
   a run whose game crashes restarts it in the next spec file, so stop it before starting another.
-- Don't abort a slow spec inside a `withModData` block: its backup (`ModsData\Unsquare-backups\<stamp>-…`) and any copied
+- Don't abort a slow spec inside a `withModData` block: its backup (`.testruns/backups/<stamp>-…`) and any copied
   save then have to be put back by hand with the game closed. The runner never deletes such unsettled backups and
   lists them at the end of the next run. Slow specs back up `ModsData\Unsquare` and move manifest
   files aside, never delete them.

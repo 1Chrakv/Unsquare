@@ -24,7 +24,6 @@ export const sceneFlowLog = path.join(userData, "Logs", "SceneFlow.log");
 export const deployedMod = path.join(userData, "Mods", "Unsquare");
 /** The player's saves, one folder per platform account. */
 export const savesDir = path.join(userData, "Saves");
-export const backupsDir = path.join(userData, "ModsData", "Unsquare-backups");
 
 export const testsDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const repoDir = path.resolve(testsDir, "..");
@@ -33,3 +32,8 @@ export const fixtureFile = path.join(testsDir, "fixture.json");
 export const runsDir = path.join(repoDir, ".testruns");
 /** Autosave backups: outside the game's user folder, where its autosave rotation would delete them. */
 export const autosaveBackupsDir = path.join(runsDir, "autosaves");
+/**
+ * Backups of Unsquare's data files, outside the game's user folder: the game indexes copied UQ_ assets by asset id,
+ * and deleting such copies while it runs breaks the originals' meshes.
+ */
+export const backupsDir = path.join(runsDir, "backups");
