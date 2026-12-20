@@ -19,6 +19,9 @@ namespace Unsquare.Integration.Systems
         /// <summary>For the hover preview of an undecided building: the base and the spec taking it over would give.</summary>
         bool TryGetPreview(Entity building, out ObjectGeometryPrefab basePrefab, out DeformSpec spec);
 
+        /// <summary>True if the other mod bent the building from <paramref name="basePrefab"/> (a foreign variant of it).</summary>
+        bool IsReshapeOf(Entity building, Entity basePrefab);
+
         /// <summary>True for a prefab the other mod creates at runtime, so it is missing when a save loads.</summary>
         bool IsRuntimePrefab(PrefabBase prefab);
 

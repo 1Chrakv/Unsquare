@@ -230,7 +230,10 @@ namespace Unsquare.Automation.Commands
             return new JObject { ["count"] = list.Count, ["subObjects"] = list };
         });
 
-        /// <summary>Ground areas (paving, grass, …) owned by the building, with their outline points.</summary>
+        /// <summary>
+        /// Ground areas (paving, grass, …) owned by the building, with their outline points and the components other
+        /// mods put on them (e.g. Placemaker's garden pieces).
+        /// </summary>
         private CommandRun Areas(BridgeArgs args) => WithBuilding(args, building =>
         {
             var transform = Entities.GetComponentData<Transform>(building);
@@ -248,10 +251,30 @@ namespace Unsquare.Automation.Commands
                         ["id"] = BridgeContext.Id(area.m_Area),
                         ["prefab"] = _context.PrefabName(area.m_Area),
                         ["local"] = points,
+                        ["mods"] = ModComponents(area.m_Area),
                     });
                 }
             return new JObject { ["count"] = list.Count, ["areas"] = list };
         });
+
+        // Named by type only: the bridge knows no other mod, it only tells their components from the game's and ours.
+        private JArray ModComponents(Entity entity)
+        {
+            var names = new JArray();
+            using var types = Entities.GetComponentTypes(entity, Allocator.Temp);
+            foreach (var type in types)
+            {
+                var managed = type.GetManagedType();
+                string assembly = managed?.Assembly.GetName().Name;
+                if (assembly != null && !IsGameOrOwnAssembly(assembly))
+                    names.Add(managed.Name);
+            }
+            return names;
+        }
+
+        private static bool IsGameOrOwnAssembly(string name) =>
+            name == "Game" || name == "Unsquare" || name == "mscorlib" || name.StartsWith("Colossal.") ||
+            name.StartsWith("Unity.") || name.StartsWith("UnityEngine") || name.StartsWith("System");
 
         /// <summary>
         /// Paths and other nets owned by the building: nodes (with how many edges meet there, owned or not) and edges

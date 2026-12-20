@@ -313,6 +313,8 @@ All Placemaker code lives in `PlacemakerCompatibility/` folders, one per layer (
 - **Catalog rescan:** Placemaker rebuilds its whole asset catalog (~2 s, main thread) for every new building prefab
   and its author won't exempt ours. `IForeignPrefabs.VariantAdded` → `PlacemakerBridge.MarkScanned` adds each new
   variant entity to its private `AssetCatalogSystem._scanned` set, so it skips the rescan (`BakeSpeed.md`).
+- Saved cages swap during the loading screen, before Placemaker plans the plain-looking bases; one it bent anyway
+  is swapped from its shape like a takeover (`IForeignPrefabs.IsReshapeOf`), never carried as a level-up.
 - Adoption is runtime only (cleared on load); saves only ever hold Unsquare variants and their bases. It ends with
   the building's next swap (it is then off Placemaker's variant), so after a Reset a house Placemaker bends again
   asks again.

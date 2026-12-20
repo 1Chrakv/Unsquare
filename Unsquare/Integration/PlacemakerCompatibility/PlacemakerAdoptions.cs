@@ -111,6 +111,11 @@ namespace Unsquare.Integration.PlacemakerCompatibility
                    bridge.IsVariant(prefabRef.m_Prefab);
         }
 
+        // Light copies share the plain prefab's identity, so only Placemaker can name the base it bent.
+        public bool IsReshapeOf(Entity building, Entity basePrefab) =>
+            TryGetCurrent(building, out var prefab, out var current) && IsForeignPrefab(building, current) &&
+            TryGetBridge(out var bridge) && bridge.TryGetBase(prefab, out var found) && found == basePrefab;
+
         // Placemaker builds its variants after loading, so a save can never reference one.
         public bool IsRuntimePrefab(PrefabBase prefab) =>
             PlacemakerVariantName.IsVariant(prefab.name) ||

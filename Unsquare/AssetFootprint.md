@@ -246,8 +246,16 @@ Kept invariants:
     before `PrefabInitializeSystem`).
   - It creates each (base, spec) once with `VariantOrigin.Load` and queues the swaps with `syncLot: false` and
     `ExpectedCurrent` set to the base entity.
-  - A building that is on another prefab by then, because a level-up finished first (same lot size), goes to
-    `PrepareLevelUp`. Any other prefab drops the swap with a warning.
+  - These load restores swap as soon as their variants are initialized, during the loading screen (the world
+    updates then), not after `OnGameLoadingComplete`. Placemaker 2.0 bends plain-looking row houses in that window,
+    and its swap moves their lot areas and grows lawns, which a later swap can't undo (#48).
+  - A building that is on another prefab by then:
+    - bent by another mod from the saved base (`IForeignPrefabs.IsReshapeOf`): swapped to the saved variant like a
+      takeover, with lot sync from the other mod's layout;
+    - a finished level-up (same lot size): `PrepareLevelUp`;
+    - anything else: the swap is dropped with a warning.
+  - The legacy counts at loading complete (`CountLegacyBuildings`, `CollectUsedVariantKeys`) skip buildings with
+    `SavedCage`, since those may be on their variants already.
   - `TrySwap` refuses targets without an instance archetype (`Not swapping to …: the game did not initialize it.`),
     and `VariantArchetype` warns when it meets one (`… has no instance archetype`).
 - **`VariantOrigin`:** Edit is validated; Load and Legacy are never refused.
