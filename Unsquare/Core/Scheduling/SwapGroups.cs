@@ -3,19 +3,6 @@ using System.Collections.Generic;
 
 namespace Unsquare.Core.Scheduling
 {
-    /// <summary>Where a group member's swap stands.</summary>
-    public enum SwapMemberState
-    {
-        /// <summary>Still debouncing, baking or waiting for its prefab.</summary>
-        Waiting,
-
-        /// <summary>Its swap could run now.</summary>
-        Ready,
-
-        /// <summary>Swapped, failed or no longer requested: the group no longer waits for it.</summary>
-        Done,
-    }
-
     /// <summary>
     /// Holds the swaps of a group until every member is ready, so they all land in the same frame (e.g. a converted
     /// row Placemaker must not re-plan in between). A group opens anyway at its deadline.
