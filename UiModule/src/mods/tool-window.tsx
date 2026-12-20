@@ -175,8 +175,8 @@ const ToolWindow = () => {
     const expander = (
         <div className={styles.expander}>
             <Tooltip tooltip={modelShown
-                ? translate("Unsquare.ToolWindow.HideModel", "Hide the model options")
-                : translate("Unsquare.ToolWindow.ShowModel", "More: model options (bones or baked)")}>
+                ? translate("Unsquare.ToolWindow.HideModel", "Hide")
+                : translate("Unsquare.ToolWindow.ShowModel", "More")}>
                 <button className={styles.expandButton} onClick={() => setModelShown(!modelShown)}>
                     <img src={modelShown ? collapseIcon : expandIcon} />
                 </button>
