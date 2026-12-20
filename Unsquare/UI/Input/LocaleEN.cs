@@ -63,7 +63,6 @@ namespace Unsquare.UI.Input
                 { "Unsquare.Problem.TerrainUnavailable", "Could not read the terrain: try again" },
                 { "Unsquare.Problem.AlreadyLinked", "Building and lot already move together" },
                 { "Unsquare.Problem.LotUndeformed", "Deform the lot first: its terrain has nothing to follow" },
-                { "Unsquare.Problem.BuildingUndeformed", "Deform the building first: its model has nothing to bake" },
                 { "Unsquare.Problem.TerrainOfLot", "The terrain belongs to the lot: switch to Lot or Both" },
                 { "Unsquare.Problem.GroundFitOfLot", "The fit mode belongs to the lot: switch to Lot or Both" },
                 { "Unsquare.Problem.NoHandle", "Select a corner, edge or face first" },

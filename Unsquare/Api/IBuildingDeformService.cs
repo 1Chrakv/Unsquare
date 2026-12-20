@@ -49,7 +49,7 @@ namespace Unsquare.Api
 
         /// <summary>
         /// Sets whether bones or a bake draw the building's meshes, or the planner picks; saved with the building.
-        /// BuildingUndeformed while its own meshes are not deformed.
+        /// While its own meshes are undeformed the choice waits (unsaved) for their first deformation.
         /// </summary>
         DeformRequestResult SetMeshMethod(Entity building, MeshMethod method);
 

@@ -57,6 +57,20 @@ namespace Unsquare.Core.Cage
             new(LotOffsets, BuildingOffsets, FlatTerrain, BlendMode, method);
 
         /// <summary>
+        /// The spec without a method while the building's own cage is undeformed (no meshes to draw differently), and
+        /// that method as <paramref name="idle"/>; Auto when the building is deformed or none was chosen.
+        /// </summary>
+        public DeformSpec WithoutIdleMethod(out MeshMethod idle)
+        {
+            idle = BuildingOffsets.IsIdentity ? Method : MeshMethod.Auto;
+            return idle == MeshMethod.Auto ? this : WithMethod(MeshMethod.Auto);
+        }
+
+        /// <summary>Puts a method chosen before the building was deformed back on a spec whose building is undeformed.</summary>
+        public DeformSpec WithIdleMethod(MeshMethod idle) =>
+            BuildingOffsets.IsIdentity && Method != idle ? WithMethod(idle) : this;
+
+        /// <summary>
         /// One spec per shape: undeformed is <see cref="Identity"/> (keeping the blend mode, nothing to bake) and an
         /// undeformed lot has no terrain to keep flat.
         /// </summary>

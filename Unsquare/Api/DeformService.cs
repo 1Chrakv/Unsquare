@@ -36,6 +36,9 @@ namespace Unsquare.Api
         // Blend modes chosen while the cages are linked; their variants don't hold one, so it waits here for a split.
         private readonly Dictionary<Entity, BlendMode> _linkedBlend = new();
 
+        // Mesh methods chosen while the building's own cage is undeformed; they reach the spec once it deforms.
+        private readonly Dictionary<Entity, MeshMethod> _idleMethod = new();
+
         public DeformService(IVariantPipeline pipeline, BaseTerrainSystem terrain, NeighbourQuery neighbours,
             EntityManager entityManager)
         {
@@ -77,9 +80,9 @@ namespace Unsquare.Api
         private CageState BuildState(Entity building, in BuildingDescription description, CageTarget target)
         {
             target = EffectiveTarget(description, target);
-            var applied = WithLinkedBlend(building, description.Applied);
+            var applied = WithHeldChoices(building, description.Applied);
             var requested = _pipeline.TryGetRequested(building, out var pending)
-                ? WithLinkedBlend(building, pending)
+                ? WithHeldChoices(building, pending)
                 : applied;
             var status = MapStatus(_pipeline.GetStatus(building), applied);
             if (_editOffsets.TryGetValue(building, out var cached) && !cached.Matches(description.EditBox, requested) &&
@@ -105,13 +108,29 @@ namespace Unsquare.Api
             spec = null;
             if (!_pipeline.TryDescribe(building, out description))
                 return false;
-            spec = WithLinkedBlend(building,
+            spec = WithHeldChoices(building,
                 _pipeline.TryGetRequested(building, out var pending) ? pending : description.Applied);
             return true;
         }
 
-        private DeformSpec WithLinkedBlend(Entity building, DeformSpec spec) =>
-            spec.IsLinked && _linkedBlend.TryGetValue(building, out var mode) ? spec.WithBlendMode(mode) : spec;
+        // The choices the variant can't hold yet (linked blend mode, idle mesh method), as the UI sees the spec.
+        private DeformSpec WithHeldChoices(Entity building, DeformSpec spec)
+        {
+            if (spec.IsLinked && _linkedBlend.TryGetValue(building, out var mode))
+                spec = spec.WithBlendMode(mode);
+            return spec.WithIdleMethod(_idleMethod.TryGetValue(building, out var method) ? method : MeshMethod.Auto);
+        }
+
+        private void RememberIdleMethod(Entity building, MeshMethod method)
+        {
+            bool had = _idleMethod.TryGetValue(building, out var before);
+            if (method == MeshMethod.Auto)
+                _idleMethod.Remove(building);
+            else
+                _idleMethod[building] = method;
+            if (had ? before != method : method != MeshMethod.Auto)
+                CageChanged?.Invoke(building);
+        }
 
         // Linked specs keep their mode here (the variant drops it); a split spec carries its own.
         private void RememberLinkedBlend(Entity building, DeformSpec spec)
@@ -208,8 +227,12 @@ namespace Unsquare.Api
         {
             if (!TryDescribeTarget(building, out var description, out var spec))
                 return DeformRequestResult.NotDeformable;
+            // Nothing to redraw yet: the choice waits for the building's first deformation.
             if (spec.BuildingOffsets.IsIdentity)
-                return DeformRequestResult.BuildingUndeformed;
+            {
+                RememberIdleMethod(building, method);
+                return DeformRequestResult.Accepted;
+            }
             return Request(building, description, spec.WithMethod(method));
         }
 
@@ -352,6 +375,8 @@ namespace Unsquare.Api
         private DeformRequestResult Request(Entity building, in BuildingDescription description, DeformSpec spec,
             out DeformSpec requested)
         {
+            // A method on an undeformed building would only rename the lot's variant; it waits here instead.
+            spec = spec.WithoutIdleMethod(out var idle);
             var lotBox = description.LotBox;
             var limits = Options.Limits;
             var lot = CageValidator.Clamp(lotBox, spec.LotOffsets, limits);
@@ -370,6 +395,7 @@ namespace Unsquare.Api
             requested = requested.Normalized();
             _pipeline.Request(building, requested.ForVariant());
             RememberLinkedBlend(building, requested);
+            RememberIdleMethod(building, idle);
             return requested.Equals(spec.Normalized()) ? DeformRequestResult.Accepted : DeformRequestResult.Clamped;
         }
 

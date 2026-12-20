@@ -7,7 +7,7 @@ import modelForceIcon from "images/model-force.svg";
 import { SegmentedToggle } from "mods/segmented-toggle";
 import { group, Section, textOf, ToggleEntry, toOptions, Translate } from "./tool-window-parts";
 
-// The requested C# MeshMethod name (Auto, Bake or Bones); Auto while the building's meshes are undeformed.
+// The requested C# MeshMethod name (Auto, Bake or Bones); on an undeformed building, the one its first shape gets.
 const meshMethod$ = bindValue<string>(group, "meshMethod", "Auto");
 const canChooseMesh$ = bindValue<boolean>(group, "canChooseMesh", false);
 // What Auto does with bones under the options: Off, Shared (only rigs other buildings share) or Always.

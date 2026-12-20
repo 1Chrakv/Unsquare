@@ -85,7 +85,7 @@ namespace Unsquare.UI.Bindings
             AddUpdateBinding(new GetterValueBinding<string>(Group, "meshMethod",
                 () => _editor.Session.TryGetCage(out var cage) ? cage.Method.ToString() : nameof(MeshMethod.Auto)));
             AddUpdateBinding(new GetterValueBinding<bool>(Group, "canChooseMesh",
-                () => _editor.Session.TryGetCage(out var cage) && cage.BuildingDeformed));
+                () => _editor.Session.TryGetCage(out _)));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "autoBones", GetAutoBones));
             AddUpdateBinding(new GetterValueBinding<string>(Group, "meshRendering",
                 () => _editor.Session.TryGetCage(out var cage) ? cage.Rendering.ToString() : nameof(MeshRendering.Plain)));
