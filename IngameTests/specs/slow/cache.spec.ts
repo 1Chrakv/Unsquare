@@ -58,6 +58,7 @@ describe("CACHE – the geometry asset cache", () => {
     await game.quit();
     const aside = ModDataBackup.create("cache-002");
     aside.moveAside(...files); // as housekeeping would have evicted them
+    aside.settle(); // the block's backup puts the assets back
     await game.start();
     for (const pass of ["first", "second"]) {
       const log = LogWatch.fromNow();
@@ -72,7 +73,9 @@ describe("CACHE – the geometry asset cache", () => {
   it("BAKE-007 the source meshes are released after a load that rebaked and when leaving the city", async (context) => {
     const { files } = await freshShapeSaved(context);
     await game.quit();
-    ModDataBackup.create("bake-007").moveAside(...files);
+    const aside = ModDataBackup.create("bake-007");
+    aside.moveAside(...files);
+    aside.settle(); // the block's backup puts the assets back
     await game.start();
     const log = LogWatch.fromNow();
     await bridge.load(RunSave);

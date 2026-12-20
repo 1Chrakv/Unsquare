@@ -1,7 +1,7 @@
 # Requirements
 
 What Unsquare must do in a running game. Each requirement has a stable ID and is checked by the in-game test
-suite (`IngameTests/`), with Claude stepping in only where the suite can't judge. `Testing.md` explains how to run
+suite (`IngameTests/`), with Claude stepping in only where the suite can't judge. `docs/Testing.md` explains how to run
 both; `IngameTests/Fixture.md` describes the test city.
 
 **Rows** names the rows of the old manual checklist (up to 1.2) that the requirement replaces.
@@ -140,7 +140,7 @@ features add requirements and tests in the same change.
 ## BONES – Bone variants (`specs/bones.spec.ts`)
 
 Shapes bones can follow (stretches, whole-building leans, plan shapes with upright walls) draw the base mesh bent by
-bones instead of baked geometry; `BoneVariants.md` explains the tiers. Except BONES-018/019, the specs pin Bones
+bones instead of baked geometry; `docs/Bones.md` explains the tiers. Except BONES-018/019, the specs pin Bones
 only when shared off, so they test the planner rather than the city's rig sharing.
 
 | ID | Requirement | Rows | Check |

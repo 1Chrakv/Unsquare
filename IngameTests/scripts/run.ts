@@ -4,9 +4,10 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { bridge } from "../src/bridge.js";
-import { AutosaveGuard } from "../src/game.js";
+import { AutosaveGuard, ModDataBackup } from "../src/game.js";
 import { runsDir, testsDir } from "../src/paths.js";
 import { writeReport } from "../src/report.js";
+import { deleteSaves } from "../src/saves.js";
 
 const [set = "fast", ...vitestArgs] = process.argv.slice(2);
 
@@ -35,7 +36,7 @@ const vitest = spawnSync(process.execPath, [path.join(testsDir, "node_modules", 
 // A city left loaded keeps autosaving after the run, and the next run's guard takes those for the player's.
 await leaveCity();
 autosaves.finish();
-console.log(`Autosaves: the player's are kept, the run's are moved to ${autosaves.dir}`);
+cleanUp(vitest.status === 0);
 if (fs.existsSync(results)) {
   const report = writeReport(results, path.join(runDir, "report.md"), set);
   console.log(`\nReport: ${report}`);
@@ -43,6 +44,23 @@ if (fs.existsSync(results)) {
   fs.cpSync(runDir, path.join(runsDir, "latest"), { recursive: true });
 } else console.error("No results were written; see the output above.");
 process.exit(vitest.status ?? 1);
+
+/**
+ * Removes what the run left in the game's folders: its autosaves, its settled data backups and, after a green run, the
+ * `UnsquareTest-Run-…` saves (a red run keeps them for triage; the next green run removes them). Inputs stay.
+ * UNSQUARE_KEEP_SAVES=1 keeps everything.
+ */
+function cleanUp(passed: boolean) {
+  if (process.env.UNSQUARE_KEEP_SAVES === "1") {
+    console.log(`Clean-up skipped (UNSQUARE_KEEP_SAVES=1); the run's autosaves are in ${autosaves.dir}`);
+    return;
+  }
+  fs.rmSync(autosaves.dir, { recursive: true, force: true }); // the player's are back in Saves
+  const saves = passed ? deleteSaves() : 0;
+  const open = ModDataBackup.removeSettled();
+  console.log(`Clean-up: the run's autosaves and data backups removed${passed ? `, ${saves} run saves deleted` : "; run saves kept (failures)"}`);
+  for (const dir of open) console.warn(`Backup not put back (aborted run?): ${dir}. Restore it by hand with the game closed.`);
+}
 
 /** UNSQUARE_KEEP_CITY=1 skips it for back-to-back runs; move the autosaves it leaves out of Saves afterwards. */
 async function leaveCity() {

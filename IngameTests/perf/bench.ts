@@ -1,8 +1,9 @@
-// Stress and performance runs of Unsquare in a large city (see Unsquare/BigCityPerformance.md).
+// Stress and performance runs of Unsquare in a large city (see docs/Bones.md).
 // Usage (from IngameTests): npm run perf -- <command> [options]
 //   survey                                   load the base save, list buildings, write perf/survey.json
 //   build <scenario> --method M --counts a,b  deform buildings of a scenario, save after each count
 //   measure <save> [--label L] [--tours 3]   restart, load, read memory, frame times and camera tours
+//   clean                                    delete the saves build wrote (<base>-…); the base save stays
 // Scenarios: same-shape, same-prefab, distinct, mix. Methods: Auto, Bake, Bones.
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +11,7 @@ import { bridge, type BuildingJson, type CageJson, type MeshMethod, type Waypoin
 import { AutosaveGuard, game } from "../src/game.js";
 import { LogWatch } from "../src/log.js";
 import { runsDir } from "../src/paths.js";
-import { saveFile } from "../src/saves.js";
+import { deleteSaves, saveFile } from "../src/saves.js";
 import { moves, random, shuffle, type Plan, type ShapeKind } from "./shapes.js";
 import { assetCache, processStats } from "./system.js";
 
@@ -286,9 +287,14 @@ async function measure(save: string) {
 }
 
 const [command, target] = args;
-const run = { survey: () => survey(), build: () => build(target), measure: () => measure(target ?? BaseSave) }[command];
+const run = {
+  survey: () => survey(),
+  build: () => build(target),
+  measure: () => measure(target ?? BaseSave),
+  clean: async () => console.log(`Deleted ${deleteSaves(`${BaseSave}-`)} saves of ${BaseSave}-…`),
+}[command];
 if (!run) {
-  console.error("Usage: npm run perf -- survey | build <scenario> --method M --counts a,b | measure <save> [--label L]");
+  console.error("Usage: npm run perf -- survey | build <scenario> --method M --counts a,b | measure <save> [--label L] | clean");
   process.exit(2);
 }
 run().then(

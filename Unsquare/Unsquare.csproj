@@ -86,13 +86,14 @@
         </Reference>
     </ItemGroup>
 
-    <!--The automation bridge for the in-game test suite (IngameTests/) exists only in Debug builds; published
-        (Release) builds never contain it.-->
+    <!--The automation bridge for the in-game test suite (IngameTests/) and its Core helpers exist only in Debug
+        builds; published (Release) builds never contain them.-->
     <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
         <DefineConstants>$(DefineConstants);UNSQUARE_AUTOMATION</DefineConstants>
     </PropertyGroup>
     <ItemGroup Condition="'$(Configuration)' != 'Debug'">
         <Compile Remove="Automation\**" />
+        <Compile Remove="Core\Automation\**" />
     </ItemGroup>
     <ItemGroup Condition="'$(Configuration)' == 'Debug'">
         <!--Screenshots and the UI's visibility (view commands).-->

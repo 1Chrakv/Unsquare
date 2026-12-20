@@ -237,8 +237,9 @@ The build deploys the mod to the game's `Mods\Unsquare` folder and then builds t
 in `UiModule/`). Close the game first: it locks the mod DLL and the deploy replaces the whole folder.
 `Unsquare.Tests` runs without the game: it compiles only the pure logic in `Unsquare/Core/`.
 
-More detail: [`Unsquare/HowTo.md`](Unsquare/HowTo.md) (deformation pipeline) and
-[`Unsquare/Testing.md`](Unsquare/Testing.md) (in-game test protocol).
+More detail in [`docs/`](docs): [Architecture](docs/Architecture.md) (deformation pipeline),
+[Saves](docs/Saves.md), [Bones](docs/Bones.md), [Lessons](docs/Lessons.md) (dead ends) and
+[Testing](docs/Testing.md).
 
 ## Credits
 
