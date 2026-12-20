@@ -14,7 +14,7 @@ Finds out why one test of `IngameTests/` failed, without fixing anything unless 
 2. **Read the test.** Find the spec with `Grep` for the ID under `IngameTests/specs/`. Note every bridge call it
    makes (`target`, `move`, `bridge.*`, `input.*`), the fixture building it uses (`IngameTests/fixture.json`)
    and its timeouts.
-3. **Check known causes first** (`IngameTests/Handover.md`, "Open questions and known problems", and open
+3. **Check known causes first** (`IngameTests/README.md`, section "Gotchas", and open
    GitHub issues, `gh issue list --label bug`): an issue already filed for this requirement, an overlapping
    test run (run lock), a game crash earlier in the run, deploy/commit mismatch (ENV-001), tuned timings.
 4. **Replay** only if the game is running, no test run holds `.testruns/run.lock`, and the user agreed to use

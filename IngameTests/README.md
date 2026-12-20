@@ -74,7 +74,7 @@ running. Builds (`dotnet build Unsquare.sln`) need the game closed: `npm run gam
 ## Performance runs
 
 `perf/bench.ts` deforms buildings of a large city and measures loading, memory and frame times; results and the
-method are in [`Unsquare/BigCityPerformance.md`](../Unsquare/BigCityPerformance.md). It works on a test copy of a
+method are in [`docs/Bones.md`](../docs/Bones.md). It works on a test copy of a
 save (`UNSQUARE_BENCH_SAVE`, default `UnsquareTest-Bench`, see `save:copy`), never on the original.
 
 | Command | What |
@@ -91,3 +91,65 @@ save (`UNSQUARE_BENCH_SAVE`, default `UnsquareTest-Bench`, see `save:copy`), nev
 `{ ok, result, error, frame, session }`; 409 means wrong game state, 422 a command the mod refused (its
 `DeformRequestResult` in `result`). Calls that outlast `timeoutMs` answer 202 with a `/v1/jobs/{id}` URL to poll.
 Unknown paths answer 404 with the list of routes.
+
+## Gotchas
+
+**Game start and environment**
+- Steam must run for a direct start, or the game comes up broken (no mods, endless `OnGUI` errors) and never answers.
+  Without `steam_appid.txt` Steam relaunches the game through the Paradox Launcher and a direct start ends in "platform
+  service integration failed"; `game.ts` writes the file itself, so unattended runs work.
+- The bridge answers at the main menu and with the window in the background (keep it un-minimised). Requests during boot
+  queue until the first update; a load sent before the main menu is overwritten by the game's own start-up, so call
+  `waitReady()` first (`state.ready`, and a 409 on `game/load`).
+- Load the fixture once per run and reset after each test instead of reloading (a mid-size save takes about 110 s).
+- ENV-001 fails while the mod sources differ from the commit named in the deployed version: commit, deploy, then run.
+- ENV-003 needs a Release build (`dotnet msbuild Unsquare/Unsquare.csproj -t:Compile -p:Configuration=Release`) and
+  `ilspycmd`; otherwise it skips.
+- While Paradox Mods downloads a mod update (`.cache\Mods\pdx_mods\.downloading`) the game starts without that mod and
+  its content packs. Runs in that window are void.
+- No CI: the suite needs a desktop with the game. Runs are local.
+
+**Runs**
+- One run at a time: two runs on one game reset each other's buildings. `scripts/run.ts` holds `.testruns/run.lock`;
+  a run whose game crashes restarts it in the next spec file, so stop it before starting another.
+- Don't abort a slow spec inside a `withModData` block: its backup (`ModsData\Unsquare-backups\<stamp>-…`) and any copied
+  save then have to be put back by hand with the game closed. Slow specs back up `ModsData\Unsquare` and move manifest
+  files aside, never delete them.
+- Autosaves: with the game's autosave on, a loaded test city autosaves even while paused, and the rotation deletes older
+  autosaves, also copies of them anywhere in the game's user folder. `scripts/run.ts` stashes the player's autosaves
+  in `.testruns/autosaves/<stamp>/player` before a run and puts missing ones back. Scratch scripts outside it leave
+  test-city autosaves in the Saves folder: move them out afterwards.
+- A test skipped after it changed the city gets no `afterEach` clean-up: use `skipAfterChanges`, not `skip`.
+- Never add `Deleted` to a building directly: it crashes the game natively. Test commands that change the city go
+  through the game's own tools, the session commands, or data the game's systems then act on (`zone/paint` writes zone
+  cells and marks their blocks `Updated`; `levelUp` raises the condition and marks the materials delivered).
+- Time: the game runs at most 8 frames per rendered frame, so an in-game day takes 10–20 minutes even at full speed;
+  ZONING-001 runs a quarter day (`UNSQUARE_DAYS` for more). `UPGRADE-*` simulate at speed 3 and take about a minute
+  each with the window in the background.
+- Timings are tuned: `game/load` settles 60 frames after the game says loading is done, terrain specs wait 30 frames
+  after a lift (`terrainSettles`), `move()` drags over 3 frames. Raise them before suspecting the mod when a test is
+  flaky. Terrain samples stay in the lot interior (20–80 %), since the edge strip blends to roads by design.
+- SAVE-004 (without Unsquare) moves `Mods\Unsquare` aside and starts the game with `-startGame=<guid>` (the guid
+  `game/save` returns; `-continuelastsave` can stop at a prompt), finds the start in `SceneFlow.log` by that guid and
+  kills the game 10 s after the load, before the first autosave. If it is interrupted, rename
+  `Mods\Unsquare.disabled-by-tests` back by hand. SAVE-006 stays manual.
+- Old saves: copy them with `save:copy` (a plain file copy repeats the asset ids and the game skips it; new saves
+  are indexed only at start). One session's log alone can't tell whether a save is legacy: an earlier load of a
+  new-format save makes an old one look convertible.
+
+**Input and view**
+- The game pairs one mouse and keyboard with its input user and spends the first button press of an unpaired device on
+  pairing, so `SyntheticInput` pairs its devices at once and again after the player's mouse took over.
+- Removing a paired device shows a full-screen "Controller disconnected" overlay that blocks the world; a reset hands
+  the pairing back and keeps our devices.
+- Unity disables devices that can't run in the background; ours answer the run-in-background query. While they are
+  paired the player's mouse and keyboard are disabled for the game (re-enabled on `input/reset`), so the player's mouse
+  doesn't take the pointer back mid-test.
+- The tool raycast needs the game's focus flag (`forceFocus`, default in `useInput`). Every game start takes the focus.
+- Keep pointer targets away from the screen edges: edge scrolling moves the camera.
+- Camera: `CameraController` (`GameplayCamera`) `pivot`, `angle` (x yaw, y tilt) and `zoom`; `view/camera` waits until
+  `moving` is false. Screenshots include overlay and UI (`ui: false` hides the UI), about 0.3 s each at 4K.
+- The cohtml inspector on port 9444 needs `-uiDeveloperMode`; CSS class names are hashed per build, so find buttons by
+  icon file name.
+- Alt+F (Unsquare's ground-fit mode) opens another installed mod's `ParkingLotTool` in some playsets, which ends
+  Unsquare mode; KEYS-001 prints such conflicts but doesn't fail on them.

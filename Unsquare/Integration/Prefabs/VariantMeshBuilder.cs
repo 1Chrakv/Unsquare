@@ -199,7 +199,7 @@ namespace Unsquare.Integration.Prefabs
             return true;
         }
 
-        // Bones only where enough shapes share the rig to outweigh its cut, widened mesh (BoneVariants.md).
+        // Bones only where enough shapes share the rig to outweigh its cut, widened mesh (docs/Bones.md).
         private bool IsShared(VariantRequest request, RenderPrefab render, in SubmeshTransform transform,
             BonePlan plan, int shapes)
         {

@@ -1,4 +1,4 @@
-// Stress and performance runs of Unsquare in a large city (see Unsquare/BigCityPerformance.md).
+// Stress and performance runs of Unsquare in a large city (see docs/Bones.md).
 // Usage (from IngameTests): npm run perf -- <command> [options]
 //   survey                                   load the base save, list buildings, write perf/survey.json
 //   build <scenario> --method M --counts a,b  deform buildings of a scenario, save after each count
