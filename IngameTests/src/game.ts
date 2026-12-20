@@ -132,8 +132,12 @@ export async function ensureSteam() {
   await sleep(30_000);
 }
 
-/** Copies Unsquare's manifest and caches aside; {@link restore} puts them back. Geometry assets are left alone. */
+/**
+ * Copies Unsquare's manifest and caches aside; {@link restore} puts them back. Geometry assets are left alone.
+ * A restored (or {@link settle}d) backup is marked, and the runner deletes marked backups after the run.
+ */
 export class ModDataBackup {
+  private static readonly SettledMarker = ".settled";
   private constructor(readonly dir: string) {}
 
   static create(label = "run"): ModDataBackup {
@@ -148,8 +152,31 @@ export class ModDataBackup {
   /** Puts the saved files back (the game must be closed: it rewrites them). */
   restore() {
     for (const name of fs.readdirSync(this.dir))
-      if (fs.statSync(path.join(this.dir, name)).isFile())
+      if (name !== ModDataBackup.SettledMarker && fs.statSync(path.join(this.dir, name)).isFile())
         fs.copyFileSync(path.join(this.dir, name), path.join(modData, name.replace(/\.moved$/, "")));
+    this.settle();
+  }
+
+  /** Marks the backup as holding nothing that still has to go back (restored, or moved aside to be lost). */
+  settle() {
+    fs.writeFileSync(path.join(this.dir, ModDataBackup.SettledMarker), "");
+  }
+
+  /**
+   * Deletes every settled backup. Returns the unsettled ones: left by an aborted run, they still hold data that has
+   * to be put back by hand with the game closed.
+   */
+  static removeSettled(): string[] {
+    if (!fs.existsSync(backupsDir)) return [];
+    const open: string[] = [];
+    for (const entry of fs.readdirSync(backupsDir, { withFileTypes: true })) {
+      const dir = path.join(backupsDir, entry.name);
+      if (!entry.isDirectory()) continue;
+      if (fs.existsSync(path.join(dir, ModDataBackup.SettledMarker))) fs.rmSync(dir, { recursive: true, force: true });
+      else open.push(dir);
+    }
+    if (fs.readdirSync(backupsDir).length === 0) fs.rmdirSync(backupsDir);
+    return open;
   }
 
   /** Names of the cached geometry assets (files `UQ_<hash>.Geometry` and their `.cid`). */

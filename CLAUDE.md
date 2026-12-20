@@ -170,6 +170,10 @@ Details and reasons are in `docs/Architecture.md` and `docs/Saves.md`; dead ends
 - Add NUnit tests for all Core logic; name them `Method_Condition_Expectation`.
 - Behaviour visible in game gets a requirement in `Unsquare/Requirements.md` (a new ID, never a reused one) and a
   test in `IngameTests/specs/` named after it, or a Claude review pack or charter where the suite can't judge.
+- Tests clean up after themselves: they save only as `UnsquareTest-Run-…` (the runner deletes those after a green
+  run), mark every `ModDataBackup` restored or settled, and leave no scratch saves, backups or autosaves behind.
+  Perf runs end with `npm run perf -- clean`. Never delete the inputs (fixture, old-save copies, `UnsquareTestUpgrade…`)
+  or the player's own saves.
 - Bugs found by testing get a GitHub issue (`gh issue create --label bug`): a table (status, found by, severity,
   requirement ID), summary, steps, expected, actual, evidence, analysis, next steps; see #21–#31 for the layout.
   Update it as the investigation goes on. The fix names it ("Fix #N: …"); close it once the fix is in `develop`

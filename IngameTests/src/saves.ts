@@ -28,6 +28,26 @@ export function saveFile(name: string): string | undefined {
   return undefined;
 }
 
+/**
+ * Deletes the saves a run writes (`<prefix>…`, by default `UnsquareTest-Run-…`) from every account folder. Inputs
+ * (fixture, old-save copies) have other names and stay. Returns how many saves were deleted.
+ */
+export function deleteSaves(prefix = "UnsquareTest-Run-"): number {
+  if (!prefix.startsWith("UnsquareTest-")) throw new Error(`Only test saves (UnsquareTest-…) are deleted, not '${prefix}'.`);
+  if (!fs.existsSync(savesDir)) return 0;
+  let count = 0;
+  for (const account of fs.readdirSync(savesDir, { withFileTypes: true })) {
+    if (!account.isDirectory()) continue;
+    const dir = path.join(savesDir, account.name);
+    for (const name of fs.readdirSync(dir))
+      if (name.startsWith(prefix) && /\.cok(\.cid)?$/.test(name)) {
+        fs.rmSync(path.join(dir, name), { force: true });
+        if (name.endsWith(".cok")) count++;
+      }
+  }
+  return count;
+}
+
 /** Writes `target` (a test name) as a copy of the save `source` with new asset ids; stashes it for {@link restoreCopy}. */
 export function copySave(source: string, target: string): string {
   if (!target.startsWith("UnsquareTest-")) throw new Error(`Test copies are named UnsquareTest-…, not '${target}'.`);

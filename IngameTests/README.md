@@ -44,6 +44,11 @@ running. Builds (`dotnet build Unsquare.sln`) need the game closed: `npm run gam
   in `fixture.json`) and `useOtherSave()` (clean-up that leaves the save's own deformations alone). Tests that change
   the legacy manifest run inside `withModData` (`src/legacy.ts`) or a block that backs up and restores the data files.
 - Runs return the game to the main menu at the end, so the city stops autosaving; `UNSQUARE_KEEP_CITY=1` skips that.
+- **Runs clean up after themselves** (`cleanUp` in `scripts/run.ts`): the run's autosaves and every settled data
+  backup are deleted, and after a green run the `UnsquareTest-Run-…` saves too (a red run keeps them for triage).
+  Inputs stay: the fixture, the old-save copies and `UnsquareTestUpgrade11A/B`. `UNSQUARE_KEEP_SAVES=1` keeps
+  everything. New tests follow the same rule: save only as `UnsquareTest-Run-…`, and call `restore()` or `settle()`
+  on every `ModDataBackup` so the runner may delete it.
 - Wait with `bridge.settled()` (bake done, applied shape = requested), never with sleeps.
 - Check the log with `LogWatch.fromNow()` before the step and `waitFor(/…/)` after it.
 - Cage data is in building space: x width, y up, z towards the street. Corner index = x + 2y + 4z
@@ -82,6 +87,7 @@ save (`UNSQUARE_BENCH_SAVE`, default `UnsquareTest-Bench`, see `save:copy`), nev
 | `npm run perf -- survey` | Load the base save and list its buildings (once, first) |
 | `npm run perf -- build <scenario> --method Auto --counts 100,500` | Deform buildings (`same-shape`, `same-prefab`, `distinct`, `mix`) and save after each count |
 | `npm run perf -- measure <save> --tours 3` | Restart, load, then read memory and frame times, also on a camera tour |
+| `npm run perf -- clean` | Delete the saves `build` wrote (about 100 MB each); run it once the measurements are done |
 | `npm run perf:report` | Tables of all runs in `.testruns/perf` |
 
 ## Bridge API
@@ -113,7 +119,8 @@ Unknown paths answer 404 with the list of routes.
 - One run at a time: two runs on one game reset each other's buildings. `scripts/run.ts` holds `.testruns/run.lock`;
   a run whose game crashes restarts it in the next spec file, so stop it before starting another.
 - Don't abort a slow spec inside a `withModData` block: its backup (`ModsData\Unsquare-backups\<stamp>-…`) and any copied
-  save then have to be put back by hand with the game closed. Slow specs back up `ModsData\Unsquare` and move manifest
+  save then have to be put back by hand with the game closed. The runner never deletes such unsettled backups and
+  lists them at the end of the next run. Slow specs back up `ModsData\Unsquare` and move manifest
   files aside, never delete them.
 - Autosaves: with the game's autosave on, a loaded test city autosaves even while paused, and the rotation deletes older
   autosaves, also copies of them anywhere in the game's user folder. `scripts/run.ts` stashes the player's autosaves
