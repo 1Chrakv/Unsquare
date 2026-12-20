@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { pieces, trapezoid, usePinnedSettings, useSpecBoneSettings } from "../src/bones.js";
+import { FrontRightEdge, pieces, trapezoid, usePinnedSettings, useSpecBoneSettings } from "../src/bones.js";
 import { bridge, type Vec3 } from "../src/bridge.js";
 import { corner, Face } from "../src/expect.js";
 import { building, readFixture, skip } from "../src/fixture.js";
-import { move, refused, target, useCity } from "../src/setup.js";
+import { move, target, useCity } from "../src/setup.js";
 
 describe("BONES – bone variants", () => {
   useCity();
@@ -77,10 +77,9 @@ describe("BONES – bone variants", () => {
     }
   });
 
-  it("BONES-007 Force + Baked bakes the building, is undoable and needs a deformed building", async (context) => {
+  it("BONES-007 Force + Baked bakes the building and is undoable", async (context) => {
     const house = await building(context, "sameTypeA");
     await target(house);
-    expect(await refused(bridge.setMeshMethod("Bake")), "nothing to bake yet").toBe("BuildingUndeformed");
     const bones = await trapezoid(6);
     expect(bones.meshRendering).toBe("Bones");
     await bridge.setMeshMethod("Bake");
@@ -93,6 +92,38 @@ describe("BONES – bone variants", () => {
     const back = await bridge.settled();
     expect(back.meshMethod).toBe("Auto");
     expect(back.meshRendering).toBe("Bones");
+  });
+
+  it("BONES-020 the model method is chosen before deforming and reaches the building's first shape", async (context) => {
+    const house = await building(context, "sameTypeA");
+    await target(house);
+    await bridge.setMeshMethod("Bake");
+    const waiting = await bridge.settled();
+    expect(waiting.meshMethod, "chosen on the undeformed building").toBe("Bake");
+    expect(waiting.meshRendering).toBe("Plain");
+
+    await bridge.editMode("Lot");
+    try {
+      const lotOnly = await move("Edge", FrontRightEdge, [1, 0, 0]);
+      expect(lotOnly.meshMethod, "still waiting for the building").toBe("Bake");
+      expect(lotOnly.appliedSpec, "the lot's variant keeps its Auto name").not.toMatch(/\(baked\)/);
+    } finally {
+      await bridge.editMode("Both");
+    }
+
+    const shaped = await trapezoid(2);
+    expect(shaped.meshMethod).toBe("Bake");
+    expect(shaped.meshRendering).toBe("Baked");
+    expect(shaped.appliedSpec).toMatch(/\(baked\)/);
+    expect(await pieces(house)).toSatisfy((all: number[]) => all.every((p) => p === 0));
+
+    await bridge.undo();
+    const undone = await bridge.settled();
+    expect(undone.meshMethod, "undo keeps the choice waiting").toBe("Bake");
+    expect(undone.appliedSpec).not.toMatch(/\(baked\)/);
+
+    await bridge.reset();
+    expect((await bridge.settled()).meshMethod, "Reset brings Auto back").toBe("Auto");
   });
 
   it("BONES-015 Force + Bones bends a shape beyond the bone accuracy and is undoable", async (context) => {

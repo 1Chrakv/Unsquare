@@ -1,3 +1,5 @@
+$expanderRoom: 26rem;
+
 // The anchor is the point above the roof; the window sits centered on top of it with a gap.
 .anchor {
     position: absolute;
@@ -10,20 +12,76 @@
 }
 
 .window {
+    position: relative;
     display: flex;
     flex-direction: row;
     align-items: stretch;
-    padding: 4rem 8rem 6rem;
+    // The right padding holds the expand button, so moving it to the Model panel leaves the bar in place.
+    padding: 4rem $expanderRoom 6rem 8rem;
     border-radius: 6rem;
     background-color: rgba(24, 33, 51, 0.85);
     backdrop-filter: blur(5px);
     pointer-events: auto;
 }
 
+// With the Model section open its panel continues the window on the right.
+.windowExtended {
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+}
+
+// In game "left: 100%" put it over the Reset section; pinned to the right edge, it slides out by its own width.
+.extension {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 0;
+    transform: translateX(100%);
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    padding: 4rem $expanderRoom 6rem 0;
+    border-top-right-radius: 6rem;
+    border-bottom-right-radius: 6rem;
+    background-color: rgba(24, 33, 51, 0.85);
+    backdrop-filter: blur(5px);
+
+    // Back over the window's button room: the usual gap after the Reset section.
+    > .divider:first-child {
+        margin-left: 8rem - $expanderRoom;
+    }
+}
+
 .divider {
     width: 2rem;
     margin: 4rem 8rem;
     background-color: rgba(255, 255, 255, 0.2);
+}
+
+// The small button in the top right corner that shows or hides the Model section.
+.expander {
+    position: absolute;
+    top: 3rem;
+    right: 5rem;
+}
+
+.expandButton {
+    display: flex;
+    padding: 2rem;
+    border: none;
+    border-radius: 3rem;
+    background-color: transparent;
+    opacity: 0.6;
+
+    img {
+        width: 14rem;
+        height: 14rem;
+    }
+
+    &:hover {
+        opacity: 1;
+        background-color: rgba(255, 255, 255, 0.1);
+    }
 }
 
 .spacer {

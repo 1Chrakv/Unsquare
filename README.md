@@ -29,10 +29,11 @@ angled streets and slopes.
   cage. Props stay rigid but follow position and rotation, and turn with the nearest facade; ground props stay upright.
   Path ends at the road slide along it and stay connected.
 - **Bones.** Stretches, whole-building leans and changes to the ground plan are drawn by bending a copy of the
-  original model with bones; other shapes are baked into new geometry as before. The tool window can force either
-  per building (Force with Bones or Baked; forced bones never bake and refuse shapes they can't bend), and the
-  options switch bones off or set how exact they must be. By default bones are used only where several shapes in
-  the city bend the same model and one bent copy saves memory; a one-off shape is baked, which is smaller.
+  original model with bones; other shapes are baked into new geometry as before. The tool window's Model section
+  (behind the triangle in its corner) can force either per building (Force with Bones or Baked; forced bones never
+  bake and refuse shapes they can't bend), and the options switch bones off or set how exact they must be. By
+  default bones are used only where several shapes in the city bend the same model and one bent copy saves memory;
+  a one-off shape is baked, which is smaller.
 - **Terrain lift.** When the bottom of the cage is raised or lowered, the ground under the lot follows. It can be
   switched off per building to keep a flat pad.
 - **Fit to ground.** Moves the bottom corners onto the original terrain: the back follows the slope and the street
@@ -134,12 +135,14 @@ ground. The mode is remembered.
 ### Tool window
 
 While a building is selected, a small window floats above its roof, in labelled sections with toggles in the top
-row and buttons below: the edit mode (building, lot, both), blending and Link; the model, Auto or Force over Bones or
-Baked (in Auto the lower toggle only shows what was chosen and its tooltip says why, e.g. no other building
-shares the bent model; Force unlocks it); the pick mode (corners, edges, faces) with the
-move/rotate gizmo toggle under it; terrain lift (follow or flat) and fit to ground with its mode (back only or all
-corners); four side buttons that align the sides to their neighbours or level them with their ground (toggles pick
+row and buttons below: the edit mode (building, lot, both), blending and Link; the pick mode (corners, edges, faces)
+with the move/rotate gizmo toggle under it; terrain lift (follow or flat) and fit to ground with its mode (back only or
+all corners); four side buttons that align the sides to their neighbours or level them with their ground (toggles pick
 which, and the align mode: angle, flush or full); reset the selected handle or the whole building, and undo/redo.
+
+The small triangle in the window's top right corner opens the Model section on its right: Auto or Force over Bones
+or Baked (in Auto the lower toggle only shows what was chosen and its tooltip says why, e.g. no other building shares
+the bent model; Force unlocks it). It can be set before the building is deformed.
 
 ### Hotkeys
 

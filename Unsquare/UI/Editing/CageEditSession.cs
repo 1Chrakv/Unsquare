@@ -427,15 +427,13 @@ namespace Unsquare.UI.Editing
 
         /// <summary>
         /// Sets whether bones or a bake draw the target's meshes, or Auto lets the planner pick; undoable like a cage
-        /// edit. Works in every edit mode: it belongs to the building, not to a cage.
+        /// edit. Works in every edit mode and before the building is deformed: it belongs to the building, not a cage.
         /// </summary>
         public DeformRequestResult SelectMeshMethod(MeshMethod method)
         {
             string command = $"Mesh method {method}";
             if (!TryGetCage(out var state))
                 return Record(command, DeformRequestResult.NotDeformable);
-            if (!state.BuildingDeformed)
-                return Record(command, DeformRequestResult.BuildingUndeformed);
             if (state.Method == method)
                 return Record(command, DeformRequestResult.Accepted);
             var result = _service.SetMeshMethod(Target, method);
@@ -675,7 +673,6 @@ namespace Unsquare.UI.Editing
             DeformRequestResult.TerrainUnavailable => EditProblem.TerrainUnavailable,
             DeformRequestResult.AlreadyLinked => EditProblem.AlreadyLinked,
             DeformRequestResult.LotUndeformed => EditProblem.LotUndeformed,
-            DeformRequestResult.BuildingUndeformed => EditProblem.BuildingUndeformed,
             _ => EditProblem.NotDeformable,
         };
 
