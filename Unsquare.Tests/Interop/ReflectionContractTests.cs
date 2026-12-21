@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NUnit.Framework;
 using Unsquare.Core.Interop;
 
@@ -22,6 +23,14 @@ namespace Unsquare.Tests.Interop
             }
             public bool TryGetByRef(long prefab, ref FakeShape shape) => false;
             public int Count(long prefab) => 0;
+        }
+
+        public sealed class FakeCatalog
+        {
+#pragma warning disable CS0169, CS0649 // read by reflection only
+            private HashSet<long> _scanned;
+#pragma warning restore CS0169, CS0649
+            public int Visible;
         }
 
         [Test]
@@ -82,6 +91,23 @@ namespace Unsquare.Tests.Interop
             Assert.That(contract.Field("Min", typeof(float)), Is.Not.Null);
             Assert.That(contract.Field("Count", typeof(float)), Is.Null);
             Assert.That(contract.Describe(), Is.EqualTo("missing FakeShape.Count"));
+        }
+
+        [Test]
+        public void PrivateField_Present_Found()
+        {
+            var contract = new ReflectionContract(typeof(FakeCatalog));
+            Assert.That(contract.PrivateField("_scanned", typeof(HashSet<long>)), Is.Not.Null);
+            Assert.That(contract.IsComplete, Is.True);
+        }
+
+        [Test]
+        public void PrivateField_ChangedTypeOrPublic_ReportedMissing()
+        {
+            var contract = new ReflectionContract(typeof(FakeCatalog));
+            Assert.That(contract.PrivateField("_scanned", typeof(List<long>)), Is.Null);
+            Assert.That(contract.PrivateField("Visible", typeof(int)), Is.Null);
+            Assert.That(contract.Missing, Is.EqualTo(new[] { "FakeCatalog._scanned", "FakeCatalog.Visible" }));
         }
 
         [Test]

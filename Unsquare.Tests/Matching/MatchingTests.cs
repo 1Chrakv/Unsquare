@@ -40,6 +40,33 @@ namespace Unsquare.Tests.Matching
         }
 
         [Test]
+        public void MatchRemaining_UnmatchedSameKind_Matched()
+        {
+            // Instance 1 missed the strict pass; only expected 1 is still free.
+            int[] result = GreedyMatcher.MatchRemaining(new[] { 0, -1 }, 2, (i, j) => 5f, maxCost: 10f);
+            Assert.That(result, Is.EqualTo(new[] { 0, 1 }));
+        }
+
+        [Test]
+        public void MatchRemaining_DifferentKind_StaysUnmatched()
+        {
+            int[] result = GreedyMatcher.MatchRemaining(new[] { 0, -1 }, 2, (i, j) => float.PositiveInfinity,
+                maxCost: 10f);
+            Assert.That(result, Is.EqualTo(new[] { 0, -1 }));
+        }
+
+        [Test]
+        public void MatchRemaining_NeverTakesMatchedItems()
+        {
+            // Expected 0 fits instance 1 best but is taken; it falls back to expected 2.
+            float[,] costs = { { 0f, 9f, 9f }, { 0.5f, 20f, 3f } };
+            int[] match = { 0, -1 };
+            int[] result = GreedyMatcher.MatchRemaining(match, 3, (i, j) => costs[i, j], maxCost: 10f);
+            Assert.That(result, Is.EqualTo(new[] { 0, 2 }));
+            Assert.That(match, Is.EqualTo(new[] { 0, -1 }));
+        }
+
+        [Test]
         public void Match_NaNCost_NeverMatches()
         {
             int[] result = GreedyMatcher.Match(1, 1, (i, j) => float.NaN, maxCost: 10f);

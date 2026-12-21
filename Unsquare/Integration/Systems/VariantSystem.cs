@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
 using Colossal.Entities;
 using Colossal.Serialization.Entities;
 using Game;
@@ -14,6 +13,7 @@ using Game.Tools;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unsquare.Core.Bones;
 using Unsquare.Core.Cage;
 using Unsquare.Core.Deformation;
 using Unsquare.Core.Naming;
@@ -23,9 +23,11 @@ using Unsquare.Core.Scheduling;
 using Unsquare.Integration.Assets;
 using Unsquare.Integration.Entities;
 using Unsquare.Integration.Import;
+using Unsquare.Integration.Meshes;
 using Unsquare.Integration.PlacemakerCompatibility;
 using Unsquare.Integration.Prefabs;
 using Unsquare.Integration.Prefabs.Attachments;
+using Unsquare.Integration.Saves;
 
 namespace Unsquare.Integration.Systems
 {
@@ -42,7 +44,7 @@ namespace Unsquare.Integration.Systems
         private readonly List<(Entity Building, bool Succeeded)> _finished = new();
         private readonly Dictionary<Entity, ObjectGeometryPrefab> _simDataPending = new();
         private readonly List<Entity> _readyPrefabs = new();
-        private readonly Dictionary<Entity, ComponentType[]> _archetypeGaps = new();
+        private readonly Dictionary<Entity, List<ComponentType>> _archetypeGaps = new();
         private readonly List<ComponentType> _addedTypes = new();
         private readonly List<Entity> _extensions = new();
         private readonly List<Entity> _describedExtensions = new();
@@ -54,6 +56,8 @@ namespace Unsquare.Integration.Systems
         private readonly List<Entity> _levelUpsDone = new();
         private readonly Debouncer<Entity, DeformSpec> _debouncer = new(PipelineOptions.Default.RebakeDelaySeconds);
         private readonly SwapGroups<Entity> _swapGroups = new();
+        private readonly HashSet<Entity> _variantPrefabs = new();
+        private readonly GeometryCache _geometry = new();
         private Func<Entity, SwapMemberState> _swapState;
         private IForeignPrefabs _foreign;
 
@@ -63,15 +67,15 @@ namespace Unsquare.Integration.Systems
         private PrefabSystem _prefabSystem;
         private CityConfigurationSystem _citySystem;
         private PrefabResolver _resolver;
-        private GeometryAssetStore _store;
-        private RenderVariantBuilder _renderBuilder;
+        private SourceMeshCache _sourceMeshes;
         private VariantPrefabFactory _factory;
         private VariantLocalization _localization;
-        private VariantManifest _manifest = new();
         private PipelineOptions _options = PipelineOptions.Default;
         private EntityQuery _buildingQuery;
-        private bool _stateLoaded;
+        private EntityQuery _repairQuery; // also upgrade extensions, which have no Building
+        private bool _stateLoaded; // housekeeping ran (first preload); the legacy files may be read before
         private bool _simulationReady;
+        private bool _cityLoading; // a game or editor city: load restores swap during its loading screen already
         private Action<Entity> _buildingChanged;
 
         event Action<Entity> IVariantPipeline.BuildingChanged
@@ -92,6 +96,8 @@ namespace Unsquare.Integration.Systems
             {
                 _options = value ?? throw new ArgumentNullException(nameof(value));
                 _debouncer.DelaySeconds = value.RebakeDelaySeconds;
+                if (_sourceMeshes != null)
+                    _sourceMeshes.BudgetVertices = value.SourceMeshBudgetVertices;
             }
         }
 
@@ -99,11 +105,13 @@ namespace Unsquare.Integration.Systems
         {
             base.OnCreate();
             _prefabSystem = World.GetOrCreateSystemManaged<PrefabSystem>();
+            _bonePoses = World.GetOrCreateSystemManaged<BonePoseSystem>();
             _citySystem = World.GetOrCreateSystemManaged<CityConfigurationSystem>();
             _resolver = new PrefabResolver(_prefabSystem);
-            _store = new GeometryAssetStore();
-            _renderBuilder = new RenderVariantBuilder(_store);
-            _factory = new VariantPrefabFactory(_prefabSystem, _renderBuilder,
+            _sourceMeshes = new SourceMeshCache(_options.SourceMeshBudgetVertices);
+            var meshBuilder = new VariantMeshBuilder(new RigPrefabBuilder(_geometry, _sourceMeshes),
+                new RenderVariantBuilder(_geometry, _sourceMeshes));
+            _factory = new VariantPrefabFactory(_prefabSystem, meshBuilder,
                 new IAttachmentDeformer[]
                 {
                     new SubObjectDeformer(), new SubAreaDeformer(), new SubLaneDeformer(), new SubNetDeformer(),
@@ -115,17 +123,38 @@ namespace Unsquare.Integration.Systems
             _buildingQuery = GetEntityQuery(
                 ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(),
                 ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
+            _repairQuery = GetEntityQuery(new EntityQueryDesc
+            {
+                All = new[] { ComponentType.ReadOnly<PrefabRef>() },
+                Any = new[] { ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<Extension>() },
+                None = new[] { ComponentType.ReadOnly<Deleted>(), ComponentType.ReadOnly<Temp>() },
+            });
+            _legacyCandidateQuery = GetEntityQuery(
+                ComponentType.ReadOnly<Building>(), ComponentType.ReadOnly<PrefabRef>(),
+                ComponentType.Exclude<SavedCage>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
+            _savedCageQuery = GetEntityQuery(
+                ComponentType.ReadOnly<SavedCage>(), ComponentType.ReadOnly<Building>(),
+                ComponentType.ReadOnly<PrefabRef>(), ComponentType.Exclude<Deleted>(), ComponentType.Exclude<Temp>());
             Enabled = false; // woken by Request
         }
 
         protected override void OnDestroy()
         {
             _localization?.Dispose();
+            _sourceMeshes?.ReleaseAll();
             base.OnDestroy();
         }
 
         protected override void OnUpdate()
         {
+            // A save that threw between moving buildings to their base and restoring them.
+            if (SaveSwaps.Count > 0)
+                Mod.Log.Warn($"Restored {SaveSwaps.RestoreAll(EntityManager)} buildings left on their base by a save.");
+            if (_savedCagesPending)
+            {
+                _savedCagesPending = false;
+                RestoreSavedCagesSafely();
+            }
             _due.Clear();
             _debouncer.CollectDue(UnityEngine.Time.realtimeSinceStartupAsDouble, _due);
             foreach (var request in _due)
@@ -154,17 +183,25 @@ namespace Unsquare.Integration.Systems
             _upgradesLogged.Clear();
             _foreign.Clear();
             _swapGroups.Clear();
+            _unsavableLogged.Clear();
+            _archivedKeys.Clear();
+            _rigDemand.ClearBuildings();
+            SaveSwaps.Clear();
+            _savedCagesPending = false;
             _simulationReady = false;
+            _cityLoading = (mode & GameMode.GameOrEditor) != 0;
 
             // First preload of the session: nothing is registered yet, so pruning cannot strand a live prefab.
             if (!_stateLoaded)
             {
                 bool trusted = LoadState();
+                _legacy.ArchiveEntries(); // before the prune, so pruned entries stay recoverable
                 if (trusted)
                     RunHousekeeping();
                 _stateLoaded = true;
             }
             RestoreVariants();
+            _sourceMeshes.ReleaseAll(); // the previous city's edits and the restore's misses
             SaveIfDirty();
         }
 
@@ -174,6 +211,7 @@ namespace Unsquare.Integration.Systems
             _simulationReady = (mode & GameMode.GameOrEditor) != 0;
             // Restored variants: copy before the UI or simulation reads them; the rest waits for OnUpdate.
             ProcessSimData();
+            QueueBoneRepairs();
             RepairCopies();
             if (_simDataPending.Count > 0)
                 Enabled = true;
@@ -181,9 +219,11 @@ namespace Unsquare.Integration.Systems
                 _foreign.OnLoaded();
             if (mode == GameMode.Game && !string.IsNullOrEmpty(_citySystem.cityName))
             {
-                _manifest.MarkUsage(_citySystem.cityName, CollectUsedVariantKeys(), DateTime.UtcNow);
+                _legacy.Manifest.MarkUsage(_citySystem.cityName, CollectUsedVariantKeys(), DateTime.UtcNow);
                 SaveIfDirty();
             }
+            if (mode == GameMode.Game)
+                AnnounceLegacySave();
         }
 
         bool IVariantPipeline.TryDescribe(Entity building, out BuildingDescription description) =>
@@ -244,6 +284,7 @@ namespace Unsquare.Integration.Systems
             _swapGroups.Clear();
             _foreign.ReleaseAll(); // every takeover in flight is cancelled
 
+            // Swapped in OnUpdate like a single reset: from UIUpdate, Updated is cleaned up before props are rebuilt.
             int count = 0;
             using var buildings = _buildingQuery.ToEntityArray(Allocator.Temp);
             foreach (var building in buildings)
@@ -253,17 +294,12 @@ namespace Unsquare.Integration.Systems
                     !_resolver.TryResolveBase(current, out var basePrefab, out _) ||
                     !_prefabSystem.TryGetEntity(basePrefab, out var baseEntity))
                     continue;
-                var netRemap = BuildNetRemap(current, basePrefab, DeformSpec.Identity);
-                var extensions = BuildExtensionSwaps(
-                    PlanExtensionTargets(building, basePrefab, DeformSpec.Identity, null), netRemap, basePrefab,
-                    DeformSpec.Identity);
-                if (PrefabSwapper.Swap(EntityManager, building, baseEntity, extensions, _options.AreaMatchMeters,
-                        netRemap))
-                {
-                    count++;
-                    _buildingChanged?.Invoke(building);
-                }
+                QueueSwap(building, baseEntity, basePrefab, DeformSpec.Identity,
+                    PlanExtensionTargets(building, basePrefab, DeformSpec.Identity, null));
+                count++;
             }
+            if (count > 0)
+                Enabled = true;
             Mod.Log.Info($"Reset {count} deformed buildings.");
             return count;
         }
@@ -279,6 +315,7 @@ namespace Unsquare.Integration.Systems
                 // Foreign variants never moved the lot's nets: an identity remap keeps them in place.
                 PrefabSwapper.Swap(EntityManager, building, baseEntity, _options.AreaMatchMeters,
                     new LotRemap(null, null));
+                _rigDemand.Assign(building, null);
                 SetStatus(building, VariantStatus.Idle);
                 return true;
             }
@@ -339,18 +376,20 @@ namespace Unsquare.Integration.Systems
                 !_resolver.TryGetPrefab(EntityManager, building, out var current) ||
                 !TryResolveBase(building, current, out var basePrefab, out var applied))
                 return false;
-            return TryDescribe(building, basePrefab, applied, out description);
+            var (rendering, choice) = applied.IsIdentity ? (MeshRendering.Plain, MeshChoice.None)
+                : _meshRendering.TryGetValue(current.name, out var known) ? known : (MeshRendering.Baked, MeshChoice.None);
+            return TryDescribe(building, basePrefab, applied, rendering, choice, out description);
         }
 
         private bool TryDescribe(Entity building, ObjectGeometryPrefab basePrefab, DeformSpec applied,
-            out BuildingDescription description)
+            MeshRendering rendering, MeshChoice choice, out BuildingDescription description)
         {
             description = default;
             if (!TryGetBoxes(basePrefab, out var lotBox, out var buildingBox))
                 return false;
             DescribeExtensions(building, buildingBox, out float extensionsTop, out var buildingEditBox);
             description = new BuildingDescription(basePrefab, lotBox, ExtendedCage.RaiseTop(lotBox, extensionsTop),
-                buildingBox, buildingEditBox, !buildingBox.Equals(lotBox), applied);
+                buildingBox, buildingEditBox, !buildingBox.Equals(lotBox), applied, rendering, choice);
             return true;
         }
 
@@ -380,7 +419,7 @@ namespace Unsquare.Integration.Systems
         {
             description = default;
             return _foreign.TryGetPreview(building, out var basePrefab, out var spec) &&
-                   TryDescribe(building, basePrefab, spec, out description);
+                   TryDescribe(building, basePrefab, spec, MeshRendering.Plain, MeshChoice.None, out description);
         }
 
         // Over the on-lot extensions the owner's cage deforms (PlanExtensionTargets), in building space: the top of
@@ -443,24 +482,51 @@ namespace Unsquare.Integration.Systems
                 return;
             }
             var stopwatch = Stopwatch.StartNew();
-            int createdBefore = _renderBuilder.CreatedAssetCount;
-            bool created = TryGetOrCreateVariant(description.BasePrefab, spec, isRestore: false, out var variant);
+            int createdBefore = _geometry.CreatedCount;
+            MarkReshaping(building);
+            bool created, bonesRefused;
+            ObjectGeometryPrefab variant;
+            // Forced bones refuse the whole building if an extension can't take them, rather than leave it plain.
+            List<(Entity Extension, Entity Target)> extensionTargets = null;
+            try
+            {
+                created = TryGetOrCreateVariant(description.BasePrefab, spec, VariantOrigin.Edit, out variant,
+                    out bonesRefused);
+                if (created)
+                {
+                    extensionTargets = PlanExtensionTargets(building, description.BasePrefab, spec, variant.name,
+                        VariantOrigin.Edit, out bool extensionRefused);
+                    bonesRefused = extensionRefused;
+                }
+            }
+            finally
+            {
+                _reshaping.Clear();
+            }
             stopwatch.Stop();
             // 0 new assets means everything was reused (existing prefab or cached geometry).
-            Mod.Log.Info($"Bake for building {building}: {(created ? variant.name : "failed")}, " +
-                         $"{stopwatch.ElapsedMilliseconds} ms, {_renderBuilder.CreatedAssetCount - createdBefore} new assets");
+            string outcome = bonesRefused ? "forced bones refused" : created ? variant.name : "failed";
+            Mod.Log.Info($"Bake for building {building}: {outcome}, " +
+                         $"{stopwatch.ElapsedMilliseconds} ms, {_geometry.CreatedCount - createdBefore} new assets, " +
+                         $"sources held {_sourceMeshes.Count} ({_sourceMeshes.HeldVertices} vertices)");
 
-            if (created && _prefabSystem.TryGetEntity(variant, out var variantEntity))
-                QueueSwap(building, variantEntity, description.BasePrefab, spec,
-                    PlanExtensionTargets(building, description.BasePrefab, spec, variant.name));
+            if (bonesRefused)
+                SetStatus(building, VariantStatus.BonesRefused);
+            else if (created && _prefabSystem.TryGetEntity(variant, out var variantEntity))
+                QueueSwap(building, variantEntity, description.BasePrefab, spec, extensionTargets);
             else
                 SetStatus(building, VariantStatus.Failed);
         }
 
-        private bool TryGetOrCreateVariant(ObjectGeometryPrefab basePrefab, DeformSpec spec, bool isRestore,
-            out ObjectGeometryPrefab variant)
+        private bool TryGetOrCreateVariant(ObjectGeometryPrefab basePrefab, DeformSpec spec, VariantOrigin origin,
+            out ObjectGeometryPrefab variant) =>
+            TryGetOrCreateVariant(basePrefab, spec, origin, out variant, out _);
+
+        private bool TryGetOrCreateVariant(ObjectGeometryPrefab basePrefab, DeformSpec spec, VariantOrigin origin,
+            out ObjectGeometryPrefab variant, out bool bonesRefused)
         {
             variant = null;
+            bonesRefused = false;
             string typeName = basePrefab.GetType().Name;
             string variantName = VariantNaming.VariantName(basePrefab.name, spec);
             if (_resolver.TryFind(typeName, variantName, out var existing))
@@ -470,6 +536,8 @@ namespace Unsquare.Integration.Systems
                 {
                     _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
                     _localization.Register(variantName, basePrefab.name);
+                    if (_prefabSystem.TryGetEntity(variant, out var existingEntity))
+                        _variantPrefabs.Add(existingEntity);
                 }
                 return variant != null;
             }
@@ -479,38 +547,43 @@ namespace Unsquare.Integration.Systems
                 return false;
             }
 
-            // Restores skip validation: a save already references the variant, refusing it breaks the building.
-            if (!isRestore && CageValidator.ValidateSplit(box, buildingBox, spec, _options.Limits) != CageValidity.Valid)
+            // Restores skip validation: a save already holds the shape, refusing it breaks the building.
+            if (origin == VariantOrigin.Edit &&
+                CageValidator.ValidateSplit(box, buildingBox, spec, _options.Limits) != CageValidity.Valid)
             {
                 Mod.Log.Warn($"Rejected invalid cage for {basePrefab.name}: {spec}");
                 return false;
             }
 
-            var assets = new HashSet<string>(StringComparer.Ordinal);
-            if (!_factory.TryCreate(basePrefab, variantName, box, buildingBox, float3.zero, spec, false,
-                    _options.Attachments, _options.CoarseLodTwistMeters, assets, out variant))
+            var request = VariantRequest.ForBuilding(basePrefab, variantName, box, buildingBox, spec);
+            if (!TryCreate(request, out variant, out var variantEntity, out var meshes, out bonesRefused))
                 return false;
+            _meshRendering[variantName] = (meshes.Rendering, meshes.Choice);
             _resolver.RememberVariant(variantName, new VariantInfo(basePrefab, spec));
-            _localization.Register(variantName, basePrefab.name);
-            // Restored variants are never swapped to, so the copy cannot wait for TrySwap.
-            if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
-                _simDataPending[variantEntity] = basePrefab;
+            _variantPrefabs.Add(variantEntity);
 
-            string key = ManifestEntry.MakeKey(typeName, variantName);
-            if (isRestore)
-            {
-                _manifest.MergeAssets(key, assets);
-                return true;
-            }
-            var entry = new ManifestEntry
-            {
-                BaseType = typeName,
-                BaseName = basePrefab.name,
-                VariantName = variantName,
-                Assets = new List<string>(assets),
-            };
-            entry.SetSpec(spec);
-            _manifest.Register(entry, _citySystem.cityName, DateTime.UtcNow);
+            // The manifest is frozen: only legacy entries complete their asset lists, so their assets stay claimed.
+            if (origin == VariantOrigin.Legacy)
+                _legacy.Manifest.MergeAssets(ManifestEntry.MakeKey(typeName, variantName), meshes.Assets);
+            return true;
+        }
+
+        // Creates the variant and registers what building and extension variants share.
+        private bool TryCreate(VariantRequest request, out ObjectGeometryPrefab variant, out Entity variantEntity,
+            out VariantMeshes meshes, out bool bonesRefused)
+        {
+            variantEntity = Entity.Null;
+            if (!_factory.TryCreate(request, _options, RigShapes(request.VariantName), out variant, out meshes,
+                    out bonesRefused) ||
+                !_prefabSystem.TryGetEntity(variant, out variantEntity))
+                return false;
+            _rigDemand.SetRigs(request.VariantName, meshes.PlannedRigs);
+            _localization.Register(request.VariantName, request.BasePrefab.name);
+            _foreign.VariantAdded(variantEntity);
+            // Restored variants are never swapped to, so the copy cannot wait for TrySwap.
+            _simDataPending[variantEntity] = request.BasePrefab;
+            if (meshes.Bones != null)
+                _bonesPending[variantEntity] = (variant, meshes.Bones);
             return true;
         }
 
@@ -633,8 +706,9 @@ namespace Unsquare.Integration.Systems
                 var carried = LevelUpCarry.Rescale(levelUp.Spec, levelUp.FromLot, toLot).ForVariant();
                 if (carried.IsIdentity)
                     return;
-                if (TryGetOrCreateVariant(target, carried, isRestore: false, out var variant) &&
-                    _prefabSystem.TryGetEntity(variant, out var variantEntity))
+                MarkReshaping(building);
+                bool created = TryGetOrCreateVariant(target, carried, VariantOrigin.Edit, out var variant);
+                if (created && _prefabSystem.TryGetEntity(variant, out var variantEntity))
                     levelUp.SetVariant(target, carried, variantEntity, variant.name);
                 else
                     Mod.Log.Warn($"Building {building} levels up to {target.name}, which can't take its cage " +
@@ -644,12 +718,23 @@ namespace Unsquare.Integration.Systems
             {
                 Mod.Log.Error(e, $"Carrying the cage of building {building} over its level-up failed.");
             }
+            finally
+            {
+                _reshaping.Clear();
+            }
         }
 
         // Base targets when ownerVariantName is null; an extension that can't be deformed goes back to its base.
         private List<(Entity Extension, Entity Target)> PlanExtensionTargets(Entity building,
-            ObjectGeometryPrefab ownerBase, DeformSpec spec, string ownerVariantName)
+            ObjectGeometryPrefab ownerBase, DeformSpec spec, string ownerVariantName,
+            VariantOrigin origin = VariantOrigin.Edit) =>
+            PlanExtensionTargets(building, ownerBase, spec, ownerVariantName, origin, out _);
+
+        private List<(Entity Extension, Entity Target)> PlanExtensionTargets(Entity building,
+            ObjectGeometryPrefab ownerBase, DeformSpec spec, string ownerVariantName, VariantOrigin origin,
+            out bool bonesRefused)
         {
+            bonesRefused = false;
             var targets = new List<(Entity, Entity)>();
             InstalledExtensions.Collect(EntityManager, building, _extensions);
             foreach (var extension in _extensions)
@@ -662,9 +747,11 @@ namespace Unsquare.Integration.Systems
                     if (!IsDeformedExtension(building, extension, extensionBase, out var offset))
                         Mod.Log.Warn($"Extension {extensionBase.name} of building {building} was moved (at {offset}, " +
                                      $"prefab {extensionBase.m_Position}); it stays undeformed.");
-                    else if (TryGetOrCreateExtensionVariant(ownerBase, spec, ownerVariantName, extensionBase,
-                                 out var variant))
+                    else if (TryGetOrCreateExtensionVariant(ownerBase, spec, ownerVariantName, extensionBase, origin,
+                                 out var variant, out bool refused))
                         target = variant;
+                    else
+                        bonesRefused |= refused;
                 }
                 if (_prefabSystem.TryGetEntity(target, out var targetEntity))
                     targets.Add((extension, targetEntity));
@@ -693,8 +780,14 @@ namespace Unsquare.Integration.Systems
                 extension, extensionBase.m_Position, out offset);
         }
 
-        private bool IsOverBuilding(BuildingExtensionPrefab extension, CageBox ownerBuildingBox) =>
-            ExtensionBox(extension) is CageBox box && ExtensionCage.FollowsBuilding(box, float3.zero, ownerBuildingBox);
+        // Structures follow the building cage, flat pieces beside it (car parks) the lot cage.
+        private VariantRequest ExtensionRequest(BuildingExtensionPrefab extension, string variantName, CageBox ownerLot,
+            CageBox ownerBuilding, DeformSpec spec)
+        {
+            bool overBuilding = ExtensionBox(extension) is CageBox box &&
+                                ExtensionCage.FollowsBuilding(box, float3.zero, ownerBuilding);
+            return VariantRequest.ForExtension(extension, variantName, ownerLot, ownerBuilding, spec, !overBuilding);
+        }
 
         // External lots lie outside the cage; option-only upgrades have nothing to bend.
         private static bool IsDeformable(BuildingExtensionPrefab extension) =>
@@ -705,9 +798,11 @@ namespace Unsquare.Integration.Systems
 
         /// <summary>Bakes an upgrade extension with its owner's cage, in its own frame on the owner's lot.</summary>
         private bool TryGetOrCreateExtensionVariant(ObjectGeometryPrefab ownerBase, DeformSpec spec,
-            string ownerVariantName, BuildingExtensionPrefab extensionBase, out ObjectGeometryPrefab variant)
+            string ownerVariantName, BuildingExtensionPrefab extensionBase, VariantOrigin origin,
+            out ObjectGeometryPrefab variant, out bool bonesRefused)
         {
             variant = null;
+            bonesRefused = false;
             string typeName = extensionBase.GetType().Name;
             string variantName = VariantNaming.ExtensionVariantName(extensionBase.name, ownerVariantName);
             if (_resolver.TryFind(typeName, variantName, out var existing))
@@ -720,16 +815,12 @@ namespace Unsquare.Integration.Systems
             if (!TryGetBoxes(ownerBase, out var box, out var buildingBox))
                 return false;
 
-            var assets = new HashSet<string>(StringComparer.Ordinal);
-            if (!_factory.TryCreate(extensionBase, variantName, box, buildingBox, extensionBase.m_Position, spec,
-                    !IsOverBuilding(extensionBase, buildingBox), _options.Attachments, _options.CoarseLodTwistMeters,
-                    assets, out variant))
+            var request = ExtensionRequest(extensionBase, variantName, box, buildingBox, spec);
+            if (!TryCreate(request, out variant, out _, out var meshes, out bonesRefused))
                 return false;
-            _localization.Register(variantName, extensionBase.name);
-            if (_prefabSystem.TryGetEntity(variant, out var variantEntity))
-                _simDataPending[variantEntity] = extensionBase;
-            _manifest.AddExtension(ManifestEntry.MakeKey(ownerBase.GetType().Name, ownerVariantName),
-                ManifestEntry.MakeKey(typeName, extensionBase.name), assets);
+            if (origin == VariantOrigin.Legacy)
+                _legacy.Manifest.AddExtension(ManifestEntry.MakeKey(ownerBase.GetType().Name, ownerVariantName),
+                    ManifestEntry.MakeKey(typeName, extensionBase.name), meshes.Assets);
             return true;
         }
 
@@ -754,9 +845,9 @@ namespace Unsquare.Integration.Systems
         }
 
         private void QueueSwap(Entity building, Entity targetPrefab, ObjectGeometryPrefab basePrefab, DeformSpec spec,
-            List<(Entity Extension, Entity Target)> extensions)
+            List<(Entity Extension, Entity Target)> extensions, bool syncLot = true, Entity expectedCurrent = default)
         {
-            _swaps[building] = new PendingSwap(targetPrefab, basePrefab, spec, extensions);
+            _swaps[building] = new PendingSwap(targetPrefab, basePrefab, spec, extensions, syncLot, expectedCurrent);
             SetStatus(building, VariantStatus.WaitingForPrefab);
         }
 
@@ -803,9 +894,17 @@ namespace Unsquare.Integration.Systems
             UpgradeRegistration.RemoveFromBuildings(EntityManager, variant);
             bool completed = VariantArchetype.TryComplete(EntityManager, donor, variant, _addedTypes);
             if (completed)
-                _archetypeGaps[variant] = _addedTypes.ToArray();
+                QueueRepair(variant, _addedTypes);
             UpgradeOwnership.Share(EntityManager, _prefabSystem, donor, variant);
+            SetUpBones(variant);
             return completed;
+        }
+
+        private void QueueRepair(Entity variant, IEnumerable<ComponentType> types)
+        {
+            if (!_archetypeGaps.TryGetValue(variant, out var gaps))
+                _archetypeGaps[variant] = gaps = new List<ComponentType>();
+            gaps.AddRange(types);
         }
 
         // Buildings created from a variant before its archetype was completed, e.g. copies in older saves.
@@ -815,7 +914,7 @@ namespace Unsquare.Integration.Systems
                 return;
             try
             {
-                using var buildings = _buildingQuery.ToEntityArray(Allocator.Temp);
+                using var buildings = _repairQuery.ToEntityArray(Allocator.Temp);
                 int repaired = VariantInstanceRepair.AddMissing(EntityManager, buildings, _archetypeGaps);
                 if (repaired > 0)
                     Mod.Log.Info($"Repaired {repaired} copies of variants missing instance components.");
@@ -845,7 +944,7 @@ namespace Unsquare.Integration.Systems
                 if (_swapGroups.IsHeld(building))
                     continue;
                 // A new prefab entity keeps Created until PrefabInitializeSystem has filled its data.
-                if (!_simulationReady || !IsInitialized(swap))
+                if (!MaySwap(swap) || !IsInitialized(swap))
                     continue;
                 _finished.Add((building, TrySwap(building, swap)));
             }
@@ -865,11 +964,14 @@ namespace Unsquare.Integration.Systems
         {
             if (_swaps.TryGetValue(building, out var swap))
                 return !EntityManager.Exists(building) || EntityManager.HasComponent<Deleted>(building) ||
-                       (_simulationReady && IsInitialized(swap))
+                       (MaySwap(swap) && IsInitialized(swap))
                     ? SwapMemberState.Ready
                     : SwapMemberState.Waiting;
             return _debouncer.TryPeek(building, out _) ? SwapMemberState.Waiting : SwapMemberState.Done;
         }
+
+        // Load restores go before the loading screen ends: other mods (Placemaker) reshape plain-looking buildings then.
+        private bool MaySwap(PendingSwap swap) => _simulationReady || (_cityLoading && swap.IsLoadRestore);
 
         private bool IsInitialized(PendingSwap swap)
         {
@@ -887,15 +989,27 @@ namespace Unsquare.Integration.Systems
         {
             try
             {
+                if (swap.IsLoadRestore &&
+                    EntityManager.TryGetComponent(building, out PrefabRef now) && now.m_Prefab != swap.ExpectedCurrent)
+                {
+                    if (!IsForeignReshape(building, swap))
+                        return HandOverLoadSwap(building, swap, now.m_Prefab);
+                    swap = swap.FromAnyPrefab();
+                }
+                if (!HasInstanceArchetype(swap))
+                    return false;
                 if (_prefabSystem.TryGetEntity(swap.BasePrefab, out var donor) && donor != swap.TargetPrefab)
                     PrepareVariantPrefab(donor, swap.TargetPrefab);
-                var netRemap = _resolver.TryGetPrefab(EntityManager, building, out var currentPrefab)
+                var netRemap = swap.SyncLot && _resolver.TryGetPrefab(EntityManager, building, out var currentPrefab)
                     ? BuildNetRemap(currentPrefab, swap.BasePrefab, swap.Spec)
                     : null;
                 LogUpgradesOnce(building);
                 var extensions = BuildExtensionSwaps(swap.Extensions, netRemap, swap.BasePrefab, swap.Spec);
                 PrefabSwapper.Swap(EntityManager, building, swap.TargetPrefab, extensions, _options.AreaMatchMeters,
-                    netRemap);
+                    netRemap, swap.SyncLot);
+                _rigDemand.Assign(building, VariantNameOf(swap.TargetPrefab));
+                foreach (var (extension, target) in swap.Extensions)
+                    _rigDemand.Assign(extension, VariantNameOf(target));
                 return true;
             }
             catch (Exception e)
@@ -903,6 +1017,20 @@ namespace Unsquare.Integration.Systems
                 Mod.Log.Error(e, $"Swapping prefab of building {building} failed.");
                 return false;
             }
+        }
+
+        // A prefab the game never initialized has no instance archetype; buildings on it crash the game natively.
+        private bool HasInstanceArchetype(PendingSwap swap)
+        {
+            bool Valid(Entity prefab) =>
+                EntityManager.TryGetComponent(prefab, out ObjectData data) && data.m_Archetype.Valid;
+
+            bool valid = Valid(swap.TargetPrefab);
+            foreach (var (_, target) in swap.Extensions)
+                valid &= Valid(target);
+            if (!valid)
+                Mod.Log.Error($"Not swapping to {swap.TargetPrefab} ({swap.BasePrefab.name}): the game did not initialize it.");
+            return valid;
         }
 
         private void LogUpgradesOnce(Entity building)
@@ -926,109 +1054,12 @@ namespace Unsquare.Integration.Systems
             _buildingChanged?.Invoke(building);
         }
 
-        private bool LoadState()
-        {
-            var manifestStatus = VariantManifest.Load(ModPaths.ManifestFile, out _manifest);
-            if (_manifest.DiscardedOutdatedCount > 0)
-                Mod.Log.Warn($"Variant manifest has an old format: discarded {_manifest.DiscardedOutdatedCount} variants. " +
-                             "Deformed buildings in older saves revert or break; delete ModsData/Unsquare to free space.");
-            BoundsCache.Load(ModPaths.BoundsCacheFile, out var bounds);
-            _renderBuilder.BoundsCache = bounds;
-
-            switch (manifestStatus)
-            {
-                case JsonReadStatus.Corrupt:
-                    Mod.Log.Error("Variant manifest is unreadable; deformed buildings in saves may break.");
-                    PreserveCorruptManifest();
-                    return false;
-                case JsonReadStatus.FromBackup:
-                    Mod.Log.Warn("Variant manifest restored from backup.");
-                    return false;
-                default:
-                    return true;
-            }
-        }
-
-        private void RunHousekeeping()
-        {
-            try
-            {
-                new VariantHousekeeper(_store).Run(_manifest, _renderBuilder.BoundsCache, DateTime.UtcNow,
-                    _options.PruneUnused ? _options.PruneAfter : (TimeSpan?)null);
-            }
-            catch (Exception e)
-            {
-                Mod.Log.Error(e, "Housekeeping failed.");
-            }
-        }
-
-        private void RestoreVariants()
-        {
-            int restored = 0, failed = 0, extensions = 0;
-            foreach (var entry in new List<ManifestEntry>(_manifest.Entries))
-            {
-                try
-                {
-                    var spec = entry.ToSpec();
-                    if (_resolver.TryFind(entry.BaseType, entry.BaseName, out var found) &&
-                        found is ObjectGeometryPrefab basePrefab &&
-                        TryGetOrCreateVariant(basePrefab, spec, isRestore: true, out var variant))
-                    {
-                        restored++;
-                        extensions += RestoreExtensions(entry, basePrefab, spec, variant.name);
-                    }
-                    else
-                        failed++;
-                }
-                catch (Exception e)
-                {
-                    failed++;
-                    Mod.Log.Error(e, $"Restoring variant {entry.Key} failed.");
-                }
-            }
-            Mod.Log.Info($"Restored {restored} variants (+{extensions} upgrade extensions), {failed} failed.");
-        }
-
-        private int RestoreExtensions(ManifestEntry entry, ObjectGeometryPrefab ownerBase, DeformSpec spec,
-            string ownerVariantName)
-        {
-            int restored = 0;
-            foreach (string key in entry.Extensions)
-            {
-                int slash = key.IndexOf('/');
-                if (slash > 0 && _resolver.TryFind(key.Substring(0, slash), key.Substring(slash + 1), out var found) &&
-                    found is BuildingExtensionPrefab extensionBase &&
-                    TryGetOrCreateExtensionVariant(ownerBase, spec, ownerVariantName, extensionBase, out _))
-                    restored++;
-                else
-                    Mod.Log.Warn($"Restoring upgrade extension {key} of {entry.Key} failed.");
-            }
-            return restored;
-        }
-
-        private HashSet<string> CollectUsedVariantKeys()
-        {
-            var keys = new HashSet<string>(StringComparer.Ordinal);
-            var seenPrefabs = new HashSet<Entity>();
-            using var prefabRefs = _buildingQuery.ToComponentDataArray<PrefabRef>(Allocator.Temp);
-            foreach (var prefabRef in prefabRefs)
-            {
-                if (!seenPrefabs.Add(prefabRef.m_Prefab) || !_prefabSystem.TryGetPrefab(prefabRef, out PrefabBase prefab))
-                    continue;
-                if (VariantNaming.IsVariantName(prefab.name))
-                    keys.Add(ManifestEntry.MakeKey(prefab.GetType().Name, prefab.name));
-            }
-            return keys;
-        }
-
         private void SaveIfDirty()
         {
             try
             {
-                if (_manifest.IsDirty)
-                    _manifest.Save(ModPaths.ManifestFile);
-                if (_renderBuilder.BoundsCache.IsDirty)
-                    _renderBuilder.BoundsCache.Save(ModPaths.BoundsCacheFile);
+                _legacy.SaveIfDirty();
+                _geometry.SaveIfDirty();
             }
             catch (Exception e)
             {
@@ -1036,35 +1067,36 @@ namespace Unsquare.Integration.Systems
             }
         }
 
-        private static void PreserveCorruptManifest()
-        {
-            try
-            {
-                string target = ModPaths.ManifestFile + ".corrupt-" + DateTime.UtcNow.ToString("yyyyMMddHHmmss");
-                if (File.Exists(ModPaths.ManifestFile))
-                    File.Copy(ModPaths.ManifestFile, target);
-            }
-            catch (Exception e)
-            {
-                Mod.Log.Error(e, "Could not preserve corrupt manifest.");
-            }
-        }
-
         private readonly struct PendingSwap
         {
             public PendingSwap(Entity targetPrefab, ObjectGeometryPrefab basePrefab, DeformSpec spec,
-                List<(Entity Extension, Entity Target)> extensions)
+                List<(Entity Extension, Entity Target)> extensions, bool syncLot, Entity expectedCurrent)
             {
                 TargetPrefab = targetPrefab;
                 BasePrefab = basePrefab;
                 Spec = spec;
                 Extensions = extensions;
+                SyncLot = syncLot;
+                ExpectedCurrent = expectedCurrent;
             }
 
             public Entity TargetPrefab { get; }
             public ObjectGeometryPrefab BasePrefab { get; }
             public DeformSpec Spec { get; }
             public List<(Entity Extension, Entity Target)> Extensions { get; }
+
+            /// <summary>False when the saved areas and nets already have the target's layout (a load).</summary>
+            public bool SyncLot { get; }
+
+            /// <summary>Prefab the building must still be on; Entity.Null to swap from any.</summary>
+            public Entity ExpectedCurrent { get; }
+
+            /// <summary>A saved cage restored at load: from the base the save holds, without lot sync.</summary>
+            public bool IsLoadRestore => ExpectedCurrent != Entity.Null;
+
+            /// <summary>The same swap from whatever prefab the building is on, with its lot items moved.</summary>
+            public PendingSwap FromAnyPrefab() =>
+                new(TargetPrefab, BasePrefab, Spec, Extensions, syncLot: true, expectedCurrent: Entity.Null);
         }
 
         private sealed class PendingLevelUp

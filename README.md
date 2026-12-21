@@ -28,6 +28,12 @@ angled streets and slopes.
 - **The lot follows.** Props, sub-buildings, ground areas (paving, grass), lanes and paths on the lot move with the
   cage. Props stay rigid but follow position and rotation, and turn with the nearest facade; ground props stay upright.
   Path ends at the road slide along it and stay connected.
+- **Bones.** Stretches, whole-building leans and changes to the ground plan are drawn by bending a copy of the
+  original model with bones; other shapes are baked into new geometry as before. The tool window's Model section
+  (behind the triangle in its corner) can force either per building (Force with Bones or Baked; forced bones never
+  bake and refuse shapes they can't bend), and the options switch bones off or set how exact they must be. By
+  default bones are used only where several shapes in the city bend the same model and one bent copy saves memory;
+  a one-off shape is baked, which is smaller.
 - **Terrain lift.** When the bottom of the cage is raised or lowered, the ground under the lot follows. It can be
   switched off per building to keep a flat pad.
 - **Fit to ground.** Moves the bottom corners onto the original terrain: the back follows the slope and the street
@@ -42,8 +48,10 @@ angled streets and slopes.
 - **Level-ups keep the shape.** When a deformed growable levels up, the new building gets the same lot outline;
   leans and roof changes scale with its height (option *Keep shape on level-up*).
 - **Undo / redo** of every cage edit, across all buildings.
-- **Saved with the city.** Deformed buildings are baked into variant prefabs and restored when a save is loaded.
-  Identical deformations share their baked assets.
+- **Saved with the city.** A save stores each deformed building as its normal building plus its cage; the deformed
+  geometry is rebuilt (or taken from the cache) when the save is loaded. Identical deformations share their baked
+  assets. Saves from older versions keep their shapes and switch to this format the next time they are saved
+  (over the same file). Baked geometry is a cache with a size limit (option, 2 GB by default).
 
 ## Limitations
 
@@ -63,8 +71,9 @@ angled streets and slopes.
 - **Strong twists** drop the coarsest LOD, which can't follow the bend; very distant buildings may pop.
 - **Only buildings with a lot** can be deformed. A handle can't be pushed through the opposite side, and extreme
   moves are clamped.
-- **Saves depend on the mod.** Deformed buildings are variant prefabs; without Unsquare they can't be restored.
-  Updates keep existing deformations.
+- **Shapes need the mod.** Without Unsquare a save still loads, but deformed buildings come back undeformed while
+  their paths and areas keep the deformed layout. A save made with this version and opened with Unsquare 1.1.0 or
+  older loses its shapes the same way. Updates keep existing deformations.
 
 ## Recommended mods
 
@@ -88,9 +97,9 @@ Highly recommended, but not required; Unsquare works without them:
 
   Placemaker leaves converted buildings alone. Reset returns the plain building, which Placemaker may bend again;
   picking it then asks again.
-- **Short pauses while reshaping.** Each time Unsquare adds a reshaped model, Placemaker rescans its asset catalog,
-  which freezes the game for about 2 seconds. Placemaker does this at most about every 10 seconds, so when you
-  reshape a lot, roughly every tenth change pauses briefly. It comes from Placemaker and doesn't happen without it.
+- **No pauses while reshaping.** Placemaker rebuilds its asset catalog (about 2 seconds) whenever another mod adds
+  a building model. Unsquare tells Placemaker that its reshaped models need no rescan, so reshaping doesn't pause
+  the game. Should a Placemaker update break this, the pauses return and `Unsquare.Mod.log` says so.
 - **Fences.** Placemaker may meddle with fence and prop placement, especially for row houses. A test showed that it
   hides fences between neighbouring lots and hides them again whenever they move, so the fences of a reshaped row
   house stayed hidden while a building on its own was fine.
@@ -100,7 +109,9 @@ Highly recommended, but not required; Unsquare works without them:
 ## Usage
 
 1. Turn on **Unsquare mode** with the button next to the underground toggle, or press **Alt+U**. The options can
-   move the button to the top left or top right, next to other mods' buttons.
+   move the button to the top left or top right, next to other mods' buttons, or into the game's mod menu (the
+   Paradox Mods button at the bottom right). While the mode is on, a small "Unsquare mode" label shows at the top
+   of the screen.
 2. Click a building. It becomes the edit target and its cage appears. Hovering other buildings previews their cage.
 3. Click a corner, edge or face, or anywhere on the cage in the **cage** pick mode (moves or turns the whole building
    at once), to select it. A gizmo appears on the selection:
@@ -124,10 +135,14 @@ ground. The mode is remembered.
 ### Tool window
 
 While a building is selected, a small window floats above its roof, in labelled sections with toggles in the top
-row and buttons below: the edit mode (building, lot, both) and Link; the pick mode (corners, edges, faces) with the
-move/rotate gizmo toggle under it; terrain lift (follow or flat) and fit to ground with its mode (back only or all
-corners); four side buttons that align the sides to their neighbours or level them with their ground (toggles pick
+row and buttons below: the edit mode (building, lot, both), blending and Link; the pick mode (corners, edges, faces)
+with the move/rotate gizmo toggle under it; terrain lift (follow or flat) and fit to ground with its mode (back only or
+all corners); four side buttons that align the sides to their neighbours or level them with their ground (toggles pick
 which, and the align mode: angle, flush or full); reset the selected handle or the whole building, and undo/redo.
+
+The small triangle in the window's top right corner opens the Model section on its right: Auto or Force over Bones
+or Baked (in Auto the lower toggle only shows what was chosen and its tooltip says why, e.g. no other building shares
+the bent model; Force unlocks it). It can be set before the building is deformed.
 
 ### Hotkeys
 
@@ -166,7 +181,23 @@ the hovered one cyan.
 ### Options
 
 Options → Unsquare → Settings holds the tunables: cage limits, which attachments follow the cage, facade alignment,
-nudge step sizes, picking and gizmo sizes, neighbour alignment reach and angle, and overlay style.
+nudge step sizes, picking and gizmo sizes, neighbour alignment reach and angle, overlay style, the geometry cache
+size, and whether (and how exactly) bones bend the model instead of baking it.
+
+### Saves from before version 1.2
+
+Older saves reference deformed buildings that Unsquare must rebuild at every start, which slows loading. Open each
+old save you want to keep and save it over the same file: it then stores the buildings in the new format. A popup
+after loading such a save reminds you; press **I've converted all my saves** there once all are converted, or keep it
+coming with **I still have old saves I need to keep**. It also comes back on converted saves while old ones still slow
+down every start. Settings → **Hide the old-saves reminders** turns it off.
+
+- Once all are converted, press Options → Unsquare → Settings → **I've converted all my old saves**. From the next
+  start they are no longer rebuilt.
+- Old variants no save has used for 14 days are no longer rebuilt either. If an old save then shows plain or
+  missing buildings, the popup offers **Restore shapes** for that save: press it and open the save again before
+  saving it. **Restore shapes for old saves** in Settings brings back the shapes of all old saves; loading is
+  slower once.
 
 ### Coming from FlexIt
 
@@ -184,8 +215,8 @@ button, details are in the Unsquare log.
 
 ### Before uninstalling
 
-Saves with deformed buildings need the mod to restore them. Reset deformed buildings (Alt+Shift+Delete resets all)
-and save before removing the mod.
+Without the mod, deformed buildings load undeformed while their paths and areas stay as they were deformed. For a
+clean lot, reset deformed buildings (Alt+Shift+Delete resets all) and save before removing the mod.
 
 ## Building from source
 
@@ -209,8 +240,9 @@ The build deploys the mod to the game's `Mods\Unsquare` folder and then builds t
 in `UiModule/`). Close the game first: it locks the mod DLL and the deploy replaces the whole folder.
 `Unsquare.Tests` runs without the game: it compiles only the pure logic in `Unsquare/Core/`.
 
-More detail: [`Unsquare/HowTo.md`](Unsquare/HowTo.md) (deformation pipeline) and
-[`Unsquare/Testing.md`](Unsquare/Testing.md) (in-game test protocol).
+More detail in [`docs/`](docs): [Architecture](docs/Architecture.md) (deformation pipeline),
+[Saves](docs/Saves.md), [Bones](docs/Bones.md), [Lessons](docs/Lessons.md) (dead ends) and
+[Testing](docs/Testing.md).
 
 ## Credits
 

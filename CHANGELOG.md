@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0
+
+- **New save format.** Deformed buildings are now saved within the save file. 
+  Old saves keep their shapes and switch to the new format when resaved.
+  A popup after loading an old save reminds you, and Settings can retire or restore the old variants.
+- **Faster loading, less disk use.** Baked geometry is a cache with a size limit (option, 2 GB by default).
+- **Bones.** Simple deformations can be modeled with bones instead of baking new geometry.
+  By default bones are used only where several shapes share a model, but it can also be enforced.
+- The Unsquare button can sit in the game's mod menu; a label shows while Unsquare mode is on.
+- **Placemaker:** reshaping no longer pauses the game for Placemaker's asset rescan.
+- A variety of bugfixes.
+
 ## 1.1.0
 
 - **Building and lot separately.** Each building now has a cage for the building and one for its lot. Edit the

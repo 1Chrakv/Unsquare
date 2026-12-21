@@ -1,6 +1,7 @@
 import { bindValue, trigger, useValue } from "cs2/api";
 import { useLocalization } from "cs2/l10n";
-import { ReactNode, useState } from "react";
+import { Tooltip } from "cs2/ui";
+import { useState } from "react";
 import alignAngleIcon from "images/align-angle.svg";
 import alignBackIcon from "images/align-back.svg";
 import alignFlushIcon from "images/align-flush.svg";
@@ -32,19 +33,21 @@ import cageIcon from "images/pick-cage.svg";
 import groundFitAllIcon from "images/ground-fit-all.svg";
 import groundFitBackIcon from "images/ground-fit-back.svg";
 import redoIcon from "images/redo.svg";
+import collapseIcon from "images/section-collapse.svg";
+import expandIcon from "images/section-expand.svg";
 import resetBuildingIcon from "images/reset-building.svg";
 import resetHandleIcon from "images/reset-handle.svg";
 import terrainFlatIcon from "images/terrain-flat.svg";
 import terrainLiftIcon from "images/terrain-lift.svg";
 import undoIcon from "images/undo.svg";
 import { Guard } from "mods/guard";
-import { ButtonGroup, SegmentedToggle, SegmentOption } from "mods/segmented-toggle";
-import { focusDisabled, ToolButton } from "mods/vanilla";
+import { ButtonGroup, SegmentedToggle } from "mods/segmented-toggle";
+import { ToolButton } from "mods/vanilla";
+import { ModelSection } from "./model-section";
+import { ActionButton, group, Section, textOf, ToggleEntry, toOptions } from "./tool-window-parts";
 import styles from "./tool-window.module.scss";
 
-// Group, names and fields must match UnsquareUISystem and ToolWindowAnchor on the C# side.
-const group = "Unsquare";
-
+// Binding names and fields must match UnsquareUISystem and ToolWindowAnchor on the C# side.
 interface ToolWindowAnchor {
     visible: boolean;
     x: number; // 0..1 from the left
@@ -135,51 +138,6 @@ const groundFitModes: ToggleEntry[] = [
     { value: "AllCorners", icon: groundFitAllIcon, fallback: "Fit mode: all corners follow the ground (Alt+F)" },
 ];
 
-interface ToggleEntry {
-    value: string;
-    icon: string;
-    fallback: string;
-}
-
-// Toggle options with localised tooltips; the key is the prefix followed by the value.
-const toOptions = (entries: ToggleEntry[], keyPrefix: string,
-    translate: ReturnType<typeof useLocalization>["translate"]): SegmentOption[] =>
-    entries.map(({ value, icon, fallback }) =>
-        ({ value, icon, tooltip: translate(`${keyPrefix}${value}`, fallback) ?? fallback }));
-
-interface SectionProps {
-    title: string | null;
-    toggles?: ReactNode;
-    buttons?: ReactNode;
-}
-
-// A labelled group of controls: toggles in the top row, buttons in the bottom row.
-const Section = ({ title, toggles, buttons }: SectionProps) => (
-    <div className={styles.section}>
-        <div className={styles.sectionHeader}>{title}</div>
-        <div className={styles.row}>{toggles}</div>
-        <div className={styles.row}>{buttons}</div>
-    </div>
-);
-
-// A vanilla tool button with the defaults every button in this window shares.
-const ActionButton = ({ icon, tooltip, disabled, onSelect }: {
-    icon: string;
-    tooltip: string | null;
-    disabled?: boolean;
-    onSelect: () => void;
-}) => (
-    <ToolButton
-        src={icon}
-        tooltip={tooltip}
-        selected={false}
-        multiSelect={false}
-        disabled={disabled ?? false}
-        focusKey={focusDisabled}
-        onSelect={onSelect}
-    />
-);
-
 const ToolWindow = () => {
     const anchor = useValue(toolWindow$);
     const pickKind = useValue(pickKind$);
@@ -198,6 +156,8 @@ const ToolWindow = () => {
     const canUndo = useValue(canUndo$);
     const canRedo = useValue(canRedo$);
     const [alignKind, setAlignKind] = useState("Position");
+    // The Model section is for players who want to pick bones or bakes: hidden until they open it.
+    const [modelShown, setModelShown] = useState(false);
     const { translate } = useLocalization();
     if (!ToolButton || !anchor.visible)
         return null;
@@ -207,14 +167,25 @@ const ToolWindow = () => {
     const terrainOptions = buildingMode
         ? toOptions(terrainModes, "Unsquare.ToolWindow.Terrain", translate).map(option => ({
             ...option,
-            tooltip: translate("Unsquare.ToolWindow.TerrainOfLot", terrainOfLot) ?? terrainOfLot,
+            tooltip: textOf(translate, "Unsquare.ToolWindow.TerrainOfLot", terrainOfLot),
         }))
         : toOptions(terrainModes, "Unsquare.ToolWindow.Terrain", translate);
     const levelling = alignKind === "Height";
     const sideButtons = levelling ? groundSides : alignSides;
+    const expander = (
+        <div className={styles.expander}>
+            <Tooltip tooltip={modelShown
+                ? translate("Unsquare.ToolWindow.HideModel", "Hide")
+                : translate("Unsquare.ToolWindow.ShowModel", "More")}>
+                <button className={styles.expandButton} onClick={() => setModelShown(!modelShown)}>
+                    <img src={modelShown ? collapseIcon : expandIcon} />
+                </button>
+            </Tooltip>
+        </div>
+    );
     return (
         <div className={styles.anchor} style={{ left: `${anchor.x * 100}vw`, top: `${anchor.y * 100}vh` }}>
-            <div className={styles.window}>
+            <div className={modelShown ? `${styles.window} ${styles.windowExtended}` : styles.window}>
                 <Section
                     title={translate("Unsquare.ToolWindow.Section.Deform", "Deform")}
                     toggles={<>
@@ -351,6 +322,15 @@ const ToolWindow = () => {
                         />
                     </ButtonGroup>}
                 />
+                {!modelShown && expander}
+                {modelShown && (
+                    // Hangs off the right edge, so the centred bar keeps its place when it opens.
+                    <div className={styles.extension}>
+                        <div className={styles.divider} />
+                        <ModelSection />
+                        {expander}
+                    </div>
+                )}
             </div>
             {offGround && (
                 <div className={styles.hint}>

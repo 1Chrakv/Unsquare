@@ -1,4 +1,5 @@
 using Game.Prefabs;
+using Unsquare.Core.Bones;
 using Unsquare.Core.Cage;
 
 namespace Unsquare.Integration.Systems
@@ -10,8 +11,11 @@ namespace Unsquare.Integration.Systems
     internal readonly struct BuildingDescription
     {
         public BuildingDescription(ObjectGeometryPrefab basePrefab, CageBox lotBox, CageBox editBox,
-            CageBox buildingBox, CageBox buildingEditBox, bool hasOwnBuildingBox, DeformSpec applied)
+            CageBox buildingBox, CageBox buildingEditBox, bool hasOwnBuildingBox, DeformSpec applied,
+            MeshRendering rendering, MeshChoice choice)
         {
+            Rendering = rendering;
+            Choice = choice;
             BasePrefab = basePrefab;
             LotBox = lotBox;
             EditBox = editBox;
@@ -42,5 +46,11 @@ namespace Unsquare.Integration.Systems
         public bool HasOwnBuildingBox { get; }
 
         public DeformSpec Applied { get; }
+
+        /// <summary>How the applied variant draws its meshes (Plain without a variant or for an undeformed building).</summary>
+        public MeshRendering Rendering { get; }
+
+        /// <summary>Why Auto chose that rendering (None when forced or plain).</summary>
+        public MeshChoice Choice { get; }
     }
 }

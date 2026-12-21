@@ -6,5 +6,7 @@ namespace Unsquare.UI.Input
         Bottom,
         TopLeft,
         TopRight,
+        /// <summary>In the game's universal mod panel (Paradox Mods button, bottom right).</summary>
+        ModMenu,
     }
 }

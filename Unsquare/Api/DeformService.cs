@@ -7,6 +7,7 @@ using Unsquare.Core.Cage;
 using Unsquare.Core.Deformation;
 using Unsquare.Core.Editing;
 using Unsquare.Core.Options;
+using Unsquare.Core.Persistence;
 using Unsquare.Core.Terrain;
 using Unsquare.Integration.Entities;
 using Unsquare.Integration.Systems;
@@ -35,6 +36,9 @@ namespace Unsquare.Api
         // Blend modes chosen while the cages are linked; their variants don't hold one, so it waits here for a split.
         private readonly Dictionary<Entity, BlendMode> _linkedBlend = new();
 
+        // Mesh methods chosen while the building's own cage is undeformed; they reach the spec once it deforms.
+        private readonly Dictionary<Entity, MeshMethod> _idleMethod = new();
+
         public DeformService(IVariantPipeline pipeline, BaseTerrainSystem terrain, NeighbourQuery neighbours,
             EntityManager entityManager)
         {
@@ -43,9 +47,11 @@ namespace Unsquare.Api
             _neighbours = neighbours;
             _entityManager = entityManager;
             _pipeline.BuildingChanged += building => CageChanged?.Invoke(building);
+            _pipeline.LegacySaveLoaded += counts => LegacySaveLoaded?.Invoke(counts);
         }
 
         public event Action<Entity> CageChanged;
+        public event Action<LegacySaveCounts> LegacySaveLoaded;
 
         public PipelineOptions Options => _pipeline.Options;
 
@@ -74,9 +80,9 @@ namespace Unsquare.Api
         private CageState BuildState(Entity building, in BuildingDescription description, CageTarget target)
         {
             target = EffectiveTarget(description, target);
-            var applied = WithLinkedBlend(building, description.Applied);
+            var applied = WithHeldChoices(building, description.Applied);
             var requested = _pipeline.TryGetRequested(building, out var pending)
-                ? WithLinkedBlend(building, pending)
+                ? WithHeldChoices(building, pending)
                 : applied;
             var status = MapStatus(_pipeline.GetStatus(building), applied);
             if (_editOffsets.TryGetValue(building, out var cached) && !cached.Matches(description.EditBox, requested) &&
@@ -88,7 +94,8 @@ namespace Unsquare.Api
             return new CageState(building, target, BoxOf(description, target),
                 View(building, description, target, applied), View(building, description, target, requested),
                 applied, requested, status, description.LotBox, ghostBox, ghost, description.HasOwnBuildingBox,
-                BuildingSeat.IsOffGround(description.LotBox, description.BuildingBox, requested));
+                BuildingSeat.IsOffGround(description.LotBox, description.BuildingBox, requested),
+                description.Rendering, description.Choice);
         }
 
         // Flat or meshless lots (parks) have no building of their own: their only cage is the lot's.
@@ -101,13 +108,29 @@ namespace Unsquare.Api
             spec = null;
             if (!_pipeline.TryDescribe(building, out description))
                 return false;
-            spec = WithLinkedBlend(building,
+            spec = WithHeldChoices(building,
                 _pipeline.TryGetRequested(building, out var pending) ? pending : description.Applied);
             return true;
         }
 
-        private DeformSpec WithLinkedBlend(Entity building, DeformSpec spec) =>
-            spec.IsLinked && _linkedBlend.TryGetValue(building, out var mode) ? spec.WithBlendMode(mode) : spec;
+        // The choices the variant can't hold yet (linked blend mode, idle mesh method), as the UI sees the spec.
+        private DeformSpec WithHeldChoices(Entity building, DeformSpec spec)
+        {
+            if (spec.IsLinked && _linkedBlend.TryGetValue(building, out var mode))
+                spec = spec.WithBlendMode(mode);
+            return spec.WithIdleMethod(_idleMethod.TryGetValue(building, out var method) ? method : MeshMethod.Auto);
+        }
+
+        private void RememberIdleMethod(Entity building, MeshMethod method)
+        {
+            bool had = _idleMethod.TryGetValue(building, out var before);
+            if (method == MeshMethod.Auto)
+                _idleMethod.Remove(building);
+            else
+                _idleMethod[building] = method;
+            if (had ? before != method : method != MeshMethod.Auto)
+                CageChanged?.Invoke(building);
+        }
 
         // Linked specs keep their mode here (the variant drops it); a split spec carries its own.
         private void RememberLinkedBlend(Entity building, DeformSpec spec)
@@ -198,6 +221,19 @@ namespace Unsquare.Api
             if (spec.LotOffsets.IsIdentity)
                 return DeformRequestResult.LotUndeformed;
             return Request(building, description, spec.WithFlatTerrain(!lift));
+        }
+
+        public DeformRequestResult SetMeshMethod(Entity building, MeshMethod method)
+        {
+            if (!TryDescribeTarget(building, out var description, out var spec))
+                return DeformRequestResult.NotDeformable;
+            // Nothing to redraw yet: the choice waits for the building's first deformation.
+            if (spec.BuildingOffsets.IsIdentity)
+            {
+                RememberIdleMethod(building, method);
+                return DeformRequestResult.Accepted;
+            }
+            return Request(building, description, spec.WithMethod(method));
         }
 
         public bool TryFitToGround(Entity building, CageTarget target, GroundFitMode mode,
@@ -317,13 +353,19 @@ namespace Unsquare.Api
         }
 
         /// <summary>Requests both cages as given on the lot box (what <see cref="CageState.TargetSpec"/> holds).</summary>
-        public DeformRequestResult Apply(Entity building, DeformSpec spec)
+        public DeformRequestResult Apply(Entity building, DeformSpec spec, CageOffsets editView = null)
         {
             if (spec == null)
                 throw new ArgumentNullException(nameof(spec));
             if (!_pipeline.TryDescribe(building, out var description))
                 return DeformRequestResult.NotDeformable;
-            return Request(building, description, spec);
+            var result = Request(building, description, spec, out var requested);
+            var editBox = description.EditBox;
+            if (editView != null && !editBox.Equals(description.LotBox) &&
+                (result == DeformRequestResult.Accepted || result == DeformRequestResult.Clamped) &&
+                ExtendedCage.Convert(editBox, editView, description.LotBox).Equals(requested.LotOffsets))
+                _editOffsets[building] = new EditOffsets(editBox, requested.LotOffsets, editView);
+            return result;
         }
 
         private DeformRequestResult Request(Entity building, in BuildingDescription description, DeformSpec spec) =>
@@ -333,11 +375,13 @@ namespace Unsquare.Api
         private DeformRequestResult Request(Entity building, in BuildingDescription description, DeformSpec spec,
             out DeformSpec requested)
         {
+            // A method on an undeformed building would only rename the lot's variant; it waits here instead.
+            spec = spec.WithoutIdleMethod(out var idle);
             var lotBox = description.LotBox;
             var limits = Options.Limits;
             var lot = CageValidator.Clamp(lotBox, spec.LotOffsets, limits);
             requested = spec.IsLinked
-                ? new DeformSpec(lot, lot, spec.FlatTerrain, spec.BlendMode)
+                ? new DeformSpec(lot, lot, spec.FlatTerrain, spec.BlendMode, spec.Method)
                 : SplitCageEdit.ClampBuilding(lotBox, description.BuildingBox, spec.WithLotOffsets(lot), limits);
             switch (CageValidator.ValidateSplit(lotBox, description.BuildingBox, requested, limits))
             {
@@ -351,6 +395,7 @@ namespace Unsquare.Api
             requested = requested.Normalized();
             _pipeline.Request(building, requested.ForVariant());
             RememberLinkedBlend(building, requested);
+            RememberIdleMethod(building, idle);
             return requested.Equals(spec.Normalized()) ? DeformRequestResult.Accepted : DeformRequestResult.Clamped;
         }
 
@@ -385,6 +430,24 @@ namespace Unsquare.Api
         }
 
         public int ResetAll() => _pipeline.ResetAll();
+
+        public LegacySavesResult RetireLegacyManifest()
+        {
+            bool done = _pipeline.TryRetireLegacyManifest(out int retired, out var failedBuildings, out string refusal);
+            return LegacySavesResult.Retired(done, retired, failedBuildings, refusal);
+        }
+
+        public LegacySavesResult RestoreLegacyShapes()
+        {
+            bool done = _pipeline.TryRestoreLegacyShapes(out int restored, out string refusal);
+            return LegacySavesResult.Restored(done, restored, refusal);
+        }
+
+        public LegacySavesResult RestoreArchivedShapes()
+        {
+            bool done = _pipeline.TryRestoreArchivedShapes(out int restored, out string refusal);
+            return LegacySavesResult.Restored(done, restored, refusal);
+        }
 
         public FlexItImportResult ImportFlexIt()
         {
@@ -439,6 +502,7 @@ namespace Unsquare.Api
             VariantStatus.Pending => DeformStatus.Pending,
             VariantStatus.WaitingForPrefab => DeformStatus.Applying,
             VariantStatus.Failed => DeformStatus.Failed,
+            VariantStatus.BonesRefused => DeformStatus.BonesRefused,
             _ => applied.IsIdentity ? DeformStatus.Undeformed : DeformStatus.Applied,
         };
     }

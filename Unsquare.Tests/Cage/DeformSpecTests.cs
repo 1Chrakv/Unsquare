@@ -71,6 +71,39 @@ namespace Unsquare.Tests.Cage
             Assert.That(spec.BuildingOffsets, Is.EqualTo(Widened));
         }
 
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void Equality_IncludesMethod(MeshMethod method)
+        {
+            var spec = new DeformSpec(Raised, false);
+            Assert.That(spec.WithMethod(method), Is.Not.EqualTo(spec));
+            Assert.That(spec.WithMethod(method).WithMethod(MeshMethod.Auto), Is.EqualTo(spec));
+            Assert.That(spec.WithMethod(method).WithFlatTerrain(true).WithBlendMode(BlendMode.All).Method,
+                Is.EqualTo(method));
+        }
+
+        [Test]
+        public void Equality_BakeAndBones_Differ()
+        {
+            var spec = new DeformSpec(Raised, false);
+            Assert.That(spec.WithMethod(MeshMethod.Bake), Is.Not.EqualTo(spec.WithMethod(MeshMethod.Bones)));
+        }
+
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void Normalized_UndeformedForced_IsIdentity(MeshMethod method)
+        {
+            Assert.That(DeformSpec.Identity.WithMethod(method).Normalized(), Is.EqualTo(DeformSpec.Identity));
+        }
+
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void ForVariant_KeepsMethod(MeshMethod method)
+        {
+            var spec = new DeformSpec(Raised, Raised, true, BlendMode.All, method);
+            Assert.That(spec.ForVariant().Method, Is.EqualTo(method));
+        }
+
         [Test]
         public void Equality_IncludesBlendMode()
         {
@@ -97,6 +130,66 @@ namespace Unsquare.Tests.Cage
                 Is.SameAs(DeformSpec.Identity));
             Assert.That(new DeformSpec(Raised, Widened, false, BlendMode.All).ForVariant().BlendMode,
                 Is.EqualTo(BlendMode.All));
+        }
+
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void WithoutIdleMethod_UndeformedBuilding_StripsAndReportsMethod(MeshMethod method)
+        {
+            var spec = DeformSpec.Identity.WithMethod(method);
+            var stripped = spec.WithoutIdleMethod(out var idle);
+            Assert.That(idle, Is.EqualTo(method));
+            Assert.That(stripped, Is.EqualTo(DeformSpec.Identity));
+        }
+
+        [Test]
+        public void WithoutIdleMethod_LotOnly_StripsMethod()
+        {
+            var spec = new DeformSpec(Raised, CageOffsets.Identity, false, BlendMode.All, MeshMethod.Bones);
+            var stripped = spec.WithoutIdleMethod(out var idle);
+            Assert.That(idle, Is.EqualTo(MeshMethod.Bones));
+            Assert.That(stripped.Method, Is.EqualTo(MeshMethod.Auto));
+            Assert.That(stripped.LotOffsets, Is.EqualTo(Raised));
+            Assert.That(stripped.BlendMode, Is.EqualTo(BlendMode.All));
+        }
+
+        [Test]
+        public void WithoutIdleMethod_DeformedBuilding_KeepsSpec()
+        {
+            var spec = new DeformSpec(Raised, false).WithMethod(MeshMethod.Bake);
+            Assert.That(spec.WithoutIdleMethod(out var idle), Is.SameAs(spec));
+            Assert.That(idle, Is.EqualTo(MeshMethod.Auto));
+        }
+
+        [Test]
+        public void WithoutIdleMethod_UndeformedAuto_KeepsSpec()
+        {
+            Assert.That(DeformSpec.Identity.WithoutIdleMethod(out var idle), Is.SameAs(DeformSpec.Identity));
+            Assert.That(idle, Is.EqualTo(MeshMethod.Auto));
+        }
+
+        [Test]
+        public void WithIdleMethod_UndeformedBuilding_SetsMethod()
+        {
+            Assert.That(DeformSpec.Identity.WithIdleMethod(MeshMethod.Bones).Method, Is.EqualTo(MeshMethod.Bones));
+            var lotOnly = new DeformSpec(Raised, CageOffsets.Identity, false, method: MeshMethod.Bake);
+            Assert.That(lotOnly.WithIdleMethod(MeshMethod.Auto).Method, Is.EqualTo(MeshMethod.Auto));
+        }
+
+        [Test]
+        public void WithIdleMethod_DeformedBuilding_KeepsSpec()
+        {
+            var spec = new DeformSpec(Raised, false).WithMethod(MeshMethod.Bake);
+            Assert.That(spec.WithIdleMethod(MeshMethod.Bones), Is.SameAs(spec));
+        }
+
+        [TestCase(MeshMethod.Auto)]
+        [TestCase(MeshMethod.Bake)]
+        [TestCase(MeshMethod.Bones)]
+        public void WithIdleMethod_AfterWithout_RestoresSpec(MeshMethod method)
+        {
+            var spec = new DeformSpec(Raised, CageOffsets.Identity, false, method: method);
+            Assert.That(spec.WithoutIdleMethod(out var idle).WithIdleMethod(idle), Is.EqualTo(spec));
         }
 
         [Test]

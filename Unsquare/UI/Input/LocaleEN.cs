@@ -35,8 +35,10 @@ namespace Unsquare.UI.Input
                 { _settings.GetOptionGroupLocaleID(UnsquareSettings.PerformanceGroup), "Performance and storage" },
                 { _settings.GetOptionGroupLocaleID(UnsquareSettings.ResetGroup), "Reset" },
                 { _settings.GetOptionGroupLocaleID(UnsquareSettings.FlexItGroup), "Coming from FlexIt" },
+                { _settings.GetOptionGroupLocaleID(UnsquareSettings.OldSavesGroup), "Saves from before version 1.2" },
                 { _settings.GetBindingMapLocaleID(), "Unsquare" },
                 { "Unsquare.ModeButton.Tooltip", "Unsquare: deform buildings (Alt+U)" },
+                { "Unsquare.ModeLabel", "Unsquare mode" },
                 { "Unsquare.ToolWindow.Section.Deform", "Deform" },
                 { "Unsquare.ToolWindow.EditModeBuilding",
                     "Building: edits move the building and what hangs on it; the lot stays (Alt+D)" },
@@ -53,7 +55,7 @@ namespace Unsquare.UI.Input
                 { "Unsquare.ToolWindow.OffGround",
                     "The building is not on its ground: use Fit to ground in Building mode" },
                 { "Unsquare.ToolWindow.TerrainOfLot", "The terrain belongs to the lot: switch to Lot or Both" },
-                // Keys end in the EditProblem names (plus BakeFailed), shown under the tool window.
+                // Keys end in the EditProblem names (plus BakeFailed, BonesRefused), shown under the tool window.
                 { "Unsquare.Problem.CageFolds", "Refused: the cage would fold the building inside out" },
                 { "Unsquare.Problem.BlendFolds",
                     "Blend refused: the ground would fold over. Bring lot and building closer together" },
@@ -68,6 +70,7 @@ namespace Unsquare.UI.Input
                 { "Unsquare.Problem.NothingToRedo", "Nothing to redo" },
                 { "Unsquare.Problem.NotDeformable", "This building cannot be deformed" },
                 { "Unsquare.Problem.BakeFailed", "Deforming failed: see Unsquare.Mod.log" },
+                { "Unsquare.Problem.BonesRefused", "Bones can't bend this shape: choose Auto or Baked" },
                 { "Unsquare.ConvertDialog.Title", "Building shaped by Placemaker" },
                 { "Unsquare.ConvertDialog.Message",
                     "Placemaker has bent this building to fit its row. Convert it to an Unsquare cage of the same " +
@@ -75,6 +78,29 @@ namespace Unsquare.UI.Input
                 { "Unsquare.ConvertDialog.Convert", "Convert only this building" },
                 { "Unsquare.ConvertDialog.ConvertRow", "Convert whole row ({COUNT} houses)" },
                 { "Unsquare.ConvertDialog.Cancel", "Cancel" },
+                { "Unsquare.LegacySavesDialog.Title", "Changes in how Unsquare saves its deformations" },
+                { "Unsquare.LegacySavesDialog.Message",
+                    "{COUNT} deformed buildings in this save use the old format." },
+                { "Unsquare.LegacySavesDialog.SaveNow", "Save this city now to convert it." },
+                { "Unsquare.LegacySavesDialog.MessageFollow", "Do the same with every other old save you want to keep." },
+                { "Unsquare.LegacySavesDialog.RemainingMessage",
+                    "This save already uses the new format, but Unsquare still rebuilds {COUNT} deformed buildings " +
+                    "for older saves at every start, which slows loading." },
+                { "Unsquare.LegacySavesDialog.SaveOld", "Open and save each old save you want to keep." },
+                { "Unsquare.LegacySavesDialog.RemainingFollow", "Then press \"I've converted all my saves\"." },
+                { "Unsquare.LegacySavesDialog.Converted", "I've converted all my saves" },
+                { "Unsquare.LegacySavesDialog.Hint",
+                    "Old saves that aren't converted then load without their deformed buildings. Can be undone: " +
+                    "Options → Unsquare → \"Restore shapes for old saves\"." },
+                { "Unsquare.LegacySavesDialog.KeepOld", "I still have old saves I need to keep" },
+                { "Unsquare.LegacySavesDialog.ArchivedMessage",
+                    "{COUNT} deformed buildings in this save use the old format, but their shapes were archived after " +
+                    "\"I've converted all my saves\". Restore them, then load this save again before saving it." },
+                { "Unsquare.LegacySavesDialog.Restore", "Restore shapes" },
+                { "Unsquare.LegacySavesDialog.NotNow", "Not now" },
+                { "Unsquare.LegacySavesDialog.Restored",
+                    "Shapes restored. Load this save again to see them; don't save it before that." },
+                { "Unsquare.LegacySavesDialog.Close", "Close" },
                 { "Unsquare.ConvertDialog.Problem.PlacemakerBusy",
                     "Placemaker is reshaping this building right now. Try again in a moment." },
                 { "Unsquare.ConvertDialog.Problem.PlacemakerMissing",
@@ -84,6 +110,9 @@ namespace Unsquare.UI.Input
                     "The building could not be converted. See Unsquare.Mod.log." },
                 { "Unsquare.ToolWindow.SeatBuilding", "Set the building onto its lot's ground (Alt+G)" },
                 { "Unsquare.ToolWindow.Section.Pick", "Pick" },
+                { "Unsquare.ToolWindow.Section.Model", "Model" },
+                { "Unsquare.ToolWindow.ShowModel", "More" },
+                { "Unsquare.ToolWindow.HideModel", "Hide" },
                 { "Unsquare.ToolWindow.Section.Terrain", "Terrain" },
                 { "Unsquare.ToolWindow.Section.Align", "Align to neighbour" },
                 { "Unsquare.ToolWindow.Section.Reset", "Reset" },
@@ -99,6 +128,22 @@ namespace Unsquare.UI.Input
                 { "Unsquare.ToolWindow.Undo", "Undo the last cage edit (Ctrl+Z)" },
                 { "Unsquare.ToolWindow.Redo", "Redo the cage edit (Ctrl+Y)" },
                 { "Unsquare.ToolWindow.TerrainLift", "Terrain follows the building (Alt+T)" },
+                { "Unsquare.ToolWindow.ModelChoiceAuto", "Auto: chooses the best bending method for the building" },
+                { "Unsquare.ToolWindow.ModelChoiceForce", "Force: select bones or baked geometry for more control" },
+                { "Unsquare.ToolWindow.ModelBones", "Bones: more efficient for simple buildings that occur often" },
+                { "Unsquare.ToolWindow.ModelBake",
+                    "Baked: more accurate, but increases memory usage for every deformed building" },
+                { "Unsquare.ToolWindow.AutoSelected.Bones", "Auto selected bones" },
+                { "Unsquare.ToolWindow.AutoSelected.Baked", "Auto selected baked" },
+                // {REASON} is one of the Choice texts below.
+                { "Unsquare.ToolWindow.AutoSelectedBecause.Bones", "Auto selected bones because {REASON}" },
+                { "Unsquare.ToolWindow.AutoSelectedBecause.Baked", "Auto selected baked because {REASON}" },
+                { "Unsquare.ToolWindow.AutoUndecided", "Auto chooses once the building is deformed" },
+                { "Unsquare.ToolWindow.Choice.NotShared", "no other building shares the bent model" },
+                { "Unsquare.ToolWindow.Choice.Shared", "other buildings share the bent model" },
+                { "Unsquare.ToolWindow.Choice.Follows", "bones follow this shape" },
+                { "Unsquare.ToolWindow.Choice.TooBent", "bones can't follow this shape" },
+                { "Unsquare.ToolWindow.Choice.BonesOff", "bones are off in the options" },
                 { "Unsquare.ToolWindow.TerrainFlat", "Keep a flat pad under the building (Alt+T)" },
                 { "Unsquare.ToolWindow.FitToGround", "Fit the bottom corners to the original ground (Alt+G)" },
                 { "Unsquare.ToolWindow.GroundFitModeBackOnly",
@@ -135,8 +180,16 @@ namespace Unsquare.UI.Input
                 { _settings.GetEnumValueLocaleID(ButtonPosition.Bottom), "Bottom toolbar" },
                 { _settings.GetEnumValueLocaleID(ButtonPosition.TopLeft), "Top left" },
                 { _settings.GetEnumValueLocaleID(ButtonPosition.TopRight), "Top right" },
+                { _settings.GetEnumValueLocaleID(ButtonPosition.ModMenu), "Mod menu (bottom right)" },
                 { _settings.GetOptionWarningLocaleID(nameof(UnsquareSettings.ResetSettings)),
                     "Reset all settings to their defaults? Key bindings are kept." },
+                { _settings.GetOptionWarningLocaleID(nameof(UnsquareSettings.RetireLegacyManifest)),
+                    "Have you opened every old save you want to keep and saved it over the same file? Saving under a " +
+                    "new name leaves the original old. Old saves that are not converted lose their deformed " +
+                    "buildings, until you press \"Restore shapes for old saves\"." },
+                { _settings.GetOptionWarningLocaleID(nameof(UnsquareSettings.RestoreLegacyShapes)),
+                    "Bring back the deformed buildings of old saves? The next save you open loads them, which takes " +
+                    "longer once." },
                 { _settings.GetOptionWarningLocaleID(nameof(UnsquareSettings.ImportFlexIt)),
                     "Convert all FlexIt buildings of this city to Unsquare? Back up your save first. Tapered and " +
                     "skewed buildings keep their shape, corner-fitted ones get the closest straight shape, and " +
@@ -158,7 +211,8 @@ namespace Unsquare.UI.Input
 
             Option(entries, nameof(UnsquareSettings.ButtonPosition), "Unsquare button position",
                 "Where the button that turns Unsquare mode on sits: in the bottom toolbar next to the photo mode " +
-                "button, or among the mod buttons at the top left or top right.");
+                "button, among the mod buttons at the top left or top right, or in the game's mod menu (the " +
+                "Paradox Mods button at the bottom right).");
             Option(entries, nameof(UnsquareSettings.SmallStep), "Small nudge step (m)",
                 "Smallest step of the step-size hotkey. Snapped to 0.1 m.");
             Option(entries, nameof(UnsquareSettings.MediumStep), "Medium nudge step (m)",
@@ -208,7 +262,8 @@ namespace Unsquare.UI.Input
             Option(entries, nameof(UnsquareSettings.LotPropsFollowGround), "Lot props follow the ground",
                 "Fences, hedges and other props that an asset attaches to the building but that stand on the lot " +
                 "outside it, or run along the lot edge, follow the lot like ground props. The same goes for the " +
-                "ends of fences drawn as lanes." + NewDeformations);
+                "ends of fences drawn as lanes and for grass and paving the asset pins to the building at ground " +
+                "level." + NewDeformations);
             Option(entries, nameof(UnsquareSettings.AlignLinearProps), "Align fences and hedges",
                 "Long, thin props on the ground turn with the line they stand on, so rows of fence or hedge " +
                 "segments stay in line on a skewed lot." + NewDeformations);
@@ -237,10 +292,35 @@ namespace Unsquare.UI.Input
                 "Buildings whose cage bends more than this keep their medium-detail model at a distance, because " +
                 "the coarsest one can't follow the bend. Lower: cleaner distant views, more triangles to draw." +
                 NewDeformations);
-            Option(entries, nameof(UnsquareSettings.PruneUnused), "Delete unused variants",
-                "At startup, delete deformed building data that no save has used for a while.");
-            Option(entries, nameof(UnsquareSettings.PruneAfterDays), "Delete after (days)",
-                "Days a deformed variant may stay unused before it is deleted.");
+            Option(entries, nameof(UnsquareSettings.GeometryCacheGigabytes), "Geometry cache size (GB)",
+                "At startup, deletes the least recently used deformed geometry beyond this size; it is rebuilt when " +
+                "needed. Geometry that saves from before version 1.2 still need is kept and doesn't count.");
+            Option(entries, nameof(UnsquareSettings.BendWithBones), "Bend with bones",
+                "Shapes that bones can follow (stretches, whole-building leans and changes to the ground plan) are " +
+                "drawn by bending a copy of the original model with bones; its pieces follow the shape at every " +
+                "distance. Other shapes, and buildings set to always bake, get new geometry." + NewDeformations);
+            Option(entries, nameof(UnsquareSettings.BoneTolerance), "Bone accuracy (m)",
+                "How far bones may stray from the exact shape before a building gets new geometry instead. Higher: " +
+                "more buildings on bones, slightly less exact shapes." + NewDeformations);
+            Option(entries, nameof(UnsquareSettings.BonesOnlyWhenShared), "Bones only when shared",
+                "Use bones only for models that several shapes in this city bend, where one bent copy replaces " +
+                "many baked ones and saves memory. A one-off shape gets new geometry, which is smaller than a bent " +
+                "copy. Off: bones for every shape they can follow." + NewDeformations);
+            Option(entries, nameof(UnsquareSettings.HideLegacySavesPrompt), "Hide the old-saves reminders",
+                "Don't show the popups asking to convert old saves (from before version 1.2): when one is loaded, " +
+                "and when a converted save is loaded while old saves still slow down every start. A save whose " +
+                "deformed buildings are missing because they were archived still offers to restore them.");
+            Option(entries, nameof(UnsquareSettings.RetireLegacyManifest), "I've converted all my old saves",
+                "Saves from before version 1.2 need their deformed buildings rebuilt at every start, which slows " +
+                "loading. Opening such a save and saving it over the same file converts it. Once every old save you " +
+                "want to keep is converted, press this: from the next start they are no longer rebuilt. If the " +
+                "loaded city has deformed buildings whose old shape failed to load, the status names them: deform " +
+                "them again.");
+            Option(entries, nameof(UnsquareSettings.RestoreLegacyShapes), "Restore shapes for old saves",
+                "If an old save (from before version 1.2) shows plain boxes or lost its deformed buildings, press " +
+                "this, then open the save again. Its shapes come back from the archive; loading takes longer once.");
+            Option(entries, nameof(UnsquareSettings.LegacySavesStatus), "Last action",
+                "Result of the last old-saves action; details are in the Unsquare log.");
             Option(entries, nameof(UnsquareSettings.ImportFlexIt), "Import FlexIt buildings",
                 "Converts the buildings FlexIt deformed in the loaded city. Needs FlexIt to be active. Tapered and " +
                 "skewed buildings become Unsquare cages with the same shape, and their props and lot follow too. " +

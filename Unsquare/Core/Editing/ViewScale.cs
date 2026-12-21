@@ -9,14 +9,23 @@ namespace Unsquare.Core.Editing
     /// </summary>
     public readonly struct ViewScale
     {
-        public ViewScale(float verticalFovDegrees, float screenHeightPixels)
+        private ViewScale(float viewHeightPerMeter, float screenHeightPixels)
         {
-            if (!(verticalFovDegrees > 0f && verticalFovDegrees < 180f))
-                throw new ArgumentException($"Invalid field of view {verticalFovDegrees}.", nameof(verticalFovDegrees));
+            ViewHeightPerMeter = viewHeightPerMeter;
+            ScreenHeightPixels = screenHeightPixels;
+        }
+
+        /// <summary>
+        /// From the rendered projection: <paramref name="projectionYScale"/> is its m11 (1 / tan(fov / 2)). The game's
+        /// camera renders with a wider view than its <c>fieldOfView</c> property says (issue #29).
+        /// </summary>
+        public static ViewScale FromProjection(float projectionYScale, float screenHeightPixels)
+        {
+            if (!(projectionYScale > 0f) || float.IsInfinity(projectionYScale))
+                throw new ArgumentException($"Invalid projection scale {projectionYScale}.", nameof(projectionYScale));
             if (!(screenHeightPixels > 0f))
                 throw new ArgumentException($"Invalid screen height {screenHeightPixels}.", nameof(screenHeightPixels));
-            ViewHeightPerMeter = 2f * math.tan(math.radians(verticalFovDegrees) * 0.5f);
-            ScreenHeightPixels = screenHeightPixels;
+            return new ViewScale(2f / projectionYScale, screenHeightPixels);
         }
 
         /// <summary>Height of the visible area at one metre from the camera.</summary>

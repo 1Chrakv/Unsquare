@@ -4,6 +4,7 @@ using Unity.Mathematics;
 using Unsquare.Core.Cage;
 using Unsquare.Core.Editing;
 using Unsquare.Core.Options;
+using Unsquare.Core.Persistence;
 using Unsquare.Core.Terrain;
 
 namespace Unsquare.Api
@@ -47,6 +48,12 @@ namespace Unsquare.Api
         DeformRequestResult SetTerrainLift(Entity building, bool lift);
 
         /// <summary>
+        /// Sets whether bones or a bake draw the building's meshes, or the planner picks; saved with the building.
+        /// While its own meshes are undeformed the choice waits (unsaved) for their first deformation.
+        /// </summary>
+        DeformRequestResult SetMeshMethod(Entity building, MeshMethod method);
+
+        /// <summary>
         /// Lot and Both: moves the bottom corners onto the original terrain, before lots and roads flattened it (see
         /// <see cref="GroundFitMode"/>). Building: seats the building on its lot's ground. <paramref name="done"/> gets
         /// the deformation before the fit and the result, possibly before this returns.
@@ -71,7 +78,9 @@ namespace Unsquare.Api
             NeighbourAlignOptions options);
 
         /// <summary>Requests both cages and the terrain flag as given on the lot box, e.g. to replay an undo step.</summary>
-        DeformRequestResult Apply(Entity building, DeformSpec spec);
+        /// <param name="editView">Edit-cage offsets shown when the spec was made (undo history); kept for display when
+        /// they convert to the spec on the lot box, so a raised cage shows the step the user saw.</param>
+        DeformRequestResult Apply(Entity building, DeformSpec spec, CageOffsets editView = null);
 
         /// <summary>Nudges a handle of the target cage relative to its current view, e.g. for +/- buttons.</summary>
         DeformRequestResult MoveHandle(Entity building, CageTarget target, CageHandle handle, float3 delta);
@@ -94,7 +103,25 @@ namespace Unsquare.Api
         /// </summary>
         FlexItImportResult ImportFlexIt();
 
-        /// <summary>Current tunables (limits, attachments, rebake delay, pruning, lot sync).</summary>
+        /// <summary>
+        /// For players who resaved all their old saves: archives the variants that saves from before 1.2 need, so they
+        /// are no longer restored at every start. Warns with the loaded city's buildings whose old shape failed to load.
+        /// </summary>
+        LegacySavesResult RetireLegacyManifest();
+
+        /// <summary>Brings archived variants of old saves back; they load with the next save opened.</summary>
+        LegacySavesResult RestoreLegacyShapes();
+
+        /// <summary>Brings back only the archived variants the loaded city is missing; they load when it is loaded again.</summary>
+        LegacySavesResult RestoreArchivedShapes();
+
+        /// <summary>
+        /// A city was loaded with deformed buildings in the format of saves from before 1.2: convertible ones (saving
+        /// over the same file converts them) or ones missing because their variants are only archived.
+        /// </summary>
+        event Action<LegacySaveCounts> LegacySaveLoaded;
+
+        /// <summary>Current tunables (limits, attachments, rebake delay, geometry cache size, lot sync).</summary>
         PipelineOptions Options { get; }
 
         /// <summary>Replaces the tunables; applies to later requests and new variants, not to existing ones.</summary>

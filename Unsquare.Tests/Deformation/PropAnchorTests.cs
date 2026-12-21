@@ -109,6 +109,26 @@ namespace Unsquare.Tests.Deformation
         }
 
         [Test]
+        public void AtGround_NodeAtGroundInsideFootprint_True()
+        {
+            Assert.That(PropAnchor.AtGround(0f, new float3(0f, 0.3f, 0f)), Is.True);
+        }
+
+        [Test]
+        public void AtGround_RaisedTerrace_False()
+        {
+            Assert.That(PropAnchor.AtGround(0f, new float3(3f, 1.2f, -15f)), Is.False);
+        }
+
+        [Test]
+        public void AtGround_RaisedExtensionFrame_UsesGroundY()
+        {
+            // An extension's frame sits above the lot ground: its ground is at −4 m there.
+            Assert.That(PropAnchor.AtGround(-4f, new float3(3f, -3.8f, -15f)), Is.True);
+            Assert.That(PropAnchor.AtGround(-4f, new float3(3f, 0f, -15f)), Is.False);
+        }
+
+        [Test]
         public void StandsOnLot_FrenchWall_True()
         {
             var pose = Pose(new float3(-15.8f, 2.5f, -15.6f), -90f);

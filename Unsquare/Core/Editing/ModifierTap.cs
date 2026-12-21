@@ -44,5 +44,13 @@ namespace Unsquare.Core.Editing
             _held = false;
             return !_spoiled && !otherInput && time - _pressTime <= _maxSeconds;
         }
+
+        /// <summary>Starts over after frames that were not fed; a modifier already down then is no tap.</summary>
+        /// <param name="held">The modifier is down now.</param>
+        public void Restart(bool held)
+        {
+            _held = held;
+            _spoiled = true;
+        }
     }
 }

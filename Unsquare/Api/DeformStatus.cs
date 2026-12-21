@@ -16,5 +16,8 @@ namespace Unsquare.Api
 
         /// <summary>The last request failed; the building keeps its previous shape. See the mod log.</summary>
         Failed,
+
+        /// <summary>The last request forced bones on a shape they can't bend; the building keeps its previous shape.</summary>
+        BonesRefused,
     }
 }

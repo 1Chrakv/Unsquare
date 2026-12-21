@@ -231,6 +231,28 @@ namespace Unsquare.Tests.Editing
             Assert.That(tap.Update(false, false, 2.1f), Is.True);
         }
 
+        [Test]
+        public void ModifierTap_RestartWhileHeld_IsNoTap()
+        {
+            var tap = new ModifierTap();
+            tap.Restart(true); // e.g. Ctrl already down when Unsquare mode turns on
+            Assert.That(tap.Update(true, false, 1f), Is.False);
+            Assert.That(tap.Update(false, false, 1.1f), Is.False);
+            tap.Update(true, false, 2f);
+            Assert.That(tap.Update(false, false, 2.1f), Is.True);
+        }
+
+        [Test]
+        public void ModifierTap_RestartAfterStalePress_IsNoTap()
+        {
+            var tap = new ModifierTap();
+            tap.Update(true, false, 1f);
+            tap.Restart(false); // released while the mode was off
+            Assert.That(tap.Update(false, false, 1.1f), Is.False);
+            tap.Update(true, false, 2f);
+            Assert.That(tap.Update(false, false, 2.1f), Is.True);
+        }
+
         private static void AssertAt(CageOffsets offsets, int corner, float3 expected) =>
             Assert.That(math.distance(DeformedCage.CornerPosition(Box, offsets, corner), expected),
                 Is.LessThan(1e-4f), $"corner {corner}");
