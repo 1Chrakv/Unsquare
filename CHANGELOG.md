@@ -2,25 +2,15 @@
 
 ## 1.2.0
 
-- **New save format.** A save stores each deformed building as its normal building plus its cage; the shapes are
-  rebuilt (or taken from the cache) on load. Old saves keep their shapes and switch to the new format when saved
-  over the same file; a popup after loading one reminds you, and Settings can retire or restore the old variants.
-- **Faster loading, less disk use.** Baked geometry is a cache with a size limit (option, 2 GB by default); old
-  variants no save has used for 14 days are no longer rebuilt at every start.
-- **Bones.** Stretches, leans and ground-plan changes can bend a copy of the original model with bones instead of
-  baking new geometry. By default bones are used where several shapes share a model; the tool window's Model
-  section can force bones or baking per building, and the options set how exact bones must be.
+- **New save format.** Deformed buildings are now saved within the save file. 
+  Old saves keep their shapes and switch to the new format when resaved.
+  A popup after loading an old save reminds you, and Settings can retire or restore the old variants.
+- **Faster loading, less disk use.** Baked geometry is a cache with a size limit (option, 2 GB by default).
+- **Bones.** Simple deformations can be modeled with bones instead of baking new geometry.
+  By default bones are used only where several shapes share a model, but it can also be enforced.
 - The Unsquare button can sit in the game's mod menu; a label shows while Unsquare mode is on.
-- **Placemaker:** reshaping no longer pauses the game for Placemaker's asset rescan, and row houses keep their
-  saved shape when Placemaker bends them during loading.
-- Fixed: a Ctrl tap switches the gizmo between Move and Rotate again, and only in Unsquare mode.
-- Fixed: undo returns to the step you saw on buildings with deformed upgrades.
-- Fixed: the gizmo and pick radii fit the camera's field of view.
-- Fixed: variant names after switching the game language; ground areas in Building mode; Reset all; old-saves
-  buttons before a city is loaded.
-
-A save made with 1.2 and opened with 1.1 loads its deformed buildings undeformed. Open and save your old saves
-once with 1.2 to convert them.
+- **Placemaker:** reshaping no longer pauses the game for Placemaker's asset rescan.
+- A variety of bugfixes.
 
 ## 1.1.0
 

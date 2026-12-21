@@ -43,7 +43,9 @@ A small window above the building has more tools: deform and pick modes, switch 
 
 **Coming from FlexIt:** back up your save, keep FlexIt active, add Unsquare and load the city. Click Options → Unsquare → Settings → Import FlexIt buildings, then save, and FlexIt can be removed. Tapered and skewed buildings keep their shape; curved ones become straight.
 
-**Before uninstalling:** reset all your reshaped buildings (Alt+Shift+Delete) and save, or they can't be restored.
+**Can it be safely uninstalled?** Yes, when the mod is removed, all buildings go back to their original shape. Paths and ground areas keep their reshaped layout though. For a cleaner uninstall, reset all reshaped buildings (Alt+Shift+Delete) and save first.
+
+**Upgrading from Unsquare 1.1:** your saves keep their reshaped buildings. Open and save each one once with 1.2 to switch it to the new format; a popup after loading reminds you. Until then, removing the mod leaves placeholders where the reshaped buildings were.
 
 **Credits:** inspired by Flex It by Root Of Business. Unsquare is an independent implementation and contains no code from Flex It.
 
@@ -63,24 +65,17 @@ A small window above the building has more tools: deform and pick modes, switch 
 	<!--Tag, can be set multiple times-->
 	<Tag Value="Code Mod" />
 	<!--Version of the mod-->
-	<ModVersion Value="1.1.0" />
+	<ModVersion Value="1.2.0" />
 	<!--Recommended version of the base game to use the mod-->
 	<GameVersion Value="1.6.*" />
 	<!--Change log for new version. Single line or multi line. Supports minimal markdown subset-->
 	<ChangeLog>
-- **Reshape the building and its lot separately**, or both together as before. Optionally, blending between the building and the lot can be activated to smoothen the transition.
-- **Rotate** edges and faces with rotation rings, e.g. twist the top or slope the roof, or move and turn the whole building at once.
-- **Level-ups keep the shape:** a reshaped growable that levels up stays reshaped.
-- **Placemaker:** row houses bent by Placemaker can be converted to Unsquare, one house or the whole row.
-- **Align to neighbours** now also works for the street side and for footpaths.
-- The Unsquare button can be moved to the top of the screen (options).
-- Faster reshaping, and the tool window tells you why an edit could not be applied.
-- The terrain, fences, hedges and lot paths follow reshaped lots better.
-- Fixed: copies of reshaped buildings could crash the game.
-
-Saves from 1.0.x are updated automatically and keep their shapes. 
-		
-Known issue with Placemaker: the game can freeze for about 2 seconds after reshaping with Unsquare as Placemaker rescans its assets.
+- **New save format.** Deformed buildings are now saved within the save file. Old saves keep their shapes and switch to the new format when resaved. A popup after loading an old save reminds you, and Settings can retire or restore the old variants.
+- **Faster loading, less disk use.** Baked geometry is a cache with a size limit (option, 2 GB by default).
+- **Bones.** Simple deformations can be modeled with bones instead of baking new geometry. By default bones are used only where several shapes share a model, but it can also be enforced.
+- The Unsquare button can sit in the game's mod menu; a label shows while Unsquare mode is on.
+- **Placemaker:** reshaping no longer pauses the game for Placemaker's asset rescan.
+- A variety of bugfixes.
 	</ChangeLog>
 	<!--External link, can be set multiple times. supported types are "discord", "github", "youtube", "twitch", "x", "paypal", "patreon", "buymeacoffee", "kofi", "crowdin", "gitlab", "gofundme"-->
 	<ExternalLink Type="github" Url="https://github.com/1Chrakv/Unsquare" />
