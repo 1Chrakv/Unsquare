@@ -67,7 +67,7 @@ A small window above the building has more tools: deform and pick modes, switch 
 	<!--Version of the mod-->
 	<ModVersion Value="1.2.0" />
 	<!--Recommended version of the base game to use the mod-->
-	<GameVersion Value="1.6.*" />
+	<GameVersion Value="1.7.*" />
 	<!--Change log for new version. Single line or multi line. Supports minimal markdown subset-->
 	<ChangeLog>
 - **New save format.** Deformed buildings are now saved within the save file. Old saves keep their shapes and switch to the new format when resaved. A popup after loading an old save reminds you, and Settings can retire or restore the old variants.
